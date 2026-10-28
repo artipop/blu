@@ -3,6 +3,8 @@
 using namespace metal;
 
 // One shader draws the whole space: background, every blob, their glows, rings and highlights.
+// With `transparent` = 1 (floating blob windows) no background is drawn: the output is premultiplied
+// color + alpha, so only the blob, its glow and rings are visible over the desktop.
 //
 // `values` holds BLOB_STRIDE floats per blob (see BlobAnimator.swift, keep in sync):
 //  0 x, 1 y            center in points
@@ -83,9 +85,11 @@ static BlobSample sampleBlob(float2 p, device const float *b) {
 }
 
 [[ stitchable ]] half4 blobField(float2 position, half4 color, float2 size, float time,
-                                 float motion, device const float *values, int count) {
+                                 float motion, float transparent, device const float *values, int count) {
     int n = min(count / BLOB_STRIDE, MAX_BLOBS);
     float2 uv = position / max(size, float2(1.0));
+    bool clear = transparent > 0.5;
+    float alpha = 1.0;
 
     // --- Background: deep, calm, slowly breathing nebula.
     float3 top = float3(0.050, 0.058, 0.098);
@@ -96,6 +100,7 @@ static BlobSample sampleBlob(float2 p, device const float *b) {
     float t = time * 0.03 * motion;
     float neb = 0.5 + 0.5 * sin(uv.x * 3.1 + t + sin(uv.y * 2.3 - t * 1.3) * 1.7);
     col += float3(0.020, 0.018, 0.045) * neb * vignette;
+    if (clear) { col = float3(0.0); alpha = 0.0; }
 
     BlobSample samples[MAX_BLOBS];
 
@@ -110,11 +115,17 @@ static BlobSample sampleBlob(float2 p, device const float *b) {
 
         float2 sc = float2(b[0], b[1] + r * 0.55);
         float sh = length((position - sc) * float2(1.0, 2.2)) - r * 0.85;
-        col *= 1.0 - 0.45 * exp(-max(sh, 0.0) / (r * 0.35));
+        float shade = 0.45 * exp(-max(sh, 0.0) / (r * 0.35));
+        if (clear) {
+            alpha += (1.0 - alpha) * shade * 0.35; // faint contact shadow over the desktop
+        } else {
+            col *= 1.0 - shade;
+        }
 
         float out = max(s.sd, 0.0);
         float glow = b[9] * (exp(-out / (r * 0.42)) * 0.55 + exp(-out / (r * 1.6)) * 0.18);
         col += base * glow * (0.8 + 0.4 * b[19]);
+        if (clear) alpha += (1.0 - alpha) * min(glow * 0.9, 1.0);
     }
 
     // --- Pass 2: bodies (alpha over) and rings (additive).
@@ -156,6 +167,7 @@ static BlobSample sampleBlob(float2 p, device const float *b) {
 
             float aa = 1.0 - smoothstep(-1.4, 1.4, sd);
             col = mix(col, body, aa);
+            alpha = mix(alpha, 1.0, aa);
         }
 
         // State ring following the contour.
@@ -183,6 +195,15 @@ static BlobSample sampleBlob(float2 p, device const float *b) {
 
     // Gentle soft clip and dithering against banding.
     col = col / (1.0 + max(col - 0.85, 0.0) * 0.9);
+    if (clear) {
+        // Premultiplied output: additive rings and glow raise alpha as well. Fade out at the edges of
+        // the window so the glow is never cut off by a hard border.
+        alpha = clamp(max(alpha, max(col.r, max(col.g, col.b))), 0.0, 1.0);
+        float2 edge = min(position, size - position);
+        float fade = smoothstep(0.0, 26.0, min(edge.x, edge.y));
+        col = clamp(col, 0.0, 1.0) * fade;
+        return half4(half3(min(col, float3(alpha * fade))), half(alpha * fade));
+    }
     col += (hash12(position) - 0.5) / 255.0 * 1.5;
     return half4(half3(clamp(col, 0.0, 1.0)), 1.0h);
 }

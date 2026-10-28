@@ -1,0 +1,318 @@
+import AppKit
+import Observation
+import QuartzCore
+import SwiftUI
+
+/// "Плавающие пятна": every project is its own small transparent window floating above other apps.
+///
+/// One display link drives one `BlobAnimator` for all blob windows (shared clock). Every blob lives at the same
+/// local home in its own window, so the animator's output is simply split per project. The same tick also
+/// decides whether each window takes the mouse (only over the blob or its label), so clicks elsewhere go
+/// through to the apps below.
+@Observable
+final class FloatingBlobsController: NSObject {
+    static let blobWindowSize = CGSize(width: 220, height: 260)
+    /// Blob home inside its window (top-left origin, like SwiftUI).
+    static let blobHome = BlobFrame(center: CGPoint(x: 110, y: 108), radius: 56)
+    /// Name + state label under the blob, in window coordinates.
+    static let labelRect = CGRect(x: 25, y: 188, width: 170, height: 46)
+    static let enabledKey = "floatingBlobs"
+
+    var isEnabled: Bool {
+        didSet {
+            guard oldValue != isEnabled else { return }
+            defaults.set(isEnabled, forKey: Self.enabledKey)
+            if isEnabled { start() } else { stop() }
+        }
+    }
+
+    /// Shader parameters for each blob this frame (BlobAnimator.stride floats each).
+    private(set) var values: [UUID: [Float]] = [:]
+    private(set) var time: Double = 0
+    private(set) var isCommandBarVisible = false
+    /// Bumped every time the command bar is shown so the field grabs focus again.
+    private(set) var commandBarShowCount = 0
+
+    @ObservationIgnored let model: AppModel
+    @ObservationIgnored private let defaults: UserDefaults
+    @ObservationIgnored private let animator = BlobAnimator()
+    @ObservationIgnored private var panels: [UUID: FloatingPanel] = [:]
+    @ObservationIgnored private var resultPanel: FloatingPanel?
+    @ObservationIgnored private var resultProjectId: UUID?
+    @ObservationIgnored private var commandBar: FloatingPanel?
+    @ObservationIgnored private var displayLink: CADisplayLink?
+    @ObservationIgnored private var lastTick = 0.0
+    @ObservationIgnored private var dragging: UUID?
+    @ObservationIgnored private var hovered: UUID?
+    @ObservationIgnored private var hotKey: GlobalHotKey?
+
+    init(model: AppModel, defaults: UserDefaults = .standard) {
+        self.model = model
+        self.defaults = defaults
+        // `-floatingBlobs YES` on the command line works too (argument domain).
+        self.isEnabled = defaults.bool(forKey: Self.enabledKey)
+        super.init()
+        hotKey = GlobalHotKey { [weak self] in self?.toggleCommandBar() }
+        if isEnabled {
+            // Windows can't be created before NSApplication has finished launching.
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.isEnabled else { return }
+                self.start()
+            }
+        }
+    }
+
+    /// Brings the main window forward; `fallback` opens a new one if it was closed.
+    func showMainWindow(fallback: (() -> Void)? = nil) {
+        NSApp.activate()
+        if let window = NSApp.windows.first(where: { !($0 is NSPanel) && $0.canBecomeMain }) {
+            window.makeKeyAndOrderFront(nil)
+        } else {
+            fallback?()
+        }
+    }
+
+    // MARK: Lifecycle
+
+    private func start() {
+        guard displayLink == nil else { return }
+        syncPanels()
+        let link = (NSScreen.main ?? NSScreen.screens.first)?.displayLink(target: self, selector: #selector(tick))
+        link?.add(to: .main, forMode: .common)
+        displayLink = link
+    }
+
+    private func stop() {
+        displayLink?.invalidate()
+        displayLink = nil
+        for panel in panels.values { panel.orderOut(nil) }
+        panels = [:]
+        closeResultPanel()
+        values = [:]
+    }
+
+    @objc private func tick(_ link: CADisplayLink) {
+        let now = Date()
+        let t = now.timeIntervalSinceReferenceDate
+        let reduceMotion = model.reduceMotion || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        if reduceMotion, t - lastTick < 1.0 / 20 { return }
+        lastTick = t
+
+        syncPanels()
+        let projects = sortedProjects
+        let inputs = projects.map {
+            BlobInput(id: $0.id, color: $0.color, state: model.blobState($0.id), addressedAt: model.addressedAt[$0.id])
+        }
+        let flat = animator.update(time: t, now: now, area: CGRect(origin: .zero, size: Self.blobWindowSize),
+                                   blobs: inputs, reduceMotion: reduceMotion, hovered: hovered,
+                                   fixedHome: Self.blobHome)
+        var next: [UUID: [Float]] = [:]
+        let stride = BlobAnimator.stride
+        for (index, project) in projects.prefix(BlobAnimator.maxBlobs).enumerated()
+        where flat.count >= (index + 1) * stride {
+            next[project.id] = Array(flat[index * stride ..< (index + 1) * stride])
+        }
+        values = next
+        time = t.truncatingRemainder(dividingBy: 10_000)
+
+        updateMouse()
+        syncResultPanel()
+    }
+
+    private var sortedProjects: [Project] { model.projects.sorted { $0.sortIndex < $1.sortIndex } }
+
+    // MARK: Blob windows
+
+    private func syncPanels() {
+        let projects = Array(sortedProjects.prefix(BlobAnimator.maxBlobs))
+        let alive = Set(projects.map(\.id))
+        for (id, panel) in panels where !alive.contains(id) {
+            panel.orderOut(nil)
+            panels[id] = nil
+        }
+        for (index, project) in projects.enumerated() where panels[project.id] == nil {
+            let panel = makeBlobPanel(project.id)
+            panel.setFrameOrigin(savedOrigin(project.id) ?? defaultOrigin(index: index, count: projects.count))
+            panel.orderFrontRegardless()
+            panels[project.id] = panel
+        }
+    }
+
+    private func makeBlobPanel(_ id: UUID) -> FloatingPanel {
+        let size = Self.blobWindowSize
+        let panel = FloatingPanel(size: size)
+        panel.ignoresMouseEvents = true
+        let content = FloatingBlobView(projectId: id)
+            .environment(model)
+            .environment(self)
+            .environment(\.locale, Locale(identifier: "ru_RU"))
+        let host = BlobHostView(content: content, size: size)
+        host.onClick = { [weak self] in self?.toggleResult(id) }
+        host.onDrag = { [weak self] active in self?.dragging = active ? id : nil }
+        host.onMoved = { [weak self] origin in
+            self?.defaults.set([origin.x, origin.y], forKey: Self.originKey(id))
+            self?.positionResultPanel()
+        }
+        host.contextMenu = { [weak self] in self?.menu(for: id) }
+        panel.contentView = host
+        return panel
+    }
+
+    /// Takes the mouse only over the blob circle or its label; everything else passes through.
+    private func updateMouse() {
+        let mouse = NSEvent.mouseLocation
+        var newHovered: UUID?
+        for (id, panel) in panels {
+            let frame = panel.frame
+            let local = CGPoint(x: mouse.x - frame.minX, y: frame.maxY - mouse.y)
+            let blob = animator.frames[id] ?? Self.blobHome
+            let inside = hypot(local.x - blob.center.x, local.y - blob.center.y) < blob.radius * 1.08
+                || Self.labelRect.contains(local)
+            if inside { newHovered = id }
+            let ignore = !(inside || dragging == id)
+            if panel.ignoresMouseEvents != ignore { panel.ignoresMouseEvents = ignore }
+        }
+        hovered = newHovered
+    }
+
+    private static func originKey(_ id: UUID) -> String { "floatingBlobOrigin.\(id.uuidString)" }
+
+    private func savedOrigin(_ id: UUID) -> CGPoint? {
+        guard let xy = defaults.array(forKey: Self.originKey(id)) as? [Double], xy.count == 2 else { return nil }
+        let point = CGPoint(x: xy[0], y: xy[1])
+        // Ignore positions on a screen that is no longer attached.
+        let rect = CGRect(origin: point, size: Self.blobWindowSize)
+        return NSScreen.screens.contains { $0.frame.intersects(rect) } ? point : nil
+    }
+
+    /// A loose arc along the right edge of the main screen, bulging towards the middle.
+    private func defaultOrigin(index: Int, count: Int) -> CGPoint {
+        let screen = (NSScreen.main ?? NSScreen.screens.first)?.visibleFrame ?? CGRect(x: 0, y: 0, width: 1440, height: 900)
+        let size = Self.blobWindowSize
+        let gaps = CGFloat(max(count - 1, 1))
+        let step = min((screen.height - size.height) / gaps, size.height * 0.82)
+        let firstMidY = screen.midY + step * CGFloat(count - 1) / 2
+        let t = count <= 1 ? 0.5 : Double(index) / Double(count - 1)
+        // Zig-zag between two columns so a label never sits under the next blob.
+        let bulge = CGFloat(sin(t * .pi)) * 60 + (index.isMultiple(of: 2) ? 0 : 130)
+        return CGPoint(x: screen.maxX - size.width - 10 - bulge,
+                       y: firstMidY - step * CGFloat(index) - size.height / 2)
+    }
+
+    private func menu(for id: UUID) -> NSMenu {
+        let menu = NSMenu()
+        let orchestrator = model.orchestrator
+        let cancellable = orchestrator.activeTask(for: id) != nil
+            || orchestrator.tasks(for: id).contains { $0.status == .queued }
+        menu.addItem(ClosureMenuItem("Открыть") { [weak self] in self?.model.open(id) })
+        menu.addItem(ClosureMenuItem("Отменить задачу", enabled: cancellable) { [weak self] in
+            self?.model.orchestrator.cancel(projectId: id)
+        })
+        menu.addItem(.separator())
+        menu.addItem(ClosureMenuItem("Строка команд") { [weak self] in self?.toggleCommandBar() })
+        menu.addItem(ClosureMenuItem("Главное окно") { [weak self] in self?.showMainWindow() })
+        menu.addItem(ClosureMenuItem("Спрятать плавающие пятна") { [weak self] in self?.isEnabled = false })
+        menu.autoenablesItems = false
+        return menu
+    }
+
+    // MARK: Result panel
+
+    private static let resultSize = CGSize(width: 560, height: 640)
+
+    private func toggleResult(_ id: UUID) {
+        if model.expandedProjectId == id { model.collapse() } else { model.open(id) }
+    }
+
+    /// Follows `model.expandedProjectId`, so "LEDFIT, покажи результат" opens it too.
+    private func syncResultPanel() {
+        let wanted = model.expandedProjectId.flatMap { model.project($0) != nil ? $0 : nil }
+        guard wanted != resultProjectId else { return }
+        closeResultPanel()
+        guard let id = wanted else { return }
+        resultProjectId = id
+
+        let panel = FloatingPanel(size: Self.resultSize, allowsKey: true)
+        panel.onCancel = { [weak self] in self?.model.collapse() }
+        let content = ResultPanel(projectId: id, onEdit: { [weak self] _ in self?.showMainWindow() })
+            .background(VisualEffectBackground().clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous)))
+            .padding(12) // room for the colored shadow
+            .environment(model)
+            .environment(\.locale, Locale(identifier: "ru_RU"))
+        let hosting = NSHostingView(rootView: content)
+        hosting.frame = NSRect(origin: .zero, size: Self.resultSize)
+        panel.contentView = hosting
+        resultPanel = panel
+        positionResultPanel()
+        panel.makeKeyAndOrderFront(nil)
+    }
+
+    private func closeResultPanel() {
+        resultPanel?.orderOut(nil)
+        resultPanel = nil
+        resultProjectId = nil
+    }
+
+    /// Next to the blob: on its left if there is room, otherwise on its right.
+    private func positionResultPanel() {
+        guard let panel = resultPanel, let id = resultProjectId, let blob = panels[id] else {
+            resultPanel?.center()
+            return
+        }
+        let size = Self.resultSize
+        let screen = (blob.screen ?? NSScreen.main)?.visibleFrame ?? .zero
+        let blobFrame = blob.frame
+        var x = blobFrame.minX - size.width + 30
+        if x < screen.minX { x = blobFrame.maxX - 30 }
+        let y = min(max(blobFrame.midY - size.height / 2, screen.minY), screen.maxY - size.height)
+        panel.setFrameOrigin(NSPoint(x: x, y: y))
+    }
+
+    // MARK: Command bar
+
+    private static let commandBarSize = CGSize(width: 620, height: 210)
+
+    func toggleCommandBar() {
+        if let bar = commandBar, bar.isVisible {
+            hideCommandBar()
+            return
+        }
+        let bar = commandBar ?? makeCommandBar()
+        commandBar = bar
+        let screen = (NSScreen.main ?? NSScreen.screens.first)?.visibleFrame ?? .zero
+        bar.setFrameOrigin(NSPoint(x: screen.midX - Self.commandBarSize.width / 2,
+                                   y: screen.maxY - Self.commandBarSize.height - screen.height * 0.18))
+        bar.makeKeyAndOrderFront(nil)
+        isCommandBarVisible = true
+        commandBarShowCount += 1
+        // @FocusState alone doesn't reach into a non-activating panel: focus the backing NSTextField directly.
+        DispatchQueue.main.async {
+            if let field = Self.firstTextField(in: bar.contentView) { bar.makeFirstResponder(field) }
+        }
+    }
+
+    private static func firstTextField(in view: NSView?) -> NSTextField? {
+        guard let view else { return nil }
+        if let field = view as? NSTextField, field.isEditable { return field }
+        for sub in view.subviews { if let found = firstTextField(in: sub) { return found } }
+        return nil
+    }
+
+    func hideCommandBar() {
+        commandBar?.orderOut(nil)
+        isCommandBarVisible = false
+    }
+
+    private func makeCommandBar() -> FloatingPanel {
+        let panel = FloatingPanel(size: Self.commandBarSize, allowsKey: true)
+        panel.onCancel = { [weak self] in self?.hideCommandBar() }
+        let content = FloatingCommandBar(onClose: { [weak self] in self?.hideCommandBar() })
+            .environment(model)
+            .environment(self)
+            .environment(\.locale, Locale(identifier: "ru_RU"))
+        let hosting = NSHostingView(rootView: content)
+        hosting.frame = NSRect(origin: .zero, size: Self.commandBarSize)
+        panel.contentView = hosting
+        return panel
+    }
+}

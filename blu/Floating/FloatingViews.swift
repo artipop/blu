@@ -1,0 +1,154 @@
+import SwiftUI
+
+/// One floating blob: the shared blob shader in transparent mode plus a name/state label.
+/// Purely visual: mouse handling lives in `BlobHostView`.
+struct FloatingBlobView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(FloatingBlobsController.self) private var floating
+    let projectId: UUID
+
+    var body: some View {
+        let size = FloatingBlobsController.blobWindowSize
+        ZStack(alignment: .topLeading) {
+            if let values = floating.values[projectId] {
+                Rectangle()
+                    .fill(.black)
+                    .colorEffect(ShaderLibrary.blobField(
+                        .float2(size),
+                        .float(Float(floating.time)),
+                        .float(1),
+                        .float(1), // transparent: no background, premultiplied alpha
+                        .floatArray(values)))
+            }
+            if let project = model.project(projectId) {
+                label(project)
+                    .frame(width: FloatingBlobsController.labelRect.width,
+                           height: FloatingBlobsController.labelRect.height)
+                    .offset(x: FloatingBlobsController.labelRect.minX, y: FloatingBlobsController.labelRect.minY)
+            }
+        }
+        .frame(width: size.width, height: size.height, alignment: .topLeading)
+    }
+
+    private func label(_ project: Project) -> some View {
+        let state = model.blobState(project.id)
+        return VStack(spacing: 1) {
+            Text(project.name)
+                .font(.system(size: 13, weight: .semibold, design: .rounded))
+                .foregroundStyle(.white)
+            Text(state.displayName)
+                .font(.system(size: 10.5, weight: .medium, design: .rounded))
+                .foregroundStyle(captionColor(state))
+        }
+        .lineLimit(1)
+        .padding(.horizontal, 11)
+        .padding(.vertical, 4)
+        .background(.black.opacity(0.42), in: Capsule())
+        .overlay(Capsule().strokeBorder(.white.opacity(0.12)))
+        .shadow(color: .black.opacity(0.35), radius: 3, y: 1)
+        .fixedSize()
+    }
+
+    private func captionColor(_ state: BlobState) -> Color {
+        switch state {
+        case .needsApproval: Color(red: 1, green: 0.78, blue: 0.3)
+        case .error: Color(red: 1, green: 0.5, blue: 0.47)
+        case .resultReady: .white
+        case .working, .addressed, .acknowledging: .white.opacity(0.8)
+        case .idle: .white.opacity(0.6)
+        }
+    }
+}
+
+/// Spotlight-like floating command field with the last few conversation lines.
+struct FloatingCommandBar: View {
+    @Environment(AppModel.self) private var model
+    @Environment(FloatingBlobsController.self) private var floating
+    var onClose: () -> Void
+    @State private var text = ""
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 10) {
+                Image(systemName: "circle.hexagongrid.fill")
+                    .font(.title2)
+                    .foregroundStyle(.white.opacity(0.6))
+                TextField("Синий, сделай …", text: $text)
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 22, weight: .regular))
+                    .focused($focused)
+                    .onSubmit(submit)
+                Button(action: onClose) { Image(systemName: "xmark.circle.fill") }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(.white.opacity(0.4))
+                    .help("Закрыть (Esc)")
+            }
+            let lines = model.conversation.suffix(3)
+            if !lines.isEmpty {
+                Divider().overlay(.white.opacity(0.1))
+                VStack(alignment: .leading, spacing: 4) {
+                    ForEach(lines) { line in
+                        lineView(line)
+                    }
+                }
+                .font(.system(size: 13))
+            }
+        }
+        .padding(16)
+        .background(VisualEffectBackground(material: .hudWindow)
+            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous)))
+        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(.white.opacity(0.14)))
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .environment(\.colorScheme, .dark)
+        .onAppear { focused = true }
+        .onChange(of: floating.commandBarShowCount) {
+            focused = false
+            DispatchQueue.main.async { focused = true }
+        }
+    }
+
+    @ViewBuilder
+    private func lineView(_ line: ConversationLine) -> some View {
+        switch line.speaker {
+        case .user:
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text("Вы").fontWeight(.semibold).foregroundStyle(.white.opacity(0.45))
+                Text(line.text).foregroundStyle(.white.opacity(0.95))
+            }
+        case .system:
+            Text(line.text).italic().foregroundStyle(.white.opacity(0.6))
+        case .project(let id):
+            let project = model.project(id)
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Circle().fill(project?.color.swiftUIColor ?? .gray).frame(width: 8, height: 8)
+                Text(project?.name ?? "Проект").fontWeight(.semibold)
+                    .foregroundStyle(project?.color.swiftUIColor ?? .gray)
+                Text(line.text).foregroundStyle(.white.opacity(0.85))
+            }
+        }
+    }
+
+    private func submit() {
+        let command = text
+        text = ""
+        model.handleCommand(command)
+    }
+}
+
+/// Menu bar extra: floating mode toggle, command bar, main window, quit.
+struct FloatingMenu: View {
+    @Environment(FloatingBlobsController.self) private var floating
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some View {
+        @Bindable var floating = floating
+        Toggle("Плавающие пятна", isOn: $floating.isEnabled)
+        Button(floating.isCommandBarVisible ? "Скрыть строку команд (⌥Space)" : "Строка команд (⌥Space)") {
+            floating.toggleCommandBar()
+        }
+        Button("Главное окно") { floating.showMainWindow(fallback: { openWindow(id: "main") }) }
+        Divider()
+        Button("Выход") { NSApp.terminate(nil) }
+    }
+}

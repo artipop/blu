@@ -43,6 +43,7 @@ struct BlobCanvas: View {
                             .float2(size),
                             .float(Float(time.truncatingRemainder(dividingBy: 10_000))),
                             .float(reduceMotion ? 0 : 1),
+                            .float(0), // opaque background
                             .floatArray(values)))
                         .allowsHitTesting(false)
 

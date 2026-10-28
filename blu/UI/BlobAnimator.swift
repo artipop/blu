@@ -50,12 +50,14 @@ final class BlobAnimator {
     private(set) var frames: [UUID: BlobFrame] = [:]
 
     /// Advances all blobs to `time` and returns the shader parameter array.
+    /// `fixedHome` puts every blob at the same home (floating mode: one blob per window, local coordinates).
     func update(time: Double, now: Date, area: CGRect, blobs: [BlobInput], reduceMotion: Bool,
-                hovered: UUID?) -> [Float] {
+                hovered: UUID?, fixedHome: BlobFrame? = nil) -> [Float] {
         let dt = min(max(time - (lastTime ?? time), 0), 0.1)
         lastTime = time
         let blobs = Array(blobs.prefix(Self.maxBlobs))
-        let homes = Self.layout(count: blobs.count, in: area, seeds: blobs.map { Self.seed(for: $0.id) })
+        let homes = fixedHome.map { Array(repeating: $0, count: blobs.count) }
+            ?? Self.layout(count: blobs.count, in: area, seeds: blobs.map { Self.seed(for: $0.id) })
 
         var values: [Float] = []
         values.reserveCapacity(max(blobs.count, 1) * Self.stride)

@@ -144,10 +144,12 @@ private struct StorageBanner: View {
 
 struct SettingsPopover: View {
     @Environment(AppModel.self) private var model
+    @Environment(FloatingBlobsController.self) private var floating
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
 
     var body: some View {
         @Bindable var model = model
+        @Bindable var floating = floating
         VStack(alignment: .leading, spacing: 12) {
             Text("Настройки").font(.headline)
             Toggle("Уменьшить движение", isOn: $model.reduceMotion)
@@ -156,6 +158,8 @@ struct SettingsPopover: View {
                     .font(.caption).foregroundStyle(.secondary)
             }
             Toggle("Звуки", isOn: $model.soundsEnabled)
+            Toggle("Плавающие пятна", isOn: $floating.isEnabled)
+                .help("Каждое пятно — отдельное прозрачное окно поверх всех программ. Строка команд: ⌥Space")
         }
         .toggleStyle(.switch)
         .padding(16)
