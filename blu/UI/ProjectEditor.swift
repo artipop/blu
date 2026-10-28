@@ -82,12 +82,16 @@ struct ProjectEditor: View {
 
                 Picker("Агент", selection: $draft.agentKind) {
                     ForEach(AgentKind.allCases) { kind in
-                        Text(kind.isImplemented ? kind.displayName : "\(kind.displayName) — подключение на Этапе 2")
+                        Text(kind.isImplemented ? kind.displayName : "\(kind.displayName) — недоступен в этой версии")
                             .tag(kind)
                             .disabled(!kind.isImplemented)
                     }
                 }
                 .pickerStyle(.radioGroup)
+
+                if draft.agentKind.isRealAgent {
+                    AgentStatusView(kind: draft.agentKind, needsFolder: draft.rootURL == nil)
+                }
 
                 TextField("Команда превью", text: $previewCommand, prompt: Text("npm run dev"))
             }

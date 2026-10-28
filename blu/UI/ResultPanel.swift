@@ -78,7 +78,7 @@ struct ResultPanel: View {
                     Text("Папка: " + (project.rootURL?.path(percentEncoded: false) ?? "не выбрана"))
                         .lineLimit(1).truncationMode(.middle)
                     Text("Агент: " + project.agentKind.displayName
-                         + (project.agentKind.isImplemented ? "" : " — подключение на Этапе 2"))
+                         + (project.agentKind.isImplemented ? "" : " — недоступен в этой версии"))
                 }
                 .font(.callout)
                 .foregroundStyle(.white.opacity(0.6))
@@ -159,6 +159,10 @@ private struct TaskSection: View {
             if let error = task.error {
                 Label(error, systemImage: "exclamationmark.octagon.fill")
                     .foregroundStyle(Color(red: 1, green: 0.5, blue: 0.45))
+                    .textSelection(.enabled)
+                if ACPMapping.needsLogin(error), project.agentKind.isRealAgent {
+                    LoginButton(kind: project.agentKind)
+                }
             }
 
             if let summary = task.resultSummary {

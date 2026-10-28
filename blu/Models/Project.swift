@@ -18,11 +18,13 @@ nonisolated enum AgentKind: String, Codable, Sendable, CaseIterable, Identifiabl
         }
     }
 
+    /// Real coding agent launched over ACP (needs a project folder and a login).
+    var isRealAgent: Bool { self == .codex || self == .claude }
+
     /// Whether an adapter for this kind exists in the current build.
     var isImplemented: Bool {
         switch self {
-        case .mock, .none: true
-        case .codex, .claude: false
+        case .mock, .none, .codex, .claude: true
         }
     }
 }

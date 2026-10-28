@@ -3,8 +3,9 @@
 Нативное macOS-приложение: проекты показаны живыми цветными пятнами, и к любому из них можно обратиться по имени
 или цвету: «Синий, исправь меню», «LEDFIT, покажи результат». ТЗ — версия 0.1 от 28.10.2026.
 
-Сейчас готовы **Этапы 0–1**: каркас, хранилище, живые пятна, текстовая адресация, mock-агент.
-Голос, настоящие coding-агенты и терминал пока не подключены, и приложение честно показывает это в интерфейсе.
+Сейчас готовы **Этапы 0–2**: каркас, хранилище, живые пятна, текстовая адресация, mock-агент и настоящие
+coding-агенты Codex и Claude через ACP. Голос и встроенный терминал пока не подключены, и приложение честно
+показывает это в интерфейсе.
 
 ## Сборка
 
@@ -14,7 +15,11 @@
 open blu.xcodeproj        # первый раз: ⌘B → «Trust & Enable» для макросов пакетов pointfree
 xcodebuild build -scheme blu -destination 'platform=macOS'
 xcodebuild test  -scheme blu -destination 'platform=macOS'
+TEST_RUNNER_BLU_LIVE_AGENTS=1 xcodebuild test -scheme blu -destination 'platform=macOS'   # + живые тесты Codex
 ```
+
+Живые тесты по умолчанию выключены: им нужны установленные адаптеры, вход и сеть. `TEST_RUNNER_BLU_LIVE_CLAUDE=1`
+добавляет такой же тест для Claude.
 
 Макросы SQLiteData (StructuredQueries, Perception, Dependencies) нужно один раз одобрить в Xcode. После этого
 `xcodebuild` работает без дополнительных флагов.
@@ -36,10 +41,26 @@ xcodebuild test  -scheme blu -destination 'platform=macOS'
 - Если имя или цвет подходят нескольким проектам, приложение переспросит и сама не выберет.
 - Клик по пятну раскрывает его, контекстное меню — редактировать, отменить или удалить.
 
+### Настоящие агенты (Codex, Claude)
+
+1. Установите адаптеры: `npm i -g @agentclientprotocol/codex-acp @agentclientprotocol/claude-agent-acp`
+   и сами CLI (`codex`, `claude`). Приложение ищет их в PATH интерактивного login-shell, так что nvm и Homebrew
+   подходят.
+2. Войдите один раз в Терминале: `codex login` и/или `claude` (затем `/login`). В редакторе проекта есть кнопка
+   «Войти в Терминале», а также статус адаптера («найден» / «не найден»). Токены приложение не читает.
+3. В редакторе проекта выберите агента и **обязательно папку**: агент работает в ней. Без папки задача сразу
+   завершится ошибкой.
+4. Дальше всё как с mock-агентом: «Синий, поправь README». Ход работы, запросы разрешений («Разрешить» /
+   «Отклонить») и итог видны в панели результата. Изменённые файлы попадают в артефакты.
+
+Каждый проект получает свою сессию агента, так что задачи в разных проектах идут параллельно, а следующая задача
+проекта продолжает тот же разговор. Уточнения на ходу через ACP не передаются: они ждут в очереди (D7). Если
+агент ответил, что нужен вход, в панели результата появится кнопка «Войти в Терминале».
+
 ## Архитектура
 
 ```
-Текст / (голос — Этап 3) → ProjectRouter → CommandInterpreter → TaskOrchestrator → AgentAdapter
+Текст / (голос — Этап 3) → ProjectRouter → CommandInterpreter → TaskOrchestrator → AgentAdapter (mock | ACP)
                                                         │                        │
                                                    AppModel ← события задач ─────┘
                                                         │
@@ -51,11 +72,12 @@ xcodebuild test  -scheme blu -destination 'platform=macOS'
 | `blu/Models` | `Project`, `AgentTask`, `Artifact`, `BlobColor`, состояния и `BlobStateMachine` |
 | `blu/Routing` | `ProjectRouter` (имя → псевдоним → цвет → контекст), `ColorLexicon`, `CommandInterpreter` |
 | `blu/Orchestration` | `TaskOrchestrator`: очередь по проекту, steer или очередь уточнений, отмена, разрешения, восстановление |
-| `blu/Agents` | протокол `AgentAdapter`, `AgentRegistry`, `MockAgentAdapter` |
+| `blu/Agents` | протокол `AgentAdapter`, `AgentRegistry`, `MockAgentAdapter`, `ACPAgentAdapter` (Codex/Claude), `AgentLogin` |
+| `blu/Agents/ACP` | ACP-клиент из savoia: JSON-RPC по stdio, типы протокола, запуск процесса агента |
 | `blu/Persistence` | SQLiteData (GRDB): схема по правилам CloudKit, `DatabaseStore`, `CloudSync` |
 | `blu/Voice` | протокол `VoiceSession` и заглушка «не подключено» |
 | `blu/UI`, `blu/Shaders` | пространство пятен, один шейдер на весь холст, панель результата, редактор проекта |
-| `bluTests` | тесты маршрутизации, интентов, состояний, хранения, оркестратора |
+| `bluTests` | тесты маршрутизации, интентов, состояний, хранения, оркестратора; ACP-адаптер против фейкового агента на python; живые тесты (выключены по умолчанию) |
 
 Данные лежат в `~/Library/Application Support/VoiceBlobs/blobs.sqlite`. Аудио не сохраняется.
 Синк через CloudKit (таблица `projects`) включается, только если приложение подписано с iCloud-контейнером (D5, D6).
@@ -66,7 +88,7 @@ xcodebuild test  -scheme blu -destination 'platform=macOS'
 
 | Этап | Что | Заметки |
 |---|---|---|
-| 2 | Настоящие агенты | ACP-клиент из savoia (`codex-acp`, `claude-agent-acp`), логин через Терминал; `codex app-server` со steer — отдельным адаптером (D7) |
+| ✓ 2 | Настоящие агенты | Готово: ACP (`codex-acp`, `claude-agent-acp`), вход через Терминал (D13–D19). Дальше — адаптер `codex app-server` со steer (D7) |
 | 3 | Голос | GPT-Live 1 с client delegation, `VoiceSession`, barge-in, локальные звуки «уп-уп». Ключ лежит в `.env` (в git не попадает), в приложении — Keychain |
 | 4 | Артефакты | WKWebView с настраиваемой командой dev-сервера, просмотрщик картинок, диффы |
 | 5 | Терминал | эксперимент с libghostty; до этого — системный Терминал |

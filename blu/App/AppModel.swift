@@ -19,7 +19,7 @@ nonisolated struct PendingClarification: Sendable, Equatable {
     var term: String
 }
 
-/// Composition root and UI state. Routes text commands, keeps blob states, owns no audio and no agent processes.
+/// Composition root and UI state. Routes text commands, keeps blob states. Agent processes live in the adapters.
 @MainActor
 @Observable
 final class AppModel {
@@ -63,7 +63,10 @@ final class AppModel {
 
     /// Opens the database on disk, starts sync when iCloud is configured, restores state.
     static func live() -> AppModel {
-        let registry = AgentRegistry([MockAgentAdapter()])
+        let registry = AgentRegistry([MockAgentAdapter(), ACPAgentAdapter(.codex), ACPAgentAdapter(.claude)])
+        // Agent processes are children of the app: stop them on quit so none is left behind.
+        NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil,
+                                               queue: nil) { _ in ACPProcessRegistry.shared.terminateAll() }
         do {
             let database = try AppDatabase.open()
             let store = DatabaseStore(database: database)
@@ -237,7 +240,7 @@ final class AppModel {
         switch outcome {
         case .started:
             acknowledge(projectId)
-            say(.project(projectId), "Принял, начинаю (mock-агент, тестовый режим)")
+            say(.project(projectId), Self.startedMessage(for: project(projectId)?.agentKind ?? .mock))
         case .queued:
             acknowledge(projectId)
             say(.project(projectId), "Принял. Поставил в очередь после текущей задачи")
@@ -249,6 +252,14 @@ final class AppModel {
         case .rejected(let reason):
             say(.project(projectId), reason)
             apply(.settle, to: projectId)
+        }
+    }
+
+    static func startedMessage(for kind: AgentKind) -> String {
+        switch kind {
+        case .mock: "Принял, начинаю (mock-агент, тестовый режим)"
+        case .codex, .claude: "Принял, передал \(kind.displayName)"
+        case .none: "Принял"
         }
     }
 
