@@ -1,0 +1,188 @@
+#include <metal_stdlib>
+#include <SwiftUI/SwiftUI_Metal.h>
+using namespace metal;
+
+// One shader draws the whole space: background, every blob, their glows, rings and highlights.
+//
+// `values` holds BLOB_STRIDE floats per blob (see BlobAnimator.swift, keep in sync):
+//  0 x, 1 y            center in points
+//  2 radius            base radius in points (breathing / swell already applied)
+//  3..5 rgb            body color
+//  6 wobble            contour wobble amplitude (fraction of radius)
+//  7 phase             integrated wobble phase (radians)
+//  8 seed              per-blob random seed
+//  9 glow              outer glow strength
+//  10..12 ring rgb     state ring color
+//  13 ring amount      0…1 (pulse already applied)
+//  14 ring softness    0 = crisp ring, 1 = wide soft halo
+//  15 spike ring       expanding "addressed" ring progress 0…1 (>= 1 means none)
+//  16 spike            addressed swell intensity 0…1
+//  17 shimmer          rotating shimmer + orbiting droplet amount 0…1 (working)
+//  18 shimmer phase    rotation angle (radians)
+//  19 hover            0…1 hover highlight
+
+constant int BLOB_STRIDE = 20;
+constant int MAX_BLOBS = 12;
+
+static float hash12(float2 p) {
+    float3 p3 = fract(float3(p.xyx) * 0.1031);
+    p3 += dot(p3, p3.yzx + 33.33);
+    return fract((p3.x + p3.y) * p3.z);
+}
+
+static float smin(float a, float b, float k) {
+    float h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0);
+    return mix(b, a, h) - k * h * (1.0 - h);
+}
+
+/// Periodic, layered contour offset in about -1…1. Integer angular frequencies keep it seamless.
+static float contour(float a, float ph, float seed) {
+    float w = 0.0;
+    w += 0.42 * sin(2.0 * a + ph * 0.90 + seed);
+    w += 0.30 * sin(3.0 * a - ph * 1.27 + seed * 1.7);
+    w += 0.18 * sin(5.0 * a + ph * 1.93 + seed * 2.3);
+    w += 0.09 * sin(7.0 * a - ph * 2.71 + seed * 3.1);
+    // Slow amplitude modulation so the shape never repeats exactly.
+    w *= 0.75 + 0.25 * sin(ph * 0.37 + seed * 4.0);
+    w += 0.22 * sin(a + ph * 0.53 + seed * 0.7) * sin(ph * 0.29 + seed);
+    return w;
+}
+
+struct BlobSample {
+    float sd;      // signed distance to the wobbly contour (points)
+    float2 dir;    // direction from center
+    float ang;
+};
+
+static BlobSample sampleBlob(float2 p, device const float *b) {
+    float2 c = float2(b[0], b[1]);
+    float r = b[2];
+    float2 v = p - c;
+    float dist = length(v);
+    float ang = atan2(v.y, v.x);
+    float R = r * (1.0 + b[6] * contour(ang, b[7], b[8]));
+    float sd = dist - R;
+
+    // Gooey droplets orbiting while working; merged with the body via a smooth union.
+    float amount = b[17];
+    if (amount > 0.01) {
+        float k = r * 0.28;
+        for (int i = 0; i < 2; i++) {
+            float a = b[18] * (i == 0 ? 0.55 : -0.42) + b[8] * 3.0 + float(i) * 2.6;
+            float orbit = r * (0.35 + 0.80 * amount) * (1.0 + 0.08 * sin(b[7] * 1.3 + float(i)));
+            float2 dc = c + float2(cos(a), sin(a)) * orbit;
+            float rd = r * (i == 0 ? 0.20 : 0.14) * amount;
+            sd = smin(sd, length(p - dc) - rd, k);
+        }
+    }
+    BlobSample s;
+    s.sd = sd;
+    s.dir = dist > 0.0001 ? v / dist : float2(0.0, -1.0);
+    s.ang = ang;
+    return s;
+}
+
+[[ stitchable ]] half4 blobField(float2 position, half4 color, float2 size, float time,
+                                 float motion, device const float *values, int count) {
+    int n = min(count / BLOB_STRIDE, MAX_BLOBS);
+    float2 uv = position / max(size, float2(1.0));
+
+    // --- Background: deep, calm, slowly breathing nebula.
+    float3 top = float3(0.050, 0.058, 0.098);
+    float3 bottom = float3(0.012, 0.013, 0.024);
+    float3 col = mix(top, bottom, smoothstep(0.0, 1.0, uv.y));
+    float vignette = smoothstep(1.25, 0.25, length((uv - float2(0.5, 0.42)) * float2(1.15, 1.0)));
+    col *= 0.55 + 0.45 * vignette;
+    float t = time * 0.03 * motion;
+    float neb = 0.5 + 0.5 * sin(uv.x * 3.1 + t + sin(uv.y * 2.3 - t * 1.3) * 1.7);
+    col += float3(0.020, 0.018, 0.045) * neb * vignette;
+
+    BlobSample samples[MAX_BLOBS];
+
+    // --- Pass 1: contact shadows and colored glow onto the background.
+    for (int i = 0; i < n; i++) {
+        device const float *b = values + i * BLOB_STRIDE;
+        float r = b[2];
+        if (r <= 0.5) { samples[i].sd = 1e6; continue; }
+        BlobSample s = sampleBlob(position, b);
+        samples[i] = s;
+        float3 base = float3(b[3], b[4], b[5]);
+
+        float2 sc = float2(b[0], b[1] + r * 0.55);
+        float sh = length((position - sc) * float2(1.0, 2.2)) - r * 0.85;
+        col *= 1.0 - 0.45 * exp(-max(sh, 0.0) / (r * 0.35));
+
+        float out = max(s.sd, 0.0);
+        float glow = b[9] * (exp(-out / (r * 0.42)) * 0.55 + exp(-out / (r * 1.6)) * 0.18);
+        col += base * glow * (0.8 + 0.4 * b[19]);
+    }
+
+    // --- Pass 2: bodies (alpha over) and rings (additive).
+    float3 L = normalize(float3(-0.42, -0.62, 0.66));
+    float3 H = normalize(L + float3(0.0, 0.0, 1.0));
+    for (int i = 0; i < n; i++) {
+        device const float *b = values + i * BLOB_STRIDE;
+        float r = b[2];
+        if (r <= 0.5) continue;
+        BlobSample s = samples[i];
+        float3 base = float3(b[3], b[4], b[5]);
+        float sd = s.sd;
+
+        if (sd < 2.0) {
+            // Pseudo-sphere: 0 in the middle, 1 at the contour.
+            float q = clamp(1.0 + sd / r, 0.0, 1.0);
+            float z = sqrt(max(1.0 - q * q, 0.0));
+            float3 nrm = normalize(float3(s.dir * q, z + 0.0001));
+            float diff = max(dot(nrm, L), 0.0);
+
+            float3 deep = base * float3(0.32, 0.30, 0.42);
+            float3 lit = mix(base, float3(1.0), 0.18);
+            float3 body = mix(deep, lit, smoothstep(0.0, 1.0, diff));
+            // Subsurface core and a bit of hue shift towards the rim.
+            body += base * 0.22 * pow(1.0 - q, 2.0);
+            body = mix(body, body.gbr * 0.5 + body * 0.5, 0.10 * q * q);
+            // Back rim light (bottom-right), fresnel-ish.
+            float rim = pow(q, 6.0) * max(dot(s.dir, normalize(float2(0.65, 0.75))), 0.0);
+            body += mix(base, float3(1.0), 0.35) * rim * 0.55;
+            // Rotating shimmer bands while working.
+            float band = pow(0.5 + 0.5 * cos(s.ang - b[18] * 1.6), 14.0)
+                       + 0.6 * pow(0.5 + 0.5 * cos(s.ang - b[18] * 1.6 + 2.6), 18.0);
+            body += mix(base, float3(1.0), 0.6) * band * b[17] * 0.55 * smoothstep(0.2, 0.95, q);
+            // Glossy highlights.
+            float nh = max(dot(nrm, H), 0.0);
+            body += float3(1.0) * (pow(nh, 60.0) * 0.85 + pow(nh, 9.0) * 0.12);
+            // Addressed flash and hover lift.
+            body += mix(base, float3(1.0), 0.5) * (b[16] * 0.35 + b[19] * 0.06);
+
+            float aa = 1.0 - smoothstep(-1.4, 1.4, sd);
+            col = mix(col, body, aa);
+        }
+
+        // State ring following the contour.
+        float ringAmount = b[13];
+        if (ringAmount > 0.002) {
+            float soft = b[14];
+            float offset = r * mix(0.17, 0.10, soft);
+            float width = r * mix(0.028, 0.20, soft);
+            float d = (sd - offset) / width;
+            float ring = exp(-d * d) * ringAmount;
+            if (soft > 0.5) ring *= smoothstep(-r * 0.05, r * 0.05, sd); // halo stays outside the body
+            col += float3(b[10], b[11], b[12]) * ring * mix(1.0, 0.85, soft);
+        }
+
+        // Expanding ring when addressed.
+        float p = b[15];
+        if (p < 1.0) {
+            float offset = r * (0.04 + 1.05 * p);
+            float width = r * (0.018 + 0.07 * p);
+            float d = (sd - offset) / width;
+            float ring = exp(-d * d) * pow(1.0 - p, 1.6);
+            col += mix(base, float3(1.0), 0.55) * ring * 1.1;
+        }
+    }
+
+    // Gentle soft clip and dithering against banding.
+    col = col / (1.0 + max(col - 0.85, 0.0) * 0.9);
+    col += (hash12(position) - 0.5) / 255.0 * 1.5;
+    return half4(half3(clamp(col, 0.0, 1.0)), 1.0h);
+}

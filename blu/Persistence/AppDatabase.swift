@@ -1,0 +1,119 @@
+import Foundation
+import SQLiteData
+
+/// The one SQLite file: `~/Library/Application Support/VoiceBlobs/blobs.sqlite`.
+/// Migrated forward only. Schema follows SQLiteData's CloudKit rules so sync is configuration, not a migration.
+nonisolated enum AppDatabase {
+    static var url: URL {
+        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        return base.appendingPathComponent("VoiceBlobs", isDirectory: true).appendingPathComponent("blobs.sqlite")
+    }
+
+    static func open(at url: URL = url) throws -> any DatabaseWriter {
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let database = try DatabaseQueue(path: url.path)
+        try migrate(database)
+        return database
+    }
+
+    /// For tests and previews.
+    static func inMemory() throws -> any DatabaseWriter {
+        let database = try DatabaseQueue()
+        try migrate(database)
+        return database
+    }
+
+    static func migrate(_ database: any DatabaseWriter) throws {
+        var migrator = DatabaseMigrator()
+        migrator.registerMigration("v1 projects, tasks, artifacts") { db in
+            try #sql("""
+                CREATE TABLE "projects" (
+                  "id" TEXT PRIMARY KEY NOT NULL ON CONFLICT REPLACE,
+                  "name" TEXT NOT NULL DEFAULT '',
+                  "color" TEXT NOT NULL DEFAULT 'blue',
+                  "aliases" TEXT NOT NULL DEFAULT '[]',
+                  "agentKind" TEXT NOT NULL DEFAULT 'mock',
+                  "settings" TEXT NOT NULL DEFAULT '{}',
+                  "sortIndex" INTEGER NOT NULL DEFAULT 0,
+                  "createdAt" TEXT NOT NULL,
+                  "updatedAt" TEXT NOT NULL
+                ) STRICT
+                """).execute(db)
+            try #sql("""
+                CREATE TABLE "project_locations" (
+                  "id" TEXT PRIMARY KEY NOT NULL ON CONFLICT REPLACE,
+                  "rootPath" TEXT
+                ) STRICT
+                """).execute(db)
+            try #sql("""
+                CREATE TABLE "tasks" (
+                  "id" TEXT PRIMARY KEY NOT NULL ON CONFLICT REPLACE,
+                  "projectID" TEXT NOT NULL,
+                  "agentSessionID" TEXT,
+                  "agentTurnID" TEXT,
+                  "revision" INTEGER NOT NULL DEFAULT 1,
+                  "instruction" TEXT NOT NULL DEFAULT '',
+                  "transcript" TEXT NOT NULL DEFAULT '[]',
+                  "status" TEXT NOT NULL,
+                  "createdAt" TEXT NOT NULL,
+                  "startedAt" TEXT,
+                  "finishedAt" TEXT,
+                  "resultSummary" TEXT,
+                  "error" TEXT
+                ) STRICT
+                """).execute(db)
+            try #sql("""
+                CREATE INDEX "tasks_by_project_time" ON "tasks"("projectID", "createdAt")
+                """).execute(db)
+            try #sql("""
+                CREATE TABLE "artifacts" (
+                  "id" TEXT PRIMARY KEY NOT NULL ON CONFLICT REPLACE,
+                  "taskID" TEXT NOT NULL,
+                  "projectID" TEXT NOT NULL,
+                  "type" TEXT NOT NULL,
+                  "uri" TEXT NOT NULL,
+                  "metadata" TEXT NOT NULL DEFAULT '{}',
+                  "createdAt" TEXT NOT NULL
+                ) STRICT
+                """).execute(db)
+            try #sql("""
+                CREATE INDEX "artifacts_by_task" ON "artifacts"("taskID")
+                """).execute(db)
+        }
+        try migrator.migrate(database)
+    }
+}
+
+/// Starts CloudKit sync for the tables that describe *what* a project is, when the app is signed with an
+/// iCloud container. Without the entitlement the app stays local and says so.
+nonisolated enum CloudSync {
+    nonisolated enum Status: Sendable, Equatable {
+        case disabled(String)
+        case running
+        case failed(String)
+    }
+
+    static func makeEngine(for database: any DatabaseWriter) -> (SyncEngine?, Status) {
+        guard let container = iCloudContainer() else {
+            return (nil, .disabled("iCloud не настроен: нет entitlement с контейнером CloudKit"))
+        }
+        do {
+            let engine = try SyncEngine(
+                for: database,
+                tables: ProjectRecord.self,
+                containerIdentifier: container)
+            return (engine, .running)
+        } catch {
+            return (nil, .failed(error.localizedDescription))
+        }
+    }
+
+    /// First iCloud container from the signed entitlements, if any.
+    static func iCloudContainer() -> String? {
+        guard let task = SecTaskCreateFromSelf(nil),
+              let value = SecTaskCopyValueForEntitlement(
+                task, "com.apple.developer.icloud-container-identifiers" as CFString, nil)
+        else { return nil }
+        return (value as? [String])?.first
+    }
+}

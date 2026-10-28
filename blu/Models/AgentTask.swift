@@ -1,0 +1,85 @@
+import Foundation
+
+nonisolated enum TaskStatus: String, Codable, Sendable, CaseIterable {
+    case draft, queued, running, needsApproval, completed, failed, cancelled
+
+    /// The task holds the project's "editing slot".
+    var isActive: Bool { self == .running || self == .needsApproval }
+    var isTerminal: Bool { self == .completed || self == .failed || self == .cancelled }
+
+    var displayName: String {
+        switch self {
+        case .draft: "черновик"
+        case .queued: "в очереди"
+        case .running: "выполняется"
+        case .needsApproval: "ждёт разрешения"
+        case .completed: "готово"
+        case .failed: "ошибка"
+        case .cancelled: "отменено"
+        }
+    }
+}
+
+nonisolated struct TranscriptEntry: Codable, Sendable, Hashable {
+    nonisolated enum Role: String, Codable, Sendable {
+        case user, agent, system
+    }
+
+    var at: Date
+    var role: Role
+    var text: String
+
+    init(at: Date = Date(), role: Role, text: String) {
+        self.at = at
+        self.role = role
+        self.text = text
+    }
+}
+
+/// A unit of work delegated to a coding agent. Named `AgentTask` to avoid clashing with `Swift.Task`.
+nonisolated struct AgentTask: Identifiable, Codable, Sendable, Hashable {
+    var id: UUID
+    var projectId: UUID
+    var agentSessionId: String?
+    var agentTurnId: String?
+    /// Incremented on every accepted clarification.
+    var revision: Int
+    var instruction: String
+    var transcript: [TranscriptEntry]
+    var status: TaskStatus
+    var createdAt: Date
+    var startedAt: Date?
+    var finishedAt: Date?
+    var resultSummary: String?
+    var error: String?
+
+    init(
+        id: UUID = UUID(),
+        projectId: UUID,
+        agentSessionId: String? = nil,
+        agentTurnId: String? = nil,
+        revision: Int = 1,
+        instruction: String,
+        transcript: [TranscriptEntry] = [],
+        status: TaskStatus = .draft,
+        createdAt: Date = Date(),
+        startedAt: Date? = nil,
+        finishedAt: Date? = nil,
+        resultSummary: String? = nil,
+        error: String? = nil
+    ) {
+        self.id = id
+        self.projectId = projectId
+        self.agentSessionId = agentSessionId
+        self.agentTurnId = agentTurnId
+        self.revision = revision
+        self.instruction = instruction
+        self.transcript = transcript
+        self.status = status
+        self.createdAt = createdAt
+        self.startedAt = startedAt
+        self.finishedAt = finishedAt
+        self.resultSummary = resultSummary
+        self.error = error
+    }
+}

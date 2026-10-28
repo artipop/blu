@@ -1,0 +1,297 @@
+import SwiftUI
+
+/// The expanded blob: project header, current task, approvals, result, artifacts and history.
+struct ResultPanel: View {
+    @Environment(AppModel.self) private var model
+    let projectId: UUID
+    var onEdit: (Project) -> Void
+
+    var body: some View {
+        if let project = model.project(projectId) {
+            let tasks = model.orchestrator.tasks(for: projectId)
+            let current = model.orchestrator.activeTask(for: projectId) ?? tasks.last
+            VStack(alignment: .leading, spacing: 0) {
+                header(project)
+                Divider().overlay(.white.opacity(0.08))
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 22) {
+                        if let current {
+                            TaskSection(task: current, project: project, isCurrent: true)
+                        } else {
+                            Text(project.agentKind == .none
+                                 ? "К проекту не подключён агент. Выберите агента в настройках проекта."
+                                 : "Задач пока не было. Скажите, например: «\(project.color.displayName), сделай …»")
+                                .foregroundStyle(.white.opacity(0.6))
+                                .padding(.vertical, 20)
+                        }
+                        let history = tasks.filter { $0.id != current?.id }.reversed()
+                        if !history.isEmpty {
+                            VStack(alignment: .leading, spacing: 10) {
+                                SectionTitle("История")
+                                ForEach(Array(history)) { task in
+                                    HistoryRow(task: task)
+                                }
+                            }
+                        }
+                    }
+                    .padding(24)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 28, style: .continuous).fill(.ultraThinMaterial)
+                    RoundedRectangle(cornerRadius: 28, style: .continuous)
+                        .fill(LinearGradient(colors: [project.color.swiftUIColor.opacity(0.22),
+                                                      Color(red: 0.04, green: 0.045, blue: 0.08).opacity(0.85)],
+                                             startPoint: .topLeading, endPoint: .bottom))
+                }
+            }
+            .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous)
+                .strokeBorder(project.color.swiftUIColor.opacity(0.35)))
+            .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+            .shadow(color: project.color.swiftUIColor.opacity(0.25), radius: 40)
+            .environment(\.colorScheme, .dark)
+        }
+    }
+
+    private func header(_ project: Project) -> some View {
+        HStack(alignment: .top, spacing: 16) {
+            Circle()
+                .fill(RadialGradient(colors: [project.color.swiftUIColor.mix(with: .white, by: 0.35),
+                                              project.color.swiftUIColor,
+                                              project.color.swiftUIColor.mix(with: .black, by: 0.5)],
+                                     center: UnitPoint(x: 0.35, y: 0.3), startRadius: 1, endRadius: 30))
+                .frame(width: 44, height: 44)
+                .shadow(color: project.color.swiftUIColor.opacity(0.6), radius: 12)
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 8) {
+                    Text(project.name).font(.system(size: 24, weight: .bold, design: .rounded))
+                    Text(model.blobState(project.id).displayName)
+                        .font(.callout)
+                        .padding(.horizontal, 8).padding(.vertical, 2)
+                        .background(.white.opacity(0.1), in: Capsule())
+                }
+                Group {
+                    Text("\(project.color.displayName)" + (project.aliases.isEmpty ? "" : " · " + project.aliases.joined(separator: ", ")))
+                    Text("Папка: " + (project.rootURL?.path(percentEncoded: false) ?? "не выбрана"))
+                        .lineLimit(1).truncationMode(.middle)
+                    Text("Агент: " + project.agentKind.displayName
+                         + (project.agentKind.isImplemented ? "" : " — подключение на Этапе 2"))
+                }
+                .font(.callout)
+                .foregroundStyle(.white.opacity(0.6))
+            }
+            Spacer()
+            Button("Изменить") { onEdit(project) }
+            Button("Свернуть") { model.collapse() }
+                .keyboardShortcut(.cancelAction)
+                .buttonStyle(.borderedProminent)
+                .tint(.white.opacity(0.2))
+        }
+        .padding(24)
+    }
+}
+
+private struct SectionTitle: View {
+    let text: String
+    init(_ text: String) { self.text = text }
+    var body: some View {
+        Text(text.uppercased())
+            .font(.system(size: 11, weight: .semibold))
+            .tracking(1.2)
+            .foregroundStyle(.white.opacity(0.4))
+    }
+}
+
+private struct TaskSection: View {
+    @Environment(AppModel.self) private var model
+    let task: AgentTask
+    let project: Project
+    let isCurrent: Bool
+
+    var body: some View {
+        let orchestrator = model.orchestrator
+        VStack(alignment: .leading, spacing: 14) {
+            HStack {
+                SectionTitle(task.status.isTerminal ? "Последняя задача" : "Текущая задача")
+                if project.agentKind == .mock {
+                    Text("тестовый режим")
+                        .font(.caption.weight(.medium))
+                        .padding(.horizontal, 6).padding(.vertical, 1)
+                        .background(.orange.opacity(0.2), in: Capsule())
+                        .foregroundStyle(.orange)
+                }
+            }
+            Text(task.instruction).font(.title3.weight(.semibold))
+            HStack(spacing: 14) {
+                StatusBadge(status: task.status)
+                Text("ревизия \(task.revision)").foregroundStyle(.white.opacity(0.5))
+                if let started = task.startedAt {
+                    Text(started, format: .dateTime.hour().minute().second()).foregroundStyle(.white.opacity(0.4))
+                }
+                Spacer()
+                if !task.status.isTerminal {
+                    Button("Отменить задачу", role: .destructive) { orchestrator.cancel(projectId: project.id) }
+                }
+            }
+            .font(.callout)
+
+            if let approval = orchestrator.pendingApprovals[task.id] {
+                VStack(alignment: .leading, spacing: 10) {
+                    Label("Нужно разрешение", systemImage: "hand.raised.fill")
+                        .font(.headline).foregroundStyle(Color(red: 1, green: 0.78, blue: 0.3))
+                    Text(approval.summary)
+                    HStack {
+                        Button("Разрешить") { orchestrator.respondToApproval(taskId: task.id, decision: .approve) }
+                            .buttonStyle(.borderedProminent).tint(.green)
+                        Button("Отклонить") { orchestrator.respondToApproval(taskId: task.id, decision: .deny) }
+                            .buttonStyle(.bordered)
+                    }
+                }
+                .padding(14)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Color(red: 1, green: 0.72, blue: 0.18).opacity(0.12), in: RoundedRectangle(cornerRadius: 14))
+                .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Color(red: 1, green: 0.72, blue: 0.18).opacity(0.5)))
+            }
+
+            if let error = task.error {
+                Label(error, systemImage: "exclamationmark.octagon.fill")
+                    .foregroundStyle(Color(red: 1, green: 0.5, blue: 0.45))
+            }
+
+            if let summary = task.resultSummary {
+                VStack(alignment: .leading, spacing: 6) {
+                    SectionTitle("Результат")
+                    Text(summary).textSelection(.enabled)
+                }
+            }
+
+            let artifacts = orchestrator.artifacts[task.id] ?? []
+            if !artifacts.isEmpty {
+                VStack(alignment: .leading, spacing: 8) {
+                    SectionTitle("Артефакты")
+                    ForEach(artifacts) { ArtifactCard(artifact: $0) }
+                }
+            }
+
+            if !task.transcript.isEmpty {
+                VStack(alignment: .leading, spacing: 6) {
+                    SectionTitle("Ход работы")
+                    ForEach(Array(task.transcript.enumerated()), id: \.offset) { _, entry in
+                        TranscriptRow(entry: entry)
+                    }
+                }
+            }
+        }
+    }
+}
+
+private struct StatusBadge: View {
+    let status: TaskStatus
+    var body: some View {
+        Text(status.displayName)
+            .font(.callout.weight(.medium))
+            .padding(.horizontal, 8).padding(.vertical, 2)
+            .background(color.opacity(0.2), in: Capsule())
+            .foregroundStyle(color)
+    }
+    private var color: Color {
+        switch status {
+        case .running, .queued, .draft: Color(red: 0.55, green: 0.75, blue: 1)
+        case .needsApproval: Color(red: 1, green: 0.78, blue: 0.3)
+        case .completed: .green
+        case .failed: Color(red: 1, green: 0.45, blue: 0.42)
+        case .cancelled: .gray
+        }
+    }
+}
+
+private struct TranscriptRow: View {
+    let entry: TranscriptEntry
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(entry.at, format: .dateTime.hour().minute().second())
+                .font(.caption.monospacedDigit())
+                .foregroundStyle(.white.opacity(0.35))
+            Text(role).font(.caption.weight(.semibold)).foregroundStyle(.white.opacity(0.5))
+                .frame(width: 56, alignment: .leading)
+            Text(entry.text)
+                .foregroundStyle(.white.opacity(entry.role == .system ? 0.55 : 0.85))
+                .textSelection(.enabled)
+        }
+        .font(.callout)
+    }
+    private var role: String {
+        switch entry.role {
+        case .user: "вы"
+        case .agent: "агент"
+        case .system: "система"
+        }
+    }
+}
+
+private struct ArtifactCard: View {
+    let artifact: Artifact
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Label(artifact.metadata["title"] ?? typeName, systemImage: icon)
+                .font(.headline)
+            if artifact.type == .text, let body = artifact.metadata["body"] {
+                Text(body)
+                    .font(.system(.callout, design: .monospaced))
+                    .foregroundStyle(.white.opacity(0.8))
+                    .textSelection(.enabled)
+            } else if !artifact.uri.isEmpty {
+                Text(artifact.uri).font(.caption).foregroundStyle(.white.opacity(0.5)).textSelection(.enabled)
+            }
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 12))
+    }
+    private var typeName: String {
+        switch artifact.type {
+        case .webPreview: "Веб-превью"
+        case .image: "Изображение"
+        case .diff: "Изменения"
+        case .text: "Текст"
+        case .file: "Файл"
+        }
+    }
+    private var icon: String {
+        switch artifact.type {
+        case .webPreview: "safari"
+        case .image: "photo"
+        case .diff: "plus.forwardslash.minus"
+        case .text: "doc.text"
+        case .file: "doc"
+        }
+    }
+}
+
+private struct HistoryRow: View {
+    let task: AgentTask
+    @State private var expanded = false
+    var body: some View {
+        DisclosureGroup(isExpanded: $expanded) {
+            VStack(alignment: .leading, spacing: 4) {
+                if let summary = task.resultSummary { Text(summary).foregroundStyle(.white.opacity(0.75)) }
+                if let error = task.error { Text(error).foregroundStyle(Color(red: 1, green: 0.5, blue: 0.45)) }
+                ForEach(Array(task.transcript.enumerated()), id: \.offset) { _, entry in
+                    TranscriptRow(entry: entry)
+                }
+            }
+            .padding(.top, 6)
+        } label: {
+            HStack {
+                Text(task.instruction).lineLimit(1)
+                Spacer()
+                StatusBadge(status: task.status)
+                Text(task.createdAt, format: .dateTime.day().month().hour().minute())
+                    .font(.caption).foregroundStyle(.white.opacity(0.4))
+            }
+        }
+    }
+}

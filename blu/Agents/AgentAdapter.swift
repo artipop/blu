@@ -1,0 +1,81 @@
+import Foundation
+
+nonisolated struct AgentCapabilities: Sendable, Equatable {
+    /// Can apply a clarification to a running turn (Codex `turn/steer`).
+    var supportsSteering: Bool
+    var supportsApprovals: Bool
+    /// The adapter is a test double; UI must label its output as such.
+    var isMock: Bool
+}
+
+nonisolated struct AgentTurnRequest: Sendable {
+    var taskId: UUID
+    var projectId: UUID
+    /// Reused per project so each project keeps its own agent history.
+    var sessionId: String?
+    var workingDirectory: URL?
+    var instruction: String
+}
+
+nonisolated struct ApprovalRequest: Sendable, Hashable, Codable {
+    var id: String
+    var summary: String
+}
+
+nonisolated enum ApprovalDecision: String, Sendable {
+    case approve, deny
+}
+
+nonisolated struct ArtifactDraft: Sendable, Hashable {
+    var type: ArtifactType
+    var uri: String
+    var metadata: [String: String]
+}
+
+nonisolated enum AgentEvent: Sendable {
+    case sessionReady(sessionId: String)
+    case turnStarted(turnId: String)
+    case progress(String)
+    case steered(revision: Int)
+    case approvalRequested(ApprovalRequest)
+    case completed(summary: String, artifacts: [ArtifactDraft])
+    case failed(String)
+    case cancelled
+}
+
+nonisolated enum AgentError: Error, LocalizedError {
+    case steeringUnsupported
+    case unknownTurn(String)
+
+    var errorDescription: String? {
+        switch self {
+        case .steeringUnsupported: "Агент не поддерживает уточнение выполняющейся задачи"
+        case .unknownTurn(let id): "Неизвестный ход агента: \(id)"
+        }
+    }
+}
+
+/// Unified interface for coding agents (mock, Codex App Server, Claude via ACP).
+nonisolated protocol AgentAdapter: Sendable {
+    var kind: AgentKind { get }
+    var capabilities: AgentCapabilities { get }
+
+    /// Starts a turn. The stream always ends with `.completed`, `.failed` or `.cancelled`.
+    func run(_ request: AgentTurnRequest) -> AsyncStream<AgentEvent>
+    func steer(turnId: String, revision: Int, instruction: String) async throws
+    func interrupt(turnId: String) async
+    func respond(turnId: String, approvalId: String, decision: ApprovalDecision) async
+}
+
+/// Maps agent kinds to adapters. Kinds without an adapter are reported as unavailable.
+nonisolated struct AgentRegistry: Sendable {
+    private var adapters: [AgentKind: any AgentAdapter]
+
+    init(_ adapters: [any AgentAdapter]) {
+        var map: [AgentKind: any AgentAdapter] = [:]
+        for a in adapters { map[a.kind] = a }
+        self.adapters = map
+    }
+
+    func adapter(for kind: AgentKind) -> (any AgentAdapter)? { adapters[kind] }
+}
