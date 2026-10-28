@@ -65,6 +65,8 @@ struct FloatingCommandBar: View {
     @Environment(AppModel.self) private var model
     @Environment(FloatingBlobsController.self) private var floating
     var onClose: () -> Void
+    /// Reports the bar's natural height so the window can match it.
+    var onHeight: (CGFloat) -> Void = { _ in }
     @State private var text = ""
     @FocusState private var focused: Bool
 
@@ -99,6 +101,8 @@ struct FloatingCommandBar: View {
         .background(VisualEffectBackground(material: .hudWindow)
             .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous)))
         .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(.white.opacity(0.14)))
+        .fixedSize(horizontal: false, vertical: true)
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { onHeight($0) }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .environment(\.colorScheme, .dark)
         .onAppear { focused = true }
@@ -144,9 +148,12 @@ struct FloatingMenu: View {
     var body: some View {
         @Bindable var floating = floating
         Toggle("Плавающие пятна", isOn: $floating.isEnabled)
-        Button(floating.isCommandBarVisible ? "Скрыть строку команд (⌥Space)" : "Строка команд (⌥Space)") {
+        let shortcut = floating.hotKeyTitle.map { " (\($0))" } ?? ""
+        Button((floating.isCommandBarVisible ? "Скрыть строку команд" : "Строка команд") + shortcut) {
             floating.toggleCommandBar()
         }
+        .disabled(!floating.isEnabled)
+        Button("Новый проект…") { floating.showEditor(.create) }
         Button("Главное окно") { floating.showMainWindow(fallback: { openWindow(id: "main") }) }
         Divider()
         Button("Выход") { NSApp.terminate(nil) }

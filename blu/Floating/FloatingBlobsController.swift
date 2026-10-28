@@ -1,4 +1,5 @@
 import AppKit
+import Carbon.HIToolbox
 import Observation
 import QuartzCore
 import SwiftUI
@@ -32,6 +33,8 @@ final class FloatingBlobsController: NSObject {
     private(set) var isCommandBarVisible = false
     /// Bumped every time the command bar is shown so the field grabs focus again.
     private(set) var commandBarShowCount = 0
+    /// The command bar shortcut that actually got registered ("⌥Space", or a fallback if it is taken).
+    private(set) var hotKeyTitle: String?
 
     @ObservationIgnored let model: AppModel
     @ObservationIgnored private let defaults: UserDefaults
@@ -45,14 +48,16 @@ final class FloatingBlobsController: NSObject {
     @ObservationIgnored private var dragging: UUID?
     @ObservationIgnored private var hovered: UUID?
     @ObservationIgnored private var hotKey: GlobalHotKey?
+    @ObservationIgnored private var editorWindow: NSWindow?
 
     init(model: AppModel, defaults: UserDefaults = .standard) {
         self.model = model
         self.defaults = defaults
-        // `-floatingBlobs YES` on the command line works too (argument domain).
-        self.isEnabled = defaults.bool(forKey: Self.enabledKey)
+        // Floating mode is the default (D20). `-floatingBlobs NO` on the command line works too (argument domain).
+        // The unit-test host never shows floating windows or grabs the hotkey.
+        let underTests = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
+        self.isEnabled = !underTests && (defaults.object(forKey: Self.enabledKey) as? Bool ?? true)
         super.init()
-        hotKey = GlobalHotKey { [weak self] in self?.toggleCommandBar() }
         if isEnabled {
             // Windows can't be created before NSApplication has finished launching.
             DispatchQueue.main.async { [weak self] in
@@ -74,8 +79,14 @@ final class FloatingBlobsController: NSObject {
 
     // MARK: Lifecycle
 
+    /// Whether the main window should open at launch: only when blobs don't float.
+    static func mainWindowAtLaunch(_ defaults: UserDefaults = .standard) -> Bool {
+        !(defaults.object(forKey: enabledKey) as? Bool ?? true)
+    }
+
     private func start() {
         guard displayLink == nil else { return }
+        registerHotKey()
         syncPanels()
         let link = (NSScreen.main ?? NSScreen.screens.first)?.displayLink(target: self, selector: #selector(tick))
         link?.add(to: .main, forMode: .common)
@@ -88,7 +99,23 @@ final class FloatingBlobsController: NSObject {
         for panel in panels.values { panel.orderOut(nil) }
         panels = [:]
         closeResultPanel()
+        hideCommandBar()
+        hotKey = nil
+        hotKeyTitle = nil
         values = [:]
+    }
+
+    /// ⌥Space, or ⌃⌥Space if another app already owns it (Raycast, ChatGPT and others like ⌥Space).
+    private func registerHotKey() {
+        guard hotKey == nil else { return }
+        let candidates: [(Int, String)] = [(optionKey, "⌥Space"), (controlKey | optionKey, "⌃⌥Space")]
+        for (modifiers, title) in candidates {
+            if let key = GlobalHotKey(modifiers: modifiers, action: { [weak self] in self?.toggleCommandBar() }) {
+                hotKey = key
+                hotKeyTitle = title
+                return
+            }
+        }
     }
 
     @objc private func tick(_ link: CADisplayLink) {
@@ -205,10 +232,15 @@ final class FloatingBlobsController: NSObject {
         let cancellable = orchestrator.activeTask(for: id) != nil
             || orchestrator.tasks(for: id).contains { $0.status == .queued }
         menu.addItem(ClosureMenuItem("Открыть") { [weak self] in self?.model.open(id) })
+        menu.addItem(ClosureMenuItem("Изменить…") { [weak self] in
+            guard let self, let project = self.model.project(id) else { return }
+            self.showEditor(.edit(project))
+        })
         menu.addItem(ClosureMenuItem("Отменить задачу", enabled: cancellable) { [weak self] in
             self?.model.orchestrator.cancel(projectId: id)
         })
         menu.addItem(.separator())
+        menu.addItem(ClosureMenuItem("Новый проект…") { [weak self] in self?.showEditor(.create) })
         menu.addItem(ClosureMenuItem("Строка команд") { [weak self] in self?.toggleCommandBar() })
         menu.addItem(ClosureMenuItem("Главное окно") { [weak self] in self?.showMainWindow() })
         menu.addItem(ClosureMenuItem("Спрятать плавающие пятна") { [weak self] in self?.isEnabled = false })
@@ -234,7 +266,7 @@ final class FloatingBlobsController: NSObject {
 
         let panel = FloatingPanel(size: Self.resultSize, allowsKey: true)
         panel.onCancel = { [weak self] in self?.model.collapse() }
-        let content = ResultPanel(projectId: id, onEdit: { [weak self] _ in self?.showMainWindow() })
+        let content = ResultPanel(projectId: id, onEdit: { [weak self] in self?.showEditor(.edit($0)) })
             .background(VisualEffectBackground().clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous)))
             .padding(12) // room for the colored shadow
             .environment(model)
@@ -268,9 +300,29 @@ final class FloatingBlobsController: NSObject {
         panel.setFrameOrigin(NSPoint(x: x, y: y))
     }
 
+    // MARK: Project editor
+
+    /// The project editor as a small ordinary window: it needs the keyboard and the folder picker.
+    func showEditor(_ target: EditorTarget) {
+        editorWindow?.close()
+        let window = NSWindow(contentRect: .zero, styleMask: [.titled, .closable], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.level = .floating
+        window.title = if case .edit(let project) = target { project.name } else { "Новый проект" }
+        let content = ProjectEditor(target: target, onDone: { [weak window] in window?.close() })
+            .environment(model)
+            .environment(\.locale, Locale(identifier: "ru_RU"))
+        window.contentViewController = NSHostingController(rootView: content)
+        window.center()
+        editorWindow = window
+        NSApp.activate()
+        window.makeKeyAndOrderFront(nil)
+    }
+
     // MARK: Command bar
 
-    private static let commandBarSize = CGSize(width: 620, height: 210)
+    private static let commandBarSize = CGSize(width: 620, height: 72)
+    @ObservationIgnored private var commandBarTop: CGFloat = 0
 
     func toggleCommandBar() {
         if let bar = commandBar, bar.isVisible {
@@ -280,8 +332,10 @@ final class FloatingBlobsController: NSObject {
         let bar = commandBar ?? makeCommandBar()
         commandBar = bar
         let screen = (NSScreen.main ?? NSScreen.screens.first)?.visibleFrame ?? .zero
-        bar.setFrameOrigin(NSPoint(x: screen.midX - Self.commandBarSize.width / 2,
-                                   y: screen.maxY - Self.commandBarSize.height - screen.height * 0.18))
+        commandBarTop = screen.maxY - screen.height * 0.18
+        bar.setFrame(NSRect(x: screen.midX - Self.commandBarSize.width / 2,
+                            y: commandBarTop - bar.frame.height,
+                            width: Self.commandBarSize.width, height: bar.frame.height), display: true)
         bar.makeKeyAndOrderFront(nil)
         isCommandBarVisible = true
         commandBarShowCount += 1
@@ -306,7 +360,8 @@ final class FloatingBlobsController: NSObject {
     private func makeCommandBar() -> FloatingPanel {
         let panel = FloatingPanel(size: Self.commandBarSize, allowsKey: true)
         panel.onCancel = { [weak self] in self?.hideCommandBar() }
-        let content = FloatingCommandBar(onClose: { [weak self] in self?.hideCommandBar() })
+        let content = FloatingCommandBar(onClose: { [weak self] in self?.hideCommandBar() },
+                                         onHeight: { [weak self] in self?.resizeCommandBar(height: $0) })
             .environment(model)
             .environment(self)
             .environment(\.locale, Locale(identifier: "ru_RU"))
@@ -314,5 +369,12 @@ final class FloatingBlobsController: NSObject {
         hosting.frame = NSRect(origin: .zero, size: Self.commandBarSize)
         panel.contentView = hosting
         return panel
+    }
+
+    /// The window is exactly as tall as the bar, so nothing invisible around it catches clicks.
+    private func resizeCommandBar(height: CGFloat) {
+        guard let bar = commandBar, height > 0, abs(bar.frame.height - height) > 0.5 else { return }
+        let top = bar.isVisible ? bar.frame.maxY : commandBarTop
+        bar.setFrame(NSRect(x: bar.frame.minX, y: top - height, width: bar.frame.width, height: height), display: true)
     }
 }

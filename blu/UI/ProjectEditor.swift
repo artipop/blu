@@ -7,12 +7,15 @@ struct ProjectEditor: View {
     @Environment(\.dismiss) private var dismiss
 
     let target: EditorTarget
+    /// Set when the editor lives in its own window (floating mode) instead of a sheet.
+    var onDone: (() -> Void)?
     @State private var draft: Project
     @State private var aliasesText: String
     @State private var previewCommand: String
 
-    init(target: EditorTarget) {
+    init(target: EditorTarget, onDone: (() -> Void)? = nil) {
         self.target = target
+        self.onDone = onDone
         let project: Project
         switch target {
         case .create: project = Project(name: "", color: .blue)
@@ -110,11 +113,11 @@ struct ProjectEditor: View {
 
             HStack {
                 Spacer()
-                Button("Отмена", role: .cancel) { dismiss() }
+                Button("Отмена", role: .cancel) { close() }
                     .keyboardShortcut(.cancelAction)
                 Button(isNew ? "Создать" : "Сохранить") {
                     model.save(assembled)
-                    dismiss()
+                    close()
                 }
                 .keyboardShortcut(.defaultAction)
                 .disabled(assembled.name.isEmpty)
@@ -122,6 +125,10 @@ struct ProjectEditor: View {
             .padding(20)
         }
         .frame(width: 520)
+    }
+
+    private func close() {
+        if let onDone { onDone() } else { dismiss() }
     }
 
     private func chooseFolder() {

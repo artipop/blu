@@ -20,6 +20,8 @@ struct VoiceBlobsApp: App {
                 .frame(minWidth: 900, minHeight: 640)
         }
         .windowToolbarStyle(.unified)
+        // With floating blobs the main window stays closed at launch: the blobs are the interface.
+        .defaultLaunchBehavior(FloatingBlobsController.mainWindowAtLaunch() ? .presented : .suppressed)
 
         MenuBarExtra("Voice Blobs", systemImage: "circle.hexagongrid.fill") {
             FloatingMenu()

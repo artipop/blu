@@ -3,6 +3,7 @@ import SwiftUI
 /// Main space: living blobs, conversation strip and command field, expanded result panel.
 struct SpaceView: View {
     @Environment(AppModel.self) private var model
+    @Environment(FloatingBlobsController.self) private var floating
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
 
     @State private var animator = BlobAnimator()
@@ -37,7 +38,8 @@ struct SpaceView: View {
                     .padding(.bottom, 18)
             }
 
-            if let id = model.expandedProjectId, model.project(id) != nil {
+            // In floating mode the result opens in its own floating panel next to the blob.
+            if !floating.isEnabled, let id = model.expandedProjectId, model.project(id) != nil {
                 Color.black.opacity(0.45)
                     .ignoresSafeArea()
                     .onTapGesture { model.collapse() }
@@ -159,7 +161,7 @@ struct SettingsPopover: View {
             }
             Toggle("Звуки", isOn: $model.soundsEnabled)
             Toggle("Плавающие пятна", isOn: $floating.isEnabled)
-                .help("Каждое пятно — отдельное прозрачное окно поверх всех программ. Строка команд: ⌥Space")
+                .help("Каждое пятно — отдельное прозрачное окно поверх всех программ. Строка команд: \(floating.hotKeyTitle ?? "⌥Space")")
         }
         .toggleStyle(.switch)
         .padding(16)
