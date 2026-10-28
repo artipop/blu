@@ -37,6 +37,7 @@ final class FloatingBlobsController: NSObject {
     private(set) var hotKeyTitle: String?
 
     @ObservationIgnored let model: AppModel
+    @ObservationIgnored let voiceControls: VoiceControls
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let animator = BlobAnimator()
     @ObservationIgnored private var panels: [UUID: FloatingPanel] = [:]
@@ -50,8 +51,9 @@ final class FloatingBlobsController: NSObject {
     @ObservationIgnored private var hotKey: GlobalHotKey?
     @ObservationIgnored private var editorWindow: NSWindow?
 
-    init(model: AppModel, defaults: UserDefaults = .standard) {
+    init(model: AppModel, voiceControls: VoiceControls, defaults: UserDefaults = .standard) {
         self.model = model
+        self.voiceControls = voiceControls
         self.defaults = defaults
         // Floating mode is the default (D20). `-floatingBlobs NO` on the command line works too (argument domain).
         // The unit-test host never shows floating windows or grabs the hotkey.
@@ -110,7 +112,7 @@ final class FloatingBlobsController: NSObject {
         guard hotKey == nil else { return }
         let candidates: [(Int, String)] = [(optionKey, "⌥Space"), (controlKey | optionKey, "⌃⌥Space")]
         for (modifiers, title) in candidates {
-            if let key = GlobalHotKey(modifiers: modifiers, action: { [weak self] in self?.toggleCommandBar() }) {
+            if let key = GlobalHotKey(modifiers: modifiers, onPress: { [weak self] in self?.toggleCommandBar() }) {
                 hotKey = key
                 hotKeyTitle = title
                 return
@@ -364,6 +366,8 @@ final class FloatingBlobsController: NSObject {
                                          onHeight: { [weak self] in self?.resizeCommandBar(height: $0) })
             .environment(model)
             .environment(self)
+            .environment(voiceControls)
+            .environment(voiceControls.voice)
             .environment(\.locale, Locale(identifier: "ru_RU"))
         let hosting = NSHostingView(rootView: content)
         hosting.frame = NSRect(origin: .zero, size: Self.commandBarSize)

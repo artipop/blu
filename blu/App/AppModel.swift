@@ -47,6 +47,10 @@ final class AppModel {
     @ObservationIgnored private var syncEngine: SyncEngine?
     /// How long an addressed blob stays "listening" without a task.
     @ObservationIgnored var settleDelay: Duration = .seconds(2.5)
+    /// The voice request (delegation id) that last addressed each project: its results are reported under it.
+    @ObservationIgnored private var voiceRequests: [UUID: String] = [:]
+    /// Set while a command asked the voice to be quiet: the answer is then not spoken.
+    @ObservationIgnored private var silenced = false
 
     init(projectStore: ProjectStore, taskStore: TaskStore, registry: AgentRegistry,
          voice: VoiceSession = UnavailableVoiceSession(), defaults: UserDefaults = .standard) {
@@ -59,10 +63,11 @@ final class AppModel {
         orchestrator.projectLookup = { [weak self] id in self?.projects.first { $0.id == id } }
         orchestrator.onBlobEvent = { [weak self] id, event in self?.apply(event, to: id) }
         orchestrator.onError = { [weak self] message in self?.storageError = message }
+        voice.delegate = self
     }
 
     /// Opens the database on disk, starts sync when iCloud is configured, restores state.
-    static func live() -> AppModel {
+    static func live(voice: VoiceSession) -> AppModel {
         let registry = AgentRegistry([MockAgentAdapter(), ACPAgentAdapter(.codex), ACPAgentAdapter(.claude)])
         // Agent processes are children of the app: stop them on quit so none is left behind.
         NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil,
@@ -70,7 +75,7 @@ final class AppModel {
         do {
             let database = try AppDatabase.open()
             let store = DatabaseStore(database: database)
-            let model = AppModel(projectStore: store, taskStore: store, registry: registry)
+            let model = AppModel(projectStore: store, taskStore: store, registry: registry, voice: voice)
             let (engine, status) = CloudSync.makeEngine(for: database)
             model.syncEngine = engine
             model.syncStatus = status
@@ -78,7 +83,7 @@ final class AppModel {
             return model
         } catch {
             let store = try! DatabaseStore.inMemory()
-            let model = AppModel(projectStore: store, taskStore: store, registry: registry)
+            let model = AppModel(projectStore: store, taskStore: store, registry: registry, voice: voice)
             model.storageError = "База недоступна, данные не сохранятся: \(error.localizedDescription)"
             model.load(seedIfEmpty: true)
             return model
@@ -131,6 +136,7 @@ final class AppModel {
         do { try projectStore.upsert(project) } catch {
             storageError = "Не удалось сохранить проект: \(error.localizedDescription)"
         }
+        voice.note(projectListNote(), delegationId: nil)
     }
 
     func delete(_ projectId: UUID) {
@@ -141,6 +147,13 @@ final class AppModel {
         do { try projectStore.deleteProject(id: projectId) } catch {
             storageError = "Не удалось удалить проект: \(error.localizedDescription)"
         }
+        voiceRequests[projectId] = nil
+        voice.note(projectListNote(), delegationId: nil)
+    }
+
+    private func projectListNote() -> String {
+        "Список проектов изменился: " + projects.map { "\($0.name) (\($0.color.displayName.lowercased()))" }
+            .joined(separator: ", ")
     }
 
     /// Names, aliases and colors that would make addressing ambiguous.
@@ -183,6 +196,15 @@ final class AppModel {
             }
         }
 
+        // "Замолчи" / "стоп" on its own is for the voice, whoever is talking. It never cancels a task.
+        if case .stopSpeaking = CommandInterpreter.interpret(text), clarification == nil,
+           case .unaddressed = router.route(text, projects: projects) {
+            voice.stopSpeaking()
+            silenced = true
+            say(.system, "Молчу. Работа продолжается")
+            return
+        }
+
         switch router.route(text, projects: projects, context: context) {
         case .empty:
             return
@@ -209,6 +231,9 @@ final class AppModel {
     private func execute(projectId: UUID, command: String, utteranceId: String?) {
         guard let project = project(projectId) else { return }
         context = AddressContext(projectId: projectId, at: Date())
+        if let utteranceId, utteranceId.hasPrefix(Self.voicePrefix) {
+            voiceRequests[projectId] = String(utteranceId.dropFirst(Self.voicePrefix.count))
+        }
         address(projectId)
 
         switch CommandInterpreter.interpret(command) {
@@ -226,6 +251,7 @@ final class AppModel {
             }
         case .stopSpeaking:
             voice.stopSpeaking()
+            silenced = true
             say(.project(projectId), "Молчу. Работа продолжается")
         case .showResult:
             open(projectId)
@@ -288,7 +314,7 @@ final class AppModel {
     private func address(_ projectId: UUID) {
         addressedAt[projectId] = Date()
         apply(.addressed, to: projectId)
-        if soundsEnabled { NSSound(named: "Pop")?.play() }
+        if soundsEnabled { LocalSounds.upup.play() }
         scheduleSettle(projectId)
     }
 
@@ -310,11 +336,31 @@ final class AppModel {
     func apply(_ event: BlobEvent, to projectId: UUID) {
         blobStates[projectId] = BlobStateMachine.reduce(blobState(projectId), event)
         switch event {
-        case .taskCompleted: say(.project(projectId), "Готово. Скажите «покажи результат»")
-        case .taskFailed: say(.project(projectId), "Задача завершилась ошибкой")
-        case .approvalRequested: say(.project(projectId), "Нужно ваше разрешение")
+        case .taskCompleted:
+            say(.project(projectId), "Готово. Скажите «покажи результат»")
+            speakTaskUpdate(projectId, "готово")
+        case .taskFailed:
+            say(.project(projectId), "Задача завершилась ошибкой")
+            speakTaskUpdate(projectId, "ошибка")
+        case .approvalRequested:
+            say(.project(projectId), "Нужно ваше разрешение")
+            speakTaskUpdate(projectId, "нужно разрешение пользователя, кнопка «Разрешить» в панели проекта")
         default: break
         }
+    }
+
+    /// Tells the voice model about a finished task or a needed approval: short, verified, no code.
+    private func speakTaskUpdate(_ projectId: UUID, _ status: String) {
+        guard voice.state.isActive, let project = project(projectId) else { return }
+        let task = orchestrator.latestTask(for: projectId)
+        var text = "Проект \(project.name) (\(project.color.displayName.lowercased())): \(status)"
+        if let task { text += ". Задача: «\(VoicePrompt.clip(task.instruction, 80))»" }
+        if status == "готово", let summary = task?.resultSummary.map({ VoicePrompt.speakable($0) }), !summary.isEmpty {
+            text += ". Итог: \(summary)"
+        } else if status == "ошибка", let error = task?.error {
+            text += ". Причина: \(VoicePrompt.clip(error, 160))"
+        }
+        voice.say(text, delegationId: voiceRequests[projectId])
     }
 
     private func restoredState(for projectId: UUID) -> BlobState {
@@ -325,8 +371,48 @@ final class AppModel {
         }
     }
 
+    // MARK: Voice
+
+    /// Voice requests are tagged so they never collide with ids of typed commands.
+    static let voicePrefix = "voice:"
+
     private func say(_ speaker: ConversationLine.Speaker, _ text: String) {
         conversation.append(ConversationLine(at: Date(), speaker: speaker, text: text))
         if conversation.count > 200 { conversation.removeFirst(conversation.count - 200) }
+    }
+}
+
+extension AppModel: VoiceSessionDelegate {
+    /// GPT-Live handed over the user's words: route them exactly like a typed command, then answer by voice
+    /// with what the blobs said. Repeated delegation ids are deduplicated by the orchestrator.
+    func voiceSession(didDelegate delegationId: String, transcript: String) {
+        let text = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else {
+            voice.say("Не расслышал команду. Повторите, пожалуйста", delegationId: delegationId)
+            return
+        }
+        let before = conversation.count
+        silenced = false
+        handleCommand(text, utteranceId: Self.voicePrefix + delegationId)
+        if silenced {
+            silenced = false
+            voice.note("Пользователь попросил замолчать. Работа проектов продолжается.", delegationId: delegationId)
+            return
+        }
+        let answers = conversation.suffix(from: min(before, conversation.count)).compactMap { line -> String? in
+            switch line.speaker {
+            case .user: nil
+            case .system: line.text
+            case .project(let id): "\(project(id)?.name ?? "Проект"): \(line.text)"
+            }
+        }
+        let reply = answers.isEmpty ? "Команда получена, но действий не нужно" : answers.joined(separator: ". ")
+        voice.say(reply, delegationId: delegationId)
+    }
+
+    func voiceSessionInstructions() -> String {
+        var latest: [UUID: AgentTask] = [:]
+        for project in projects { latest[project.id] = orchestrator.latestTask(for: project.id) }
+        return VoicePrompt.instructions(projects: projects, tasks: latest)
     }
 }

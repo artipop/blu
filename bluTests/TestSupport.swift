@@ -65,8 +65,14 @@ extension SubmitOutcome {
 final class SpyVoiceSession: VoiceSession {
     var state: VoiceState = .off
     var unavailableReason: String? = "spy"
+    weak var delegate: VoiceSessionDelegate?
     private(set) var stopSpeakingCount = 0
-    func start() async {}
-    func stop() {}
+    /// Spoken answers: (text, delegation id).
+    private(set) var said: [(text: String, delegationId: String?)] = []
+    private(set) var notes: [(text: String, delegationId: String?)] = []
+    func start() async { state = .listening }
+    func stop() { state = .off }
     func stopSpeaking() { stopSpeakingCount += 1 }
+    func say(_ text: String, delegationId: String?) { said.append((text, delegationId)) }
+    func note(_ text: String, delegationId: String?) { notes.append((text, delegationId)) }
 }

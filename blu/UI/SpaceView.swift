@@ -101,7 +101,10 @@ struct SpaceView: View {
     @ToolbarContentBuilder
     private var toolbarContent: some ToolbarContent {
         ToolbarItem(placement: .navigation) {
-            VoiceStatusPill(state: model.voice.state, reason: model.voice.unavailableReason)
+            HStack(spacing: 4) {
+                VoiceToggleButton(size: 15)
+                VoiceStatusPill(state: model.voice.state, reason: model.voice.unavailableReason)
+            }
         }
         ToolbarItem(placement: .primaryAction) {
             SyncStatusLabel(status: model.syncStatus)

@@ -1,0 +1,77 @@
+import Foundation
+import Security
+
+/// Where the OpenAI API key lives. The app never reads keys from other tools' storage.
+nonisolated protocol SecretStore: Sendable {
+    func load() -> String?
+    /// Whether a secret is stored, without reading it (no Keychain access prompt).
+    func exists() -> Bool
+    func save(_ secret: String) throws
+    func delete()
+}
+
+/// Generic password in the login Keychain.
+nonisolated struct KeychainSecretStore: SecretStore {
+    var service = "org.deffun.blu.openai"
+    var account = "api-key"
+
+    private var query: [String: Any] {
+        [kSecClass as String: kSecClassGenericPassword,
+         kSecAttrService as String: service,
+         kSecAttrAccount as String: account]
+    }
+
+    func load() -> String? {
+        var request = query
+        request[kSecReturnData as String] = true
+        request[kSecMatchLimit as String] = kSecMatchLimitOne
+        var result: AnyObject?
+        guard SecItemCopyMatching(request as CFDictionary, &result) == errSecSuccess,
+              let data = result as? Data else { return nil }
+        let key = String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+        return key.isEmpty ? nil : key
+    }
+
+    func exists() -> Bool {
+        var request = query
+        request[kSecReturnAttributes as String] = true
+        request[kSecMatchLimit as String] = kSecMatchLimitOne
+        var result: AnyObject?
+        return SecItemCopyMatching(request as CFDictionary, &result) == errSecSuccess
+    }
+
+    func save(_ secret: String) throws {
+        let data = Data(secret.trimmingCharacters(in: .whitespacesAndNewlines).utf8)
+        let status = SecItemUpdate(query as CFDictionary, [kSecValueData as String: data] as CFDictionary)
+        if status == errSecItemNotFound {
+            var item = query
+            item[kSecValueData as String] = data
+            item[kSecAttrLabel as String] = "Voice Blobs — OpenAI API key"
+            let added = SecItemAdd(item as CFDictionary, nil)
+            guard added == errSecSuccess else { throw KeychainError(status: added) }
+        } else if status != errSecSuccess {
+            throw KeychainError(status: status)
+        }
+    }
+
+    func delete() { SecItemDelete(query as CFDictionary) }
+}
+
+nonisolated struct KeychainError: LocalizedError {
+    var status: OSStatus
+    var errorDescription: String? {
+        let text = SecCopyErrorMessageString(status, nil) as String? ?? "код \(status)"
+        return "Связка ключей: \(text)"
+    }
+}
+
+/// For tests and previews.
+nonisolated final class InMemorySecretStore: SecretStore, @unchecked Sendable {
+    private let lock = NSLock()
+    private var secret: String?
+    init(_ secret: String? = nil) { self.secret = secret }
+    func load() -> String? { lock.withLock { secret } }
+    func exists() -> Bool { load() != nil }
+    func save(_ secret: String) throws { lock.withLock { self.secret = secret } }
+    func delete() { lock.withLock { secret = nil } }
+}

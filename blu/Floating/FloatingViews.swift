@@ -73,9 +73,8 @@ struct FloatingCommandBar: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 10) {
-                Image(systemName: "circle.hexagongrid.fill")
-                    .font(.title2)
-                    .foregroundStyle(.white.opacity(0.6))
+                VoiceToggleButton(size: 20)
+                    .frame(width: 26)
                 TextField("Синий, сделай …", text: $text)
                     .textFieldStyle(.plain)
                     .font(.system(size: 22, weight: .regular))
@@ -86,6 +85,7 @@ struct FloatingCommandBar: View {
                     .foregroundStyle(.white.opacity(0.4))
                     .help("Закрыть (Esc)")
             }
+            VoiceCaption()
             let lines = model.conversation.suffix(3)
             if !lines.isEmpty {
                 Divider().overlay(.white.opacity(0.1))
@@ -143,10 +143,16 @@ struct FloatingCommandBar: View {
 /// Menu bar extra: floating mode toggle, command bar, main window, quit.
 struct FloatingMenu: View {
     @Environment(FloatingBlobsController.self) private var floating
+    @Environment(GPTLiveVoiceSession.self) private var voice
+    @Environment(VoiceControls.self) private var voiceControls
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         @Bindable var floating = floating
+        let voiceKey = voiceControls.hotKeyTitle.map { " (\($0))" } ?? ""
+        Button((voice.state.isActive ? "Выключить голос" : "Включить голос") + voiceKey) { voiceControls.toggle() }
+        Text("Голос: \(VoiceStatusPill.name(voice.state))" + (voice.unavailableReason.map { " — \($0)" } ?? ""))
+        Divider()
         Toggle("Плавающие пятна", isOn: $floating.isEnabled)
         let shortcut = floating.hotKeyTitle.map { " (\($0))" } ?? ""
         Button((floating.isCommandBarVisible ? "Скрыть строку команд" : "Строка команд") + shortcut) {
@@ -155,6 +161,8 @@ struct FloatingMenu: View {
         .disabled(!floating.isEnabled)
         Button("Новый проект…") { floating.showEditor(.create) }
         Button("Главное окно") { floating.showMainWindow(fallback: { openWindow(id: "main") }) }
+        SettingsLink { Text("Настройки…") }
+            .keyboardShortcut(",")
         Divider()
         Button("Выход") { NSApp.terminate(nil) }
     }

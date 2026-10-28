@@ -1,0 +1,337 @@
+import AVFoundation
+import Foundation
+import Observation
+
+/// GPT-Live 1 with client delegation: the model holds the spoken conversation, the app does the work.
+///
+/// - Every request the model delegates is matched with the user's transcript and handed to the delegate
+///   (`AppModel`), which routes it exactly like a typed command. Answers go back as `commentary` (spoken).
+/// - The voice state is independent from tasks: a dropped connection reconnects with backoff and never touches
+///   agent work. Text commands keep working whatever happens here.
+/// - Barge-in: when the user starts talking over the model, queued speech is dropped locally at once.
+@MainActor
+@Observable
+final class GPTLiveVoiceSession: VoiceSession {
+    private(set) var state: VoiceState = .off
+    private(set) var unavailableReason: String?
+    /// What the model is saying right now (for captions).
+    private(set) var caption = ""
+    private(set) var hasAPIKey: Bool
+    var micMode: MicMode {
+        didSet { defaults.set(micMode.rawValue, forKey: "voiceMicMode") }
+    }
+    /// Push-to-talk key is held (only matters in `.pushToTalk`).
+    var isTalkHeld = false
+
+    @ObservationIgnored weak var delegate: VoiceSessionDelegate?
+
+    @ObservationIgnored private let secrets: SecretStore
+    @ObservationIgnored private let makeTransport: (String) -> LiveTransport
+    @ObservationIgnored private let audio: VoiceAudio
+    @ObservationIgnored private let requestMicrophone: () async -> Bool
+    @ObservationIgnored private let defaults: UserDefaults
+    @ObservationIgnored private var transport: LiveTransport?
+    @ObservationIgnored private var receiveTask: Task<Void, Never>?
+    @ObservationIgnored private var audioTask: Task<Void, Never>?
+    @ObservationIgnored private var audioContinuation: AsyncStream<Data>.Continuation?
+    @ObservationIgnored private var wantsRunning = false
+    /// Read once per start: reconnects must not ask for the Keychain again.
+    @ObservationIgnored private var apiKey: String?
+    @ObservationIgnored private var sessionReady = false
+    @ObservationIgnored private var assembler = LiveTranscriptAssembler()
+    @ObservationIgnored private var knownDelegations: Set<String> = []
+    @ObservationIgnored private var reconnectAttempt = 0
+    @ObservationIgnored private var connection = 0
+    /// After "замолчи": drop model audio until this moment (or until the app says something).
+    @ObservationIgnored private var mutedUntil: Date?
+    @ObservationIgnored private var captionClear: Task<Void, Never>?
+    @ObservationIgnored private var eventCounter = 0
+
+    /// Delay before handing a delegation over, so trailing transcript fragments of the same words arrive.
+    @ObservationIgnored var transcriptGrace: Duration = .milliseconds(250)
+    @ObservationIgnored var reconnectDelays: [Duration] = [.seconds(1), .seconds(2), .seconds(4), .seconds(8), .seconds(15)]
+
+    init(secrets: SecretStore = KeychainSecretStore(),
+         audio: VoiceAudio? = nil,
+         defaults: UserDefaults = .standard,
+         makeTransport: @escaping (String) -> LiveTransport = { URLSessionLiveTransport(apiKey: $0) },
+         requestMicrophone: @escaping () async -> Bool = GPTLiveVoiceSession.requestSystemMicrophone) {
+        self.secrets = secrets
+        self.audio = audio ?? EngineVoiceAudio()
+        self.defaults = defaults
+        self.makeTransport = makeTransport
+        self.requestMicrophone = requestMicrophone
+        self.micMode = MicMode(rawValue: defaults.string(forKey: "voiceMicMode") ?? "") ?? .continuous
+        // Only check presence here: reading the key itself may ask for the Keychain password.
+        self.hasAPIKey = secrets.exists()
+        if !hasAPIKey { unavailableReason = Self.noKeyReason }
+        self.audio.onPlaybackIdle = { [weak self] in self?.playbackIdle() }
+    }
+
+    static let noKeyReason = "Нет ключа OpenAI: добавьте его в настройках голоса"
+
+    // MARK: API key
+
+    func saveAPIKey(_ key: String) throws {
+        try secrets.save(key)
+        hasAPIKey = secrets.exists()
+        if hasAPIKey, state == .off || state == .error { unavailableReason = nil }
+    }
+
+    func deleteAPIKey() {
+        stop()
+        secrets.delete()
+        hasAPIKey = false
+        unavailableReason = Self.noKeyReason
+    }
+
+    // MARK: Lifecycle
+
+    func start() async {
+        guard !wantsRunning else { return }
+        guard let key = secrets.load() else {
+            fail(Self.noKeyReason)
+            return
+        }
+        hasAPIKey = true
+        apiKey = key
+        guard await requestMicrophone() else {
+            fail("Нет доступа к микрофону: разрешите его в Системных настройках → Конфиденциальность → Микрофон")
+            return
+        }
+        wantsRunning = true
+        unavailableReason = nil
+        startAudio()
+        guard wantsRunning else { return }
+        await connect(apiKey: key)
+    }
+
+    func stop() {
+        wantsRunning = false
+        apiKey = nil
+        connection += 1
+        if let transport, sessionReady {
+            let close = LiveProtocol.close()
+            Task.detached { try? await transport.send(close) ; try? await Task.sleep(for: .milliseconds(300)); transport.close() }
+        } else {
+            transport?.close()
+        }
+        transport = nil
+        sessionReady = false
+        receiveTask?.cancel()
+        receiveTask = nil
+        audioContinuation?.finish()
+        audioContinuation = nil
+        audioTask?.cancel()
+        audioTask = nil
+        audio.stop()
+        knownDelegations = []
+        assembler.reset()
+        caption = ""
+        state = .off
+    }
+
+    private func fail(_ reason: String) {
+        stop()
+        unavailableReason = reason
+        state = .error
+    }
+
+    private func startAudio() {
+        let (stream, continuation) = AsyncStream.makeStream(of: Data.self, bufferingPolicy: .bufferingNewest(50))
+        audioContinuation = continuation
+        audio.onInput = { data in continuation.yield(data) }
+        do {
+            try audio.start()
+        } catch {
+            fail("Не удалось включить микрофон: \(error.localizedDescription)")
+            return
+        }
+        audioTask = Task { [weak self] in
+            for await chunk in stream {
+                guard let self else { return }
+                await self.forward(chunk)
+            }
+        }
+    }
+
+    /// Microphone → GPT-Live, in order. Push-to-talk sends silence while the key is up: the stream stays continuous.
+    private func forward(_ chunk: Data) async {
+        guard sessionReady, let transport else { return }
+        let open = micMode == .continuous || isTalkHeld
+        let message = LiveProtocol.inputAudio(open ? chunk : Data(count: chunk.count))
+        try? await transport.send(message)
+    }
+
+    private func connect(apiKey: String) async {
+        connection += 1
+        let current = connection
+        sessionReady = false
+        state = reconnectAttempt > 0 ? .reconnecting : .connecting
+        let transport = makeTransport(apiKey)
+        self.transport = transport
+        let instructions = delegate?.voiceSessionInstructions() ?? VoicePrompt.instructions(projects: [], tasks: [:])
+        do {
+            try await transport.connect()
+            try await transport.send(LiveProtocol.sessionStart(instructions: instructions))
+        } catch {
+            guard current == connection else { return }
+            connectionLost(error.localizedDescription)
+            return
+        }
+        guard current == connection else { return }
+        receiveTask = Task { [weak self] in
+            while !Task.isCancelled {
+                let text: String
+                do { text = try await transport.receive() } catch {
+                    self?.receiveFailed(error, connection: current)
+                    return
+                }
+                guard let event = LiveProtocol.decode(text) else { continue }
+                self?.handle(event, connection: current)
+            }
+        }
+    }
+
+    private func receiveFailed(_ error: Error, connection current: Int) {
+        guard current == connection else { return }
+        connectionLost(error.localizedDescription)
+    }
+
+    private func connectionLost(_ reason: String) {
+        sessionReady = false
+        transport?.close()
+        transport = nil
+        audio.flush()
+        guard wantsRunning else { return }
+        guard reconnectAttempt < reconnectDelays.count else {
+            fail("Нет связи с GPT-Live (\(reason)). Текстовые команды работают")
+            return
+        }
+        let delay = reconnectDelays[reconnectAttempt]
+        reconnectAttempt += 1
+        state = .reconnecting
+        unavailableReason = "Переподключаюсь: \(reason)"
+        connection += 1
+        let current = connection
+        Task { [weak self] in
+            try? await Task.sleep(for: delay)
+            guard let self, self.wantsRunning, current == self.connection, let key = self.apiKey else { return }
+            await self.connect(apiKey: key)
+        }
+    }
+
+    // MARK: Server events
+
+    func handle(_ event: LiveServerEvent, connection current: Int) {
+        guard current == connection else { return }
+        switch event {
+        case .started:
+            sessionReady = true
+            reconnectAttempt = 0
+            unavailableReason = nil
+            knownDelegations = []
+            assembler.reset()
+            state = audio.isPlaying ? .speaking : .listening
+
+        case .inputTranscript(let fragment):
+            assembler.add(fragment)
+            // The user talks over the model: stop local playback now, the model yields on its side.
+            if audio.isPlaying {
+                audio.flush()
+                state = .interrupted
+            }
+
+        case .outputTranscript(let fragment):
+            if let mutedUntil, mutedUntil > Date() { return }
+            caption = (caption + fragment.text).suffix(240).trimmingCharacters(in: .whitespaces)
+            scheduleCaptionClear()
+
+        case .outputAudio(let pcm):
+            if let mutedUntil, mutedUntil > Date() { return }
+            mutedUntil = nil
+            audio.play(pcm)
+            if state.isActive { state = .speaking }
+
+        case .delegationCreated(let id, let offsetMs):
+            knownDelegations.insert(id)
+            let grace = transcriptGrace
+            Task { [weak self] in
+                try? await Task.sleep(for: grace)
+                guard let self, current == self.connection else { return }
+                let transcript = self.assembler.take(before: offsetMs + 1)
+                self.delegate?.voiceSession(didDelegate: id, transcript: transcript)
+            }
+
+        case .appended, .other:
+            break
+
+        case .error(let error):
+            // Rejected commands don't end the session; keep the latest message for the settings screen.
+            unavailableReason = "GPT-Live: \(error.message)"
+            if Self.isFatal(error) { fail("GPT-Live: \(error.message)") }
+
+        case .closed(let reason):
+            sessionReady = false
+            // Session expired or was closed by the server: start a fresh one if voice is still on.
+            if wantsRunning { connectionLost(reason ?? "сессия закрыта") }
+        }
+    }
+
+    private static func isFatal(_ error: LiveError) -> Bool {
+        let code = (error.code ?? "").lowercased()
+        return code.contains("invalid_api_key") || code.contains("authentication") || code.contains("insufficient_quota")
+            || code.contains("model_not_found")
+    }
+
+    private func playbackIdle() {
+        if state == .speaking || state == .interrupted { state = sessionReady ? .listening : state }
+    }
+
+    private func scheduleCaptionClear() {
+        captionClear?.cancel()
+        captionClear = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(4))
+            guard !Task.isCancelled else { return }
+            self?.caption = ""
+        }
+    }
+
+    // MARK: Talking to the model
+
+    func stopSpeaking() {
+        audio.flush()
+        caption = ""
+        mutedUntil = Date().addingTimeInterval(1.5)
+        if state == .speaking || state == .interrupted { state = .listening }
+        send(.instructions, "Пользователь попросил замолчать. Прекрати текущую реплику и молчи, пока к тебе снова не обратятся. Работа проектов продолжается.", delegationId: nil)
+    }
+
+    func say(_ text: String, delegationId: String?) {
+        mutedUntil = nil
+        send(.commentary, text, delegationId: delegationId)
+    }
+
+    func note(_ text: String, delegationId: String?) {
+        send(.thinking, text, delegationId: delegationId)
+    }
+
+    private func send(_ kind: LiveProtocol.ContextKind, _ text: String, delegationId: String?) {
+        guard sessionReady, let transport, !text.isEmpty else { return }
+        // A delegation id from an older connection would be rejected: send it as general context instead.
+        let id = delegationId.flatMap { knownDelegations.contains($0) ? $0 : nil }
+        eventCounter += 1
+        let message = LiveProtocol.append(kind, content: text, delegationId: id, eventId: "blu_\(kind.rawValue)_\(eventCounter)")
+        Task { try? await transport.send(message) }
+    }
+
+    // MARK: Microphone permission
+
+    nonisolated static func requestSystemMicrophone() async -> Bool {
+        switch AVCaptureDevice.authorizationStatus(for: .audio) {
+        case .authorized: return true
+        case .notDetermined: return await AVCaptureDevice.requestAccess(for: .audio)
+        default: return false
+        }
+    }
+}
