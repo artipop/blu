@@ -34,7 +34,6 @@ struct BluApp: App {
                 .environment(floating)
                 .environment(voice)
                 .environment(voiceControls)
-                .environment(\.locale, Locale(identifier: "ru_RU"))
                 .frame(minWidth: 900, minHeight: 640)
         }
         .windowToolbarStyle(.unified)
@@ -57,7 +56,6 @@ struct BluApp: App {
                 .environment(floating)
                 .environment(voice)
                 .environment(voiceControls)
-                .environment(\.locale, Locale(identifier: "ru_RU"))
         }
     }
 }
@@ -80,11 +78,11 @@ struct AppSettingsView: View {
     var body: some View {
         TabView {
             VoiceSettingsView()
-                .tabItem { Label("Голос", systemImage: "waveform") }
+                .tabItem { Label("Voice", systemImage: "waveform") }
             SettingsPopover()
-                .tabItem { Label("Общие", systemImage: "gearshape") }
+                .tabItem { Label("General", systemImage: "gearshape") }
             PromptsSettingsView()
-                .tabItem { Label("Промпты", systemImage: "text.alignleft") }
+                .tabItem { Label("Prompts", systemImage: "text.alignleft") }
         }
         .frame(minWidth: 480)
         .padding(.vertical, 8)

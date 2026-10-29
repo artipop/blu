@@ -16,17 +16,15 @@ nonisolated enum PromptKind: String, CaseIterable, Identifiable, Sendable {
 
     var title: String {
         switch self {
-        case .commands: "Разбор команд"
-        case .voice: "Голос"
+        case .commands: String(localized: "Command parsing")
+        case .voice: String(localized: "Voice")
         }
     }
 
     var summary: String {
         switch self {
-        case .commands: "Как фраза становится командой: кому, что сделать, в каком разговоре и с каким текстом задачи "
-            + "для агента. Применяется со следующей фразы."
-        case .voice: "Как голосовой диспетчер говорит и что делает с событиями приложения. "
-            + "Применяется при следующем подключении голоса."
+        case .commands: String(localized: "How a phrase becomes a command: who it is for, what to do, in which conversation and with what task text for the agent. Applies from the next phrase.")
+        case .voice: String(localized: "How the voice dispatcher talks and what it does with the app's events. Applies the next time the voice connects.")
         }
     }
 

@@ -28,7 +28,7 @@ struct PromptsSettingsView: View {
                 HSplitView {
                     editor
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("Стандартный").font(.caption).foregroundStyle(.secondary)
+                        Text("Standard").font(.caption).foregroundStyle(.secondary)
                         ScrollView {
                             Text(model.prompts.builtInText(kind))
                                 .font(.system(.callout, design: .monospaced))
@@ -47,29 +47,28 @@ struct PromptsSettingsView: View {
             }
 
             HStack {
-                Toggle("Показать стандартный", isOn: $showsBuiltIn).toggleStyle(.checkbox)
+                Toggle("Show the standard one", isOn: $showsBuiltIn).toggleStyle(.checkbox)
                 Spacer()
                 if state?.isCustom == true {
-                    Button("Сбросить к стандартному…") { confirmsReset = true }
+                    Button("Reset to standard…") { confirmsReset = true }
                 }
-                Button("Отменить правки") { draft = state?.text ?? "" }
+                Button("Discard edits") { draft = state?.text ?? "" }
                     .disabled(!isDirty)
-                Button("Сохранить") { perform { try model.prompts.save(kind, text: draft) } }
+                Button("Save") { perform { try model.prompts.save(kind, text: draft) } }
                     .keyboardShortcut("s", modifiers: .command)
                     .disabled(!isDirty)
             }
-            Text("Пишите правила по-английски: модели лучше их понимают, а отвечают всё равно на языке пользователя. "
-                 + "Контекст (проекты, разговоры, события) приложение добавляет само.")
+            Text("Write the rules in English: models follow English best and still answer in the user's language. The app adds the context (projects, conversations, events) itself.")
                 .font(.caption).foregroundStyle(.secondary)
         }
         .padding(16)
         .frame(width: showsBuiltIn ? 960 : 640, height: 560)
         .onAppear(perform: reload)
         .onChange(of: kind) { reload() }
-        .confirmationDialog("Сбросить «\(kind.title)» к стандартному тексту?", isPresented: $confirmsReset) {
-            Button("Сбросить", role: .destructive) { perform { try model.prompts.reset(kind) } }
+        .confirmationDialog("Reset “\(kind.title)” to the standard text?", isPresented: $confirmsReset) {
+            Button("Reset", role: .destructive) { perform { try model.prompts.reset(kind) } }
         } message: {
-            Text("Ваша версия удалится на всех Маках.")
+            Text("Your version will be deleted on all your Macs.")
         }
     }
 
@@ -86,27 +85,27 @@ struct PromptsSettingsView: View {
     @ViewBuilder private var statusLine: some View {
         if state?.needsReview == true {
             HStack {
-                Label("В новой версии стандартный текст изменился, и автоматически совместить его с вашим не вышло. "
-                      + "Ваша версия работает как была.", systemImage: "exclamationmark.triangle.fill")
+                Label("The standard text changed in the new version and couldn't be merged with yours automatically. Your version works as it was.",
+                      systemImage: "exclamationmark.triangle.fill")
                     .foregroundStyle(.orange)
                 Spacer()
-                Button("Оставить мою") { perform { try model.prompts.keepOwnVersion(kind) } }
-                Button("Взять стандартный") { perform { try model.prompts.reset(kind) } }
+                Button("Keep mine") { perform { try model.prompts.keepOwnVersion(kind) } }
+                Button("Take the standard one") { perform { try model.prompts.reset(kind) } }
             }
             .font(.callout)
         } else if state?.isCustom == true {
             HStack(spacing: 6) {
-                Label("Изменён", systemImage: "pencil.circle.fill").foregroundStyle(.blue)
+                Label("Edited", systemImage: "pencil.circle.fill").foregroundStyle(.blue)
                 if let date = state?.updatedAt {
                     Text(date, format: .dateTime.day().month().hour().minute()).foregroundStyle(.secondary)
                 }
                 if model.promptUpdates[kind] == .merged {
-                    Text("· изменения новой версии добавлены в вашу").foregroundStyle(.secondary)
+                    Text("· the new version's changes are merged into yours").foregroundStyle(.secondary)
                 }
             }
             .font(.callout)
         } else {
-            Label("Стандартный", systemImage: "checkmark.circle").foregroundStyle(.secondary).font(.callout)
+            Label("Standard", systemImage: "checkmark.circle").foregroundStyle(.secondary).font(.callout)
         }
     }
 
@@ -122,7 +121,7 @@ struct PromptsSettingsView: View {
             try action()
             reload()
         } catch {
-            self.error = "Не удалось сохранить: \(error.localizedDescription)"
+            self.error = String(localized: "Couldn't save: \(error.localizedDescription)")
         }
     }
 }

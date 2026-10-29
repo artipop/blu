@@ -61,8 +61,8 @@ nonisolated struct KeychainSecretStore: SecretStore {
 nonisolated struct KeychainError: LocalizedError {
     var status: OSStatus
     var errorDescription: String? {
-        let text = SecCopyErrorMessageString(status, nil) as String? ?? "код \(status)"
-        return "Связка ключей: \(text)"
+        let text = SecCopyErrorMessageString(status, nil) as String? ?? String(localized: "code \(status)")
+        return String(localized: "Keychain: \(text)")
     }
 }
 

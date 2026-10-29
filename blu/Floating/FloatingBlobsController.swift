@@ -4,7 +4,7 @@ import Observation
 import QuartzCore
 import SwiftUI
 
-/// "Плавающие пятна": every project is its own small transparent window floating above other apps.
+/// "Floating blobs": every project is its own small transparent window floating above other apps.
 ///
 /// One display link drives one `BlobAnimator` for all blob windows (shared clock). Every blob lives at the same
 /// local home in its own window, so the animator's output is simply split per project. The same tick also
@@ -179,7 +179,6 @@ final class FloatingBlobsController: NSObject {
         let content = FloatingBlobView(projectId: id)
             .environment(model)
             .environment(self)
-            .environment(\.locale, Locale(identifier: "ru_RU"))
         let host = BlobHostView(content: content, size: size)
         host.onClick = { [weak self] in self?.toggleResult(id) }
         host.onDrag = { [weak self] active in self?.dragging = active ? id : nil }
@@ -254,20 +253,20 @@ final class FloatingBlobsController: NSObject {
         let orchestrator = model.orchestrator
         let cancellable = orchestrator.activeTask(for: id) != nil
             || orchestrator.tasks(for: id).contains { $0.status == .queued }
-        menu.addItem(ClosureMenuItem("Открыть") { [weak self] in self?.model.open(id) })
-        menu.addItem(ClosureMenuItem("Изменить…") { [weak self] in
+        menu.addItem(ClosureMenuItem("Open") { [weak self] in self?.model.open(id) })
+        menu.addItem(ClosureMenuItem("Edit…") { [weak self] in
             guard let self, let project = self.model.project(id) else { return }
             self.showEditor(.edit(project))
         })
-        menu.addItem(ClosureMenuItem("Отменить задачу", enabled: cancellable) { [weak self] in
+        menu.addItem(ClosureMenuItem("Cancel the task", enabled: cancellable) { [weak self] in
             self?.model.orchestrator.cancel(projectId: id)
         })
-        menu.addItem(ClosureMenuItem("Удалить…") { [weak self] in self?.confirmDelete(id) })
+        menu.addItem(ClosureMenuItem("Delete…") { [weak self] in self?.confirmDelete(id) })
         menu.addItem(.separator())
-        menu.addItem(ClosureMenuItem("Новое пятно") { [weak self] in self?.createBlob() })
-        menu.addItem(ClosureMenuItem("Строка команд") { [weak self] in self?.toggleCommandBar() })
-        menu.addItem(ClosureMenuItem("Главное окно") { [weak self] in self?.showMainWindow() })
-        menu.addItem(ClosureMenuItem("Спрятать плавающие пятна") { [weak self] in self?.isEnabled = false })
+        menu.addItem(ClosureMenuItem("New blob") { [weak self] in self?.createBlob() })
+        menu.addItem(ClosureMenuItem("Command bar") { [weak self] in self?.toggleCommandBar() })
+        menu.addItem(ClosureMenuItem("Main window") { [weak self] in self?.showMainWindow() })
+        menu.addItem(ClosureMenuItem("Hide floating blobs") { [weak self] in self?.isEnabled = false })
         menu.autoenablesItems = false
         return menu
     }
@@ -276,10 +275,10 @@ final class FloatingBlobsController: NSObject {
         guard let project = model.project(id) else { return }
         NSApp.activate()
         let alert = NSAlert()
-        alert.messageText = "Удалить «\(project.name)»?"
-        alert.informativeText = "Пятно и история его задач исчезнут. Файлы в папках проекта не затрагиваются."
-        alert.addButton(withTitle: "Удалить").hasDestructiveAction = true
-        alert.addButton(withTitle: "Отмена")
+        alert.messageText = String(localized: "Delete “\(project.name)”?")
+        alert.informativeText = String(localized: "The blob and its task history will be gone. Files in the project's folders are not touched.")
+        alert.addButton(withTitle: String(localized: "Delete")).hasDestructiveAction = true
+        alert.addButton(withTitle: String(localized: "Cancel"))
         guard alert.runModal() == .alertFirstButtonReturn else { return }
         if quickSetupProjectId == id { closeQuickSetup() }
         model.delete(id)
@@ -291,7 +290,7 @@ final class FloatingBlobsController: NSObject {
     @ObservationIgnored private var quickSetup: FloatingPanel?
     @ObservationIgnored private var quickSetupProjectId: UUID?
 
-    /// "Новое пятно" from a menu: the blob appears under the mouse, next to blobs already there.
+    /// "New blob" from a menu: the blob appears under the mouse, next to blobs already there.
     func createBlob() {
         pendingOrigin = freeOrigin(near: NSEvent.mouseLocation)
         model.createBlob()
@@ -342,7 +341,6 @@ final class FloatingBlobsController: NSObject {
                                      },
                                      onClose: { [weak self] in self?.closeQuickSetup() })
             .environment(model)
-            .environment(\.locale, Locale(identifier: "ru_RU"))
         let hosting = NSHostingView(rootView: content)
         let fitting = hosting.fittingSize
         hosting.frame = NSRect(origin: .zero, size: fitting)
@@ -381,7 +379,7 @@ final class FloatingBlobsController: NSObject {
         if model.expandedProjectId == id { model.collapse() } else { model.open(id) }
     }
 
-    /// Follows `model.expandedProjectId`, so "LEDFIT, покажи результат" opens it too.
+    /// Follows `model.expandedProjectId`, so "LEDFIT, show the result" opens it too.
     private func syncResultPanel() {
         let wanted = model.expandedProjectId.flatMap { model.project($0) != nil ? $0 : nil }
         guard wanted != resultProjectId else { return }
@@ -395,7 +393,6 @@ final class FloatingBlobsController: NSObject {
             .background(VisualEffectBackground().clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous)))
             .padding(12) // room for the colored shadow
             .environment(model)
-            .environment(\.locale, Locale(identifier: "ru_RU"))
         let hosting = NSHostingView(rootView: content)
         hosting.frame = NSRect(origin: .zero, size: Self.resultSize)
         panel.contentView = hosting
@@ -434,10 +431,9 @@ final class FloatingBlobsController: NSObject {
                               defer: false)
         window.isReleasedWhenClosed = false
         window.level = .floating
-        window.title = if case .edit(let project) = target { project.name } else { "Новый проект" }
+        window.title = if case .edit(let project) = target { project.name } else { String(localized: "New project") }
         let content = ProjectEditor(target: target, onDone: { [weak window] in window?.close() })
             .environment(model)
-            .environment(\.locale, Locale(identifier: "ru_RU"))
         let hosting = NSHostingController(rootView: content)
         window.contentViewController = hosting
         // The grouped Form scrolls, so on its own the window shrinks to the title and the buttons:
@@ -498,7 +494,6 @@ final class FloatingBlobsController: NSObject {
             .environment(self)
             .environment(voiceControls)
             .environment(voiceControls.voice)
-            .environment(\.locale, Locale(identifier: "ru_RU"))
         let hosting = NSHostingView(rootView: content)
         hosting.frame = NSRect(origin: .zero, size: Self.commandBarSize)
         panel.contentView = hosting

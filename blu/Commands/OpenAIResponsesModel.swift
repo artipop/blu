@@ -16,10 +16,10 @@ nonisolated struct OpenAIResponsesModel: LanguageModel {
 
     func respond(instructions: String, input: String, schemaName: String, schema: String) async throws -> String {
         guard let key = secrets.load() else {
-            throw CommandParseError(message: "Нет ключа OpenAI: добавьте его в настройках голоса (⌘,)")
+            throw CommandParseError(message: String(localized: "No OpenAI key: add it in the voice settings (⌘,)"))
         }
         guard let schemaObject = try? JSONSerialization.jsonObject(with: Data(schema.utf8)) else {
-            throw CommandParseError(message: "Схема ответа не JSON")
+            throw CommandParseError(message: String(localized: "The answer schema is not JSON"))
         }
         var body: [String: Any] = [
             "model": model,
@@ -51,10 +51,10 @@ nonisolated struct OpenAIResponsesModel: LanguageModel {
             for part in item["content"] as? [[String: Any]] ?? [] {
                 if part["type"] as? String == "output_text", let text = part["text"] as? String { return text }
                 if part["type"] as? String == "refusal" {
-                    throw CommandParseError(message: "Модель отказалась разбирать команду")
+                    throw CommandParseError(message: String(localized: "The model refused to parse the command"))
                 }
             }
         }
-        throw CommandParseError(message: "OpenAI вернул пустой ответ")
+        throw CommandParseError(message: String(localized: "OpenAI returned an empty answer"))
     }
 }

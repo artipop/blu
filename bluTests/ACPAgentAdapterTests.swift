@@ -27,9 +27,9 @@ struct ACPAgentAdapterTests {
             return
         }
         let progress = await events.progress
-        #expect(progress.contains("План: ✓ Прочитать README; → Ответить"))
-        #expect(progress.contains("▸ Read README.md (выполняется)"))
-        #expect(progress.contains("▸ Read README.md (готово)"))
+        #expect(progress.contains("Plan: ✓ Прочитать README; → Ответить"))
+        #expect(progress.contains("▸ Read README.md (running)"))
+        #expect(progress.contains("▸ Read README.md (done)"))
         #expect(progress.contains("Привет. Это ответ фейкового агента."))
         #expect(progress.contains("Итог: всё готово"))
         guard case .completed(let summary, let artifacts) = await events.last else {
@@ -38,7 +38,7 @@ struct ACPAgentAdapterTests {
         }
         #expect(summary == "Привет. Это ответ фейкового агента.\nИтог: всё готово")
         #expect(artifacts.first?.type == .text)
-        #expect(artifacts.first?.metadata["title"] == "Ответ агента")
+        #expect(artifacts.first?.metadata["title"] == "Agent's answer")
         #expect(artifacts.first?.metadata["body"] == summary)
     }
 
@@ -47,7 +47,7 @@ struct ACPAgentAdapterTests {
         let events = EventCollector.start(adapter.run(request("расскажи", cwd: nil)))
         #expect(await events.waitFinished())
         guard case .failed(let message) = await events.last else { Issue.record("expected failed"); return }
-        #expect(message == "У проекта не выбрана папка")
+        #expect(message == "The project has no folder")
         #expect(await events.events.count == 1)
     }
 
@@ -168,12 +168,12 @@ struct ACPAgentAdapterTests {
         let refuse = EventCollector.start(adapter.run(request("refuse", cwd: dir)))
         #expect(await refuse.waitFinished())
         guard case .failed(let refusal) = await refuse.last else { Issue.record("expected failed"); return }
-        #expect(refusal == "Агент отказался выполнять задачу")
+        #expect(refusal == "The agent refused the task")
 
         let auth = EventCollector.start(adapter.run(request("auth", cwd: dir)))
         #expect(await auth.waitFinished())
         guard case .failed(let login) = await auth.last else { Issue.record("expected failed"); return }
-        #expect(login == "Нужен вход: выполните `fake login` в Терминале")
+        #expect(login == "Sign-in needed: run `fake login` in Terminal")
 
         let crash = EventCollector.start(adapter.run(request("crash", cwd: dir)))
         #expect(await crash.waitFinished())
@@ -228,7 +228,7 @@ extension ACPAgentAdapterTests {
         })
         #expect(h.task(ta)?.resultSummary == "cwd=\(a.rootURL!.path)")
         #expect(h.task(tb)?.resultSummary == "cwd=\(b.rootURL!.path)")
-        #expect(h.task(tc)?.error == "У проекта не выбрана папка")
+        #expect(h.task(tc)?.error == "The project has no folder")
         #expect(h.task(ta)?.agentSessionId != h.task(tb)?.agentSessionId)
 
         // Session is reused for the next task of the same project.

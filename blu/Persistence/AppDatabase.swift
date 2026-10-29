@@ -197,7 +197,7 @@ nonisolated enum CloudSync {
 
     static func makeEngine(for database: any DatabaseWriter) -> (SyncEngine?, Status) {
         guard let container = iCloudContainer() else {
-            return (nil, .disabled("iCloud не настроен: нет entitlement с контейнером CloudKit"))
+            return (nil, .disabled(String(localized: "iCloud is not set up: no entitlement with a CloudKit container")))
         }
         do {
             let engine = try SyncEngine(

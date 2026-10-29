@@ -38,10 +38,11 @@ nonisolated struct VoiceEvent: Sendable, Equatable, Encodable {
     var projects: [ProjectInfo]?
     var events: [VoiceEvent]?
 
-    init(_ event: Kind, project: Project? = nil) {
+    /// The color is named in `language`, the voice's (D39).
+    init(_ event: Kind, project: Project? = nil, language: String = VoiceLanguage.current()) {
         self.event = event
         self.project = project?.name
-        self.color = project?.color.displayName.lowercased()
+        self.color = project?.color.name(inLanguage: language).lowercased()
     }
 
     /// One line of JSON, snake_case keys, empty fields left out.

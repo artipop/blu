@@ -27,17 +27,17 @@ struct ConversationStrip: View {
             HStack(spacing: 10) {
                 Image(systemName: "text.bubble")
                     .foregroundStyle(.white.opacity(0.5))
-                TextField("Синий, сделай …", text: $text)
+                TextField("Blue, make …", text: $text)
                     .textFieldStyle(.plain)
                     .font(.system(size: 15))
                     .focused($focused)
                     .onSubmit(submit)
-                    .accessibilityLabel("Команда")
+                    .accessibilityLabel("Command")
                 if !text.isEmpty {
                     Button(action: submit) { Image(systemName: "arrow.up.circle.fill").font(.title2) }
                         .buttonStyle(.plain)
                         .foregroundStyle(.white.opacity(0.85))
-                        .help("Отправить")
+                        .help("Send")
                 }
             }
             .padding(.horizontal, 14)
@@ -60,7 +60,7 @@ struct ConversationStrip: View {
 
     private func clarificationChips(_ clarification: PendingClarification) -> some View {
         HStack(spacing: 8) {
-            Text("Кого из них?")
+            Text("Which one?")
                 .font(.callout)
                 .foregroundStyle(.white.opacity(0.6))
             ForEach(clarification.candidates, id: \.self) { id in
@@ -82,7 +82,7 @@ struct ConversationStrip: View {
             Button { model.dismissClarification() } label: { Image(systemName: "xmark.circle.fill") }
                 .buttonStyle(.plain)
                 .foregroundStyle(.white.opacity(0.5))
-                .help("Отменить вопрос")
+                .help("Drop the question")
         }
     }
 }
@@ -95,7 +95,7 @@ private struct ConversationLineView: View {
         switch line.speaker {
         case .user:
             HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text("Вы").font(.system(size: 12, weight: .semibold)).foregroundStyle(.white.opacity(0.45))
+                Text("You").font(.system(size: 12, weight: .semibold)).foregroundStyle(.white.opacity(0.45))
                 Text(line.text).foregroundStyle(.white.opacity(0.95))
             }
             .font(.system(size: 13))
@@ -110,7 +110,7 @@ private struct ConversationLineView: View {
                     .fill(project?.color.swiftUIColor ?? .gray)
                     .frame(width: 8, height: 8)
                     .alignmentGuide(.firstTextBaseline) { $0[.bottom] - 1 }
-                Text(project?.name ?? "Проект")
+                Text(project?.name ?? String(localized: "Project"))
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(project?.color.swiftUIColor ?? .gray)
                 Text(line.text).foregroundStyle(.white.opacity(0.85))
@@ -145,27 +145,30 @@ struct VoiceStatusPill: View {
     }
 
     private var text: String {
-        var result = "Голос: \(Self.name(state))"
-        if let reason { result += " — " + Self.shortReason(reason) }
-        return result
+        Self.describe(state, reason: reason.map(Self.lowercasedFirst))
     }
 
-    /// "Голосовой провайдер не подключён (Этап 3)" → "провайдер не подключён (Этап 3)".
-    private static func shortReason(_ reason: String) -> String {
-        let trimmed = reason.hasPrefix("Голосовой ") ? String(reason.dropFirst("Голосовой ".count)) : reason
-        guard let first = trimmed.first else { return trimmed }
-        return first.lowercased() + trimmed.dropFirst()
+    /// "Voice: off (no OpenAI key: …)".
+    static func describe(_ state: VoiceState, reason: String?) -> String {
+        let name = Self.name(state)
+        guard let reason else { return String(localized: "Voice: \(name)") }
+        return String(localized: "Voice: \(name) (\(reason))")
+    }
+
+    private static func lowercasedFirst(_ text: String) -> String {
+        guard let first = text.first else { return text }
+        return first.lowercased() + text.dropFirst()
     }
 
     static func name(_ state: VoiceState) -> String {
         switch state {
-        case .off: "выключен"
-        case .connecting: "подключение"
-        case .listening: "слушает"
-        case .speaking: "говорит"
-        case .interrupted: "прерван"
-        case .reconnecting: "переподключение"
-        case .error: "ошибка"
+        case .off: String(localized: "off")
+        case .connecting: String(localized: "connecting")
+        case .listening: String(localized: "listening")
+        case .speaking: String(localized: "speaking")
+        case .interrupted: String(localized: "interrupted")
+        case .reconnecting: String(localized: "reconnecting")
+        case .error: String(localized: "error")
         }
     }
 
@@ -192,9 +195,9 @@ struct SyncStatusLabel: View {
 
     private var title: String {
         switch status {
-        case .disabled: "Синк выключен"
-        case .running: "Синк iCloud"
-        case .failed: "Ошибка синка"
+        case .disabled: String(localized: "Sync off")
+        case .running: String(localized: "iCloud sync")
+        case .failed: String(localized: "Sync error")
         }
     }
 
@@ -208,9 +211,9 @@ struct SyncStatusLabel: View {
 
     private var detail: String {
         switch status {
-        case .disabled(let reason): "Синхронизация выключена: \(reason)"
-        case .running: "Проекты синхронизируются через iCloud"
-        case .failed(let message): "Синхронизация не запустилась: \(message)"
+        case .disabled(let reason): String(localized: "Sync is off: \(reason)")
+        case .running: String(localized: "Projects sync through iCloud")
+        case .failed(let message): String(localized: "Sync didn't start: \(message)")
         }
     }
 }

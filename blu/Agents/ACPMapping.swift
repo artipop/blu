@@ -12,10 +12,10 @@ nonisolated enum ACPMapping {
         switch stopReason {
         case "end_turn": .completed
         case "cancelled": .cancelled
-        case "refusal": .failed("Агент отказался выполнять задачу")
-        case "max_tokens": .failed("Агент упёрся в лимит токенов")
-        case "max_turn_requests": .failed("Агент исчерпал лимит запросов за ход")
-        default: .failed("Агент остановился: \(stopReason)")
+        case "refusal": .failed(String(localized: "The agent refused the task"))
+        case "max_tokens": .failed(String(localized: "The agent hit the token limit"))
+        case "max_turn_requests": .failed(String(localized: "The agent used up its requests for the turn"))
+        default: .failed(String(localized: "The agent stopped: \(stopReason)"))
         }
     }
 
@@ -46,25 +46,26 @@ nonisolated enum ACPMapping {
 
     static func permissionSummary(_ request: ACP.RequestPermissionRequest) -> String {
         let call = request.toolCall
-        var text = "Разрешить: " + (call.title.map(ToolNames.display) ?? call.kind ?? "действие агента")
+        let action = call.title.map(ToolNames.display) ?? call.kind ?? String(localized: "an agent action")
+        var text = String(localized: "Allow: \(action)")
         let paths = (call.locations ?? []).map(\.path) + (call.content ?? []).compactMap {
             if case .diff(let path, _, _) = $0 { return path } else { return nil }
         }
         let unique = paths.reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
-        if !unique.isEmpty { text += "\nФайлы: " + unique.prefix(5).joined(separator: ", ") }
+        if !unique.isEmpty { text += "\n" + String(localized: "Files: \(unique.prefix(5).joined(separator: ", "))") }
         if !request.options.isEmpty {
-            text += "\nВарианты агента: " + request.options.map(\.name).joined(separator: " / ")
+            text += "\n" + String(localized: "Agent's options: \(request.options.map(\.name).joined(separator: " / "))")
         }
         return text
     }
 
     // MARK: Errors
 
-    static let loginPrefix = "Нужен вход"
+    static var loginPrefix: String { String(localized: "Sign-in needed") }
 
     static func loginRequiredMessage(_ definition: ACPAgentDefinition) -> String {
         let command = definition.loginCommand ?? definition.command
-        var text = "\(loginPrefix): выполните `\(command)` в Терминале"
+        var text = String(localized: "\(loginPrefix): run `\(command)` in Terminal")
         if let hint = definition.loginHint { text += " (\(hint))" }
         return text
     }
@@ -96,11 +97,13 @@ nonisolated enum ACPMapping {
         let tail = stderr.split(separator: "\n", omittingEmptySubsequences: true).suffix(5).joined(separator: "\n")
         if let rpc = error as? JSONRPCError, rpc.isConnectionClosed {
             if stderr.contains("command not found") || stderr.contains("no such file or directory: \(definition.command)") {
-                var text = "Не найден `\(definition.command)`"
-                if let package = definition.npmPackage { text += ": установите `npm i -g \(package)`" }
-                return text
+                if let package = definition.npmPackage {
+                    return String(localized: "`\(definition.command)` not found: install it with `npm i -g \(package)`")
+                }
+                return String(localized: "`\(definition.command)` not found")
             }
-            return "Агент \(definition.name) завершился" + (tail.isEmpty ? "" : ":\n\(tail)")
+            let exited = String(localized: "The agent \(definition.name) exited")
+            return tail.isEmpty ? exited : exited + ":\n\(tail)"
         }
         var message = error.localizedDescription
         if (error as? JSONRPCError)?.detail == nil, !tail.isEmpty, !message.contains(tail) {
@@ -126,7 +129,7 @@ nonisolated struct ACPTurnTranscript: Sendable {
     static let maxLineLength = 280
     /// Without a newline, a sentence end flushes the buffer once it is at least this long.
     static let sentenceFlushLength = 120
-    static let emptySummary = "Агент завершил ход без текста"
+    static var emptySummary: String { String(localized: "The agent finished its turn without text") }
 
     init() {}
 
@@ -164,7 +167,7 @@ nonisolated struct ACPTurnTranscript: Sendable {
             return lines
         case .plan(let entries):
             guard !entries.isEmpty else { return [] }
-            let line = Self.truncate("План: " + entries.map { Self.planMarker($0.status) + $0.content }.joined(separator: "; "))
+            let line = Self.truncate(String(localized: "Plan: \(entries.map { Self.planMarker($0.status) + $0.content }.joined(separator: "; "))"))
             guard line != lastPlanLine else { return [] }
             lastPlanLine = line
             return [line]
@@ -217,13 +220,15 @@ nonisolated struct ACPTurnTranscript: Sendable {
     func artifacts(turnId: String) -> [ArtifactDraft] {
         let body = fullText.trimmingCharacters(in: .whitespacesAndNewlines)
         var drafts = [ArtifactDraft(type: .text, uri: "acp://\(turnId)/answer",
-                                    metadata: ["title": "Ответ агента", "body": body.isEmpty ? Self.emptySummary : body])]
+                                    metadata: ["title": String(localized: "Agent's answer"), "body": body.isEmpty ? Self.emptySummary : body])]
         for file in editedFiles {
             let url = URL(fileURLWithPath: file.path)
             drafts.append(ArtifactDraft(
                 type: file.hasDiff ? .diff : .file,
                 uri: url.absoluteString,
-                metadata: ["title": (file.hasDiff ? "Изменения: " : "Файл: ") + url.lastPathComponent, "path": file.path]))
+                metadata: ["title": file.hasDiff ? String(localized: "Changes: \(url.lastPathComponent)")
+                                                    : String(localized: "File: \(url.lastPathComponent)"),
+                           "path": file.path]))
         }
         return drafts
     }
@@ -272,18 +277,18 @@ nonisolated struct ACPTurnTranscript: Sendable {
 
     static func toolLine(_ call: ACP.ToolCall) -> String {
         let title = call.title?.trimmingCharacters(in: .whitespacesAndNewlines)
-        let name = (title?.isEmpty == false ? title : nil) ?? call.kind ?? "инструмент"
+        let name = (title?.isEmpty == false ? title : nil) ?? call.kind ?? String(localized: "tool")
         return truncate("▸ \(name) (\(statusName(call.status)))")
     }
 
     static func statusName(_ status: String?) -> String {
         switch status {
-        case "pending": "ожидает"
-        case "in_progress": "выполняется"
-        case "completed": "готово"
-        case "failed": "ошибка"
+        case "pending": String(localized: "pending")
+        case "in_progress": String(localized: "running")
+        case "completed": String(localized: "done")
+        case "failed": String(localized: "error")
         case let other?: other
-        case nil: "запущено"
+        case nil: String(localized: "started")
         }
     }
 

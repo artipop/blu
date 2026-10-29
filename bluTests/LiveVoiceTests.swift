@@ -40,7 +40,7 @@ nonisolated enum LiveVoice {
 struct LiveVoiceTests {
     @Test(.enabled(if: LiveVoice.enabled), .timeLimit(.minutes(2)))
     func speakToTwoBlobs() async throws {
-        let key = try #require(LiveVoice.apiKey(), "Нет ключа: OPENAI_API_KEY или .env")
+        let key = try #require(LiveVoice.apiKey(), "No key: OPENAI_API_KEY or .env")
         let audio = FakeVoiceAudio()
         let voice = GPTLiveVoiceSession(secrets: InMemorySecretStore(key), audio: audio,
                                         defaults: UserDefaults(suiteName: UUID().uuidString)!,

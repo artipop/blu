@@ -5,13 +5,13 @@ nonisolated enum BlobState: String, Codable, Sendable, CaseIterable {
 
     var displayName: String {
         switch self {
-        case .idle: "ожидает"
-        case .addressed: "слушает"
-        case .acknowledging: "принял"
-        case .working: "работает"
-        case .needsApproval: "нужно разрешение"
-        case .resultReady: "результат готов"
-        case .error: "ошибка"
+        case .idle: String(localized: "idle")
+        case .addressed: String(localized: "listening")
+        case .acknowledging: String(localized: "got it")
+        case .working: String(localized: "working")
+        case .needsApproval: String(localized: "needs permission")
+        case .resultReady: String(localized: "result ready")
+        case .error: String(localized: "error")
         }
     }
 }

@@ -16,8 +16,11 @@ code or prompts may assume a particular project, phrase, service or stack.
 
 - **English is the default language of everything**: code, identifiers, comments, docs, commit messages from now
   on, prompts, and the app's default UI language. Russian (and any other language) is a localization.
-- Much of the UI text, `README.md`, `docs/DECISIONS.md` and `docs/ROADMAP.md` is still in Russian; translating
-  them is part of the localization task (see the roadmap). Write new docs and comments in English.
+- UI strings live in the String Catalog `blu/Localizable.xcstrings` (English keys, Russian translations; D39). Write
+  new UI text as `String(localized:)` or a SwiftUI literal in English and add its Russian translation to the
+  catalog; Xcode adds new keys on build. Text the models read (prompts, context, agent-facing wording) is English
+  and never localized.
+- The voice and command language is a setting of its own (`VoiceLanguage`), separate from the UI language.
 - **Talk to the user (Artem) in Russian** on this machine, whatever language the repository is in.
 
 ## Build and test
@@ -41,6 +44,9 @@ Test profiles (`scripts/test.sh`). Live profiles spend OpenAI or Claude quota an
 | `record` | like `parser`, and the model's answers rewrite `bluTests/Scenarios/Cassettes/*.json` |
 | `claude` | `realAgent` scenarios with the real Claude over ACP in a throwaway git repository |
 | `live` | everything live: parser, voice, agents |
+
+Tests run with an English UI (`-testLanguage en` in `scripts/test.sh`); running them from Xcode on a non-English
+system needs the scheme's test language set to English.
 
 The OpenAI key for live profiles comes from `OPENAI_API_KEY` or `.env` (`API_KEY=` / `OPENAI_API_KEY=`; `.env` is
 git-ignored). Older live tests use `TEST_RUNNER_BLU_LIVE_AGENTS/CLAUDE/VOICE/PARSER=1` directly.

@@ -70,14 +70,14 @@ struct SpaceView: View {
         .sheet(item: $editing) { target in
             ProjectEditor(target: target)
         }
-        .confirmationDialog("Удалить проект «\(pendingDelete?.name ?? "")»?",
+        .confirmationDialog("Delete the project “\(pendingDelete?.name ?? "")”?",
                             isPresented: Binding(get: { pendingDelete != nil },
                                                  set: { if !$0 { pendingDelete = nil } }),
                             presenting: pendingDelete) { project in
-            Button("Удалить", role: .destructive) { model.delete(project.id) }
-            Button("Отмена", role: .cancel) {}
+            Button("Delete", role: .destructive) { model.delete(project.id) }
+            Button("Cancel", role: .cancel) {}
         } message: { _ in
-            Text("Проект и его пятно исчезнут. Файлы в папке проекта не затрагиваются.")
+            Text("The project and its blob will be gone. Files in the project folder are not touched.")
         }
     }
 
@@ -99,9 +99,9 @@ struct SpaceView: View {
 
     private var emptyState: some View {
         VStack(spacing: 10) {
-            Text("Пока нет ни одного проекта")
+            Text("No projects yet")
                 .font(.title3.weight(.semibold))
-            Button("Добавить проект") { editing = .create }
+            Button("Add a project") { editing = .create }
                 .buttonStyle(.borderedProminent)
         }
         .foregroundStyle(.white.opacity(0.8))
@@ -120,12 +120,12 @@ struct SpaceView: View {
             SyncStatusLabel(status: model.syncStatus)
         }
         ToolbarItem(placement: .primaryAction) {
-            Button { editing = .create } label: { Label("Добавить проект", systemImage: "plus") }
-                .help("Добавить проект")
+            Button { editing = .create } label: { Label("Add a project", systemImage: "plus") }
+                .help("Add a project")
         }
         ToolbarItem(placement: .primaryAction) {
-            Button { showSettings.toggle() } label: { Label("Настройки", systemImage: "slider.horizontal.3") }
-                .help("Настройки")
+            Button { showSettings.toggle() } label: { Label("Settings", systemImage: "slider.horizontal.3") }
+                .help("Settings")
                 .popover(isPresented: $showSettings, arrowEdge: .bottom) { SettingsPopover() }
         }
     }
@@ -166,15 +166,15 @@ struct SettingsPopover: View {
         @Bindable var model = model
         @Bindable var floating = floating
         VStack(alignment: .leading, spacing: 12) {
-            Text("Настройки").font(.headline)
-            Toggle("Уменьшить движение", isOn: $model.reduceMotion)
+            Text("Settings").font(.headline)
+            Toggle("Reduce motion", isOn: $model.reduceMotion)
             if systemReduceMotion {
-                Text("Включено в системных настройках универсального доступа")
+                Text("Turned on in the system Accessibility settings")
                     .font(.caption).foregroundStyle(.secondary)
             }
-            Toggle("Звуки", isOn: $model.soundsEnabled)
-            Toggle("Плавающие пятна", isOn: $floating.isEnabled)
-                .help("Каждое пятно — отдельное прозрачное окно поверх всех программ. Строка команд: \(floating.hotKeyTitle ?? "⌥Space")")
+            Toggle("Sounds", isOn: $model.soundsEnabled)
+            Toggle("Floating blobs", isOn: $floating.isEnabled)
+                .help("Every blob is its own transparent window above all apps. Command bar: \(floating.hotKeyTitle ?? "⌥Space")")
         }
         .toggleStyle(.switch)
         .padding(16)

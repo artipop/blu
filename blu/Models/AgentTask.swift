@@ -9,13 +9,13 @@ nonisolated enum TaskStatus: String, Codable, Sendable, CaseIterable {
 
     var displayName: String {
         switch self {
-        case .draft: "черновик"
-        case .queued: "в очереди"
-        case .running: "выполняется"
-        case .needsApproval: "ждёт разрешения"
-        case .completed: "готово"
-        case .failed: "ошибка"
-        case .cancelled: "отменено"
+        case .draft: String(localized: "draft")
+        case .queued: String(localized: "queued")
+        case .running: String(localized: "running")
+        case .needsApproval: String(localized: "waiting for permission")
+        case .completed: String(localized: "done")
+        case .failed: String(localized: "error")
+        case .cancelled: String(localized: "cancelled")
         }
     }
 }

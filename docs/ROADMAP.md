@@ -1,101 +1,106 @@
-# Дальше (после Stage 3)
+# Next (after Stage 3)
 
-Список от пользователя на 2026-10-29. Порядок не окончательный; решения по каждому пункту — в `DECISIONS.md`.
+The user's list as of 2026-10-29. The order is not final; the decisions on each item are in `DECISIONS.md`.
 
-1. ~~**Директории проекта.**~~ Сделано (D28, D29): основная и связанные папки (ACP `additionalDirectories`),
-   git worktree с веткой `blu/…` на разговор; несколько разговоров с агентом в проекте, параллельно в git (D34). Дальше: слияние ветки голосом («влей»), параллельные задачи
-   в одном проекте через worktree, worktree для связанных папок-репозиториев.
-2. ~~**Адресация.**~~ Сделано (D30, D32): команды разбирает LLM (OpenAI): имя в любом падеже, цвет, место на
-   экране («левый верхний», «тот, что справа»), ответы на вопросы агента.
-3. **Генерация медиа.** API для картинок, видео, позже — музыки.
-4. **Окно под пятном.** Пятно иногда «рассасывается» и открывает окно под собой. В нём (или во встроенном в него
-   виде): WKWebView, терминал (libghostty) и так далее.
-5. **Пятна на весь экран.** Окна под пятнами подстраиваются под задачу: например, расширяются, когда нужно
-   показать вебвью с результатом.
-6. **Computer use и/или browser use.**
-7. **Разбор команд на устройстве: Apple Intelligence** (Foundation Models, генерация по схеме). Это
-   ещё одна реализация `LanguageModel` (D32). Нужно проверить русский язык, качество на живых расшифровках
-   (`LiveCommandParsingTests`) и задержку. Сейчас OpenAI отвечает около 3 с, из них около 2 с занимает сеть.
-   Можно и вариант «на устройстве, а при неуверенности — OpenAI».
-8. **Локи для папок без git** (на подумать). Сейчас в простой папке одна задача проекта за раз (D34). Можно
-   разрешить параллельные разговоры с локом: по файлам, по подпапкам или «читать всем, писать по очереди».
-9. **Список моделей с сервера, а не в коде.** Сейчас модель разбора команд захардкожена: `gpt-4.1-mini`
-   (`OpenAIResponsesModel.defaultModel`, переопределяется через `defaults write org.deffun.blu commandModel …`).
-   Нужно подтягивать доступные модели (`GET /v1/models`; у Apple Intelligence и других бэкендов `LanguageModel`
-   — свой способ), показывать их в настройках и запоминать выбор. По умолчанию — первая доступная из
-   короткого списка предпочтений, а если список не загрузился, то захардкоженная. То же для голосовой
-   модели (`gpt-live-1`). Если `gpt-4.1-mini` в свежем списке окажется среди старых, не использовать его ни в
-   приложении, ни в тестах: тесты и кассеты — на модели, выбранной по эвалу.
-10. **Другие голосовые провайдеры (ближайшее).** Сейчас голос — только GPT-Live (`GPTLiveVoiceSession`).
-   Попробовать Grok (голосовой realtime API xAI), Gemini Live, realtime-модель Qwen (Omni) и ElevenLabs
-   (их realtime-агенты). Что именно и под какими названиями доступно, проверить на момент работы. Каждый —
-   своя реализация `VoiceSession` с выбором провайдера и голоса в настройках. Делегирование приложению у
-   GPT-Live — client delegation, у остальных — вызов инструмента (function calling); событие «делегирую
-   слова пользователя» должно стать общим. Промпт голоса и события (D38) уже не зависят от провайдера.
-   Сравнивать эвалом: понимание русской речи, задержка до первого звука, перебивание, цена минуты.
+1. ~~**Project folders.**~~ Done (D28, D29): the main and linked folders (ACP `additionalDirectories`), a git
+   worktree with a `blu/…` branch per conversation; several conversations with the agent in a project, in parallel
+   in git (D34). Next: merging the branch by voice ("merge it"), parallel tasks in one project through worktrees,
+   worktrees for linked folders that are repositories.
+2. ~~**Addressing.**~~ Done (D30, D32): an LLM (OpenAI) parses the commands: the name in any grammatical case, the
+   color, the place on the screen ("top left", "the one on the right"), answers to the agent's questions.
+3. **Media generation.** APIs for images, video, later music.
+4. **A window under the blob.** The blob sometimes "dissolves" and opens a window under itself. In it (or in a
+   view built into it): WKWebView, a terminal (libghostty) and so on.
+5. **Full-screen blobs.** The windows under the blobs adapt to the task: for example, they widen when a web view
+   with the result has to be shown.
+6. **Computer use and/or browser use.**
+7. **On-device command parsing: Apple Intelligence** (Foundation Models, generation by schema). This is one more
+   implementation of `LanguageModel` (D32). Check Russian, the quality on live transcripts
+   (`LiveCommandParsingTests`) and the latency. OpenAI answers in about 3 s now, about 2 s of which is the network.
+   A variant "on the device, and OpenAI when unsure" is possible too.
+8. **Locks for folders without git** (to think about). In a plain folder a project runs one task at a time now
+   (D34). Parallel conversations could be allowed with a lock: per file, per subfolder or "everyone reads, writes
+   take turns".
+9. **The list of models from the server, not in code.** The command parsing model is hardcoded now: `gpt-4.1-mini`
+   (`OpenAIResponsesModel.defaultModel`, overridden with `defaults write org.deffun.blu commandModel …`). The
+   available models should be fetched (`GET /v1/models`; Apple Intelligence and other `LanguageModel` backends have
+   their own way), shown in the settings, and the choice remembered. By default, the first available one from a
+   short list of preferences, and the hardcoded one if the list didn't load. The same for the voice model
+   (`gpt-live-1`). If `gpt-4.1-mini` turns out to be among the old ones in a fresh list, don't use it in the app or
+   in tests: tests and cassettes run on the model chosen by evals.
+10. **Other voice providers (next up).** The voice is only GPT-Live now (`GPTLiveVoiceSession`). Try Grok (the
+   xAI voice realtime API), Gemini Live, the Qwen realtime model (Omni) and ElevenLabs (their realtime agents).
+   Check what exactly is available and under which names at the time of the work. Each is its own `VoiceSession`
+   implementation, with the provider and the voice picked in the settings. GPT-Live delegates to the app with
+   client delegation, the others with a tool call (function calling); the "delegating the user's words" event
+   should become common. The voice prompt and the events (D38) no longer depend on the provider. Compare by evals:
+   understanding Russian speech, latency to the first sound, interruption, price per minute.
+11. ~~**Localization.**~~ Done (D39): English is the source language of everything, Russian is a localization of
+   the UI, and the voice and command language is a setting of its own. Next: more English scenarios from real
+   sessions; a language hint for speech recognition once GPT-Live (or another provider) has one.
 
+## From the spec, not done yet
 
-## Из ТЗ, ещё не сделано
+Worth doing before the list above or along with it:
 
-Стоит сделать до списка выше или вместе с ним:
+- **Signing with a developer team.** Removes the Keychain prompt after every rebuild and opens iCloud sync (D6,
+  D25). A small task that gets in the way every day.
+- **Refinements mid-turn** (spec §5, §7). "No, change the sidebar instead" now waits in the queue until the task
+  ends: ACP has no steering (D7). The spec wants `codex app-server` with `turn/steer` and `turn/interrupt`. It shows
+  with the voice.
+- **Running the §14 acceptance tests by voice.** Automated tests cover them; only the "Blue, make a menu" scenario
+  has been checked live.
+- **The shader listens to sound** (§11). The loudness of the model's and the user's voice doesn't affect the blobs
+  yet. A load check in Instruments isn't done either.
 
-- **Подпись командой разработчика.** Уберёт запрос связки ключей после каждой пересборки и откроет синхронизацию через
-  iCloud (D6, D25). Маленькая задача, мешает каждый день.
-- **Уточнения на ходу** (ТЗ §5, §7). «Нет, поменяй боковую панель» сейчас ждёт в очереди до конца задачи: в ACP
-  нет steer (D7). ТЗ хочет `codex app-server` с `turn/steer` и `turn/interrupt`. Для голоса это заметно.
-- **Прогон приёмочных тестов §14 голосом.** Автотесты их покрывают, вживую проверен только сценарий «Синий, сделай
-  меню».
-- **Шейдер слушает звук** (§11). Громкость голоса модели и пользователя ещё не влияет на пятна. Проверка нагрузки
-  в Instruments тоже не сделана.
+Goes into items 4–5 of the list above:
 
-Войдёт в пункты 4–5 списка выше:
+- **Stage 4, artifacts** (§10). A WKWebView preview with a configurable dev server command, an image viewer, a diff
+  with the list of files and a summary. The "LEDFIT, show the result" scenario.
+- **Stage 5, terminal** (§4). libghostty instead of the system Terminal.
 
-- **Stage 4, артефакты** (§10). Превью в WKWebView с настраиваемой командой dev-сервера, просмотрщик картинок,
-  дифф со списком файлов и резюме. Сценарий «LEDFIT, покажи результат».
-- **Stage 5, терминал** (§4). libghostty вместо системного Терминала.
+Can wait: the first-launch screen (§4): picking the agent, signing in, the first folder. The project editor and the
+"Sign in in Terminal" button replace it for now.
 
-Можно отложить: экран первого запуска (§4) — выбор агента, вход, первая папка. Сейчас его заменяют редактор
-проекта и кнопка «Войти в Терминале».
+## Watching: ACP v2 (a draft since 2026-07-20)
 
-## Следим: ACP v2 (черновик с 2026-07-20)
+We stay on v1 for now: v2 is off by default, and its authors advise against turning it on until the draft settles.
 
-Пока остаёмся на v1: v2 выключен по умолчанию, сами авторы советуют не включать его, пока черновик не устоится.
+- **Refinements mid-turn.** v2 doesn't have them. `session/prompt` now only confirms that the message was accepted,
+  which lays the ground for the future. The `session/inject` proposal with the `queue` and `steer` modes
+  ([#1220](https://github.com/agentclientprotocol/agent-client-protocol/discussions/1220)): once it is accepted,
+  refinements will work for all agents. Until then, cancel the turn and send a new request into the same session,
+  and for Codex, `codex app-server` with `turn/steer`.
+- **We build in the spirit of v2, so that the move comes down to replacing the layer that talks to the agent:**
+  - the `running` / `requires_action` / `idle` states with a stop reason (`cancelled` confirms a cancel);
+  - diffs as `git_patch` plus structural changes: add, delete, move;
+  - a permission request with a clear command and folder (`subject`: `command` with `cwd`).
+- **Useful later:**
+  - `session/resume` and `session/list`: continuing a conversation with the agent after the app restarts;
+  - the agent's display-only terminals (`terminal_update`, `terminal_output_chunk`), for the "window under the
+    blob";
+  - remote connections (HTTP, WebSocket), for agents not on this Mac.
+- **We lose nothing.** We never gave agents our own `fs/*` and `terminal/*`, and v2 removed them.
 
-- **Уточнения на ходу.** В v2 их нет. `session/prompt` теперь только подтверждает, что сообщение принято, и это
-  задел на будущее. Предложение `session/inject` с режимами `queue` и `steer`
-  ([#1220](https://github.com/agentclientprotocol/agent-client-protocol/discussions/1220)): когда его примут,
-  уточнения заработают для всех агентов. До тех пор — отмена хода и новый запрос в ту же сессию, а для Codex —
-  `codex app-server` с `turn/steer`.
-- **Строим в духе v2, чтобы переход свёлся к замене слоя, который говорит с агентом:**
-  - состояния `running` / `requires_action` / `idle` с причиной остановки (`cancelled` подтверждает отмену);
-  - диффы как `git_patch` плюс структурные изменения: добавление, удаление, перенос;
-  - запрос разрешения с понятной командой и папкой (`subject`: `command` с `cwd`).
-- **Пригодится позже:**
-  - `session/resume` и `session/list` — продолжение разговора с агентом после перезапуска приложения;
-  - терминалы агента только для показа (`terminal_update`, `terminal_output_chunk`) — для «окна под пятном»;
-  - удалённые подключения (HTTP, WebSocket) — для агентов не на этом Mac.
-- **Ничего не теряем.** Свои `fs/*` и `terminal/*` мы агентам и так не давали, а в v2 их убрали.
-
-Источники: [анонс](https://agentclientprotocol.com/announcements/acp-v2-draft),
-[обзор v2](https://agentclientprotocol.com/rfds/v2/overview.md),
-[миграция](https://agentclientprotocol.com/protocol/v2/migration),
+Sources: [announcement](https://agentclientprotocol.com/announcements/acp-v2-draft),
+[v2 overview](https://agentclientprotocol.com/rfds/v2/overview.md),
+[migration](https://agentclientprotocol.com/protocol/v2/migration),
 [prompt RFD](https://agentclientprotocol.com/rfds/v2/prompt).
 
-## Идея на будущее: свой Node-совместимый рантайм на JavaScriptCore
+## An idea for the future: our own Node-compatible runtime on JavaScriptCore
 
-Пока фантазия. Сейчас ACP-адаптеры (`codex-acp`, `claude-agent-acp`) ставятся через npm, так что пользователю нужен
-Node. Вместо этого можно встроить свой рантайм на Swift поверх JavaScriptCore с Node-совместимыми модулями. У автора
-идеи уже есть наброски `fs`.
+A fantasy for now. The ACP adapters (`codex-acp`, `claude-agent-acp`) are installed with npm, so the user needs
+Node. Instead, we could embed our own Swift runtime on top of JavaScriptCore with Node-compatible modules. The author
+of the idea already has sketches of `fs`.
 
-Что понадобится:
-- Node API, которыми реально пользуются адаптеры и агенты: `fs`, `path`, `child_process` (запуск `codex` и
+What it would take:
+- the Node APIs the adapters and agents really use: `fs`, `path`, `child_process` (launching `codex` and
   `claude`), `stream`, `events`, `process`, `net`/`http`;
-- загрузчик модулей: CommonJS, ESM, `node_modules`;
-- адаптеры поставлять внутри приложения.
+- a module loader: CommonJS, ESM, `node_modules`;
+- shipping the adapters inside the app.
 
-Сначала стоит собрать список модулей Node, которые адаптеры вызывают на самом деле, и проверить, не хватит ли
-урезанного набора.
+First, collect the list of Node modules the adapters actually call and check whether a trimmed set would do.
 
-Текущее состояние: ветка `stage-3-voice` — плавающие пятна (основной режим), голос через GPT-Live 1 с client
-delegation, Codex/Claude через ACP, SQLite. Отложено из ТЗ: Stage 4 (артефакты: WKWebView, картинки, диффы — во
-многом совпадает с п. 4–5), Stage 5 (libghostty), синхронизация iCloud (нужна подпись).
+Current state: the `stage-3-voice` branch: floating blobs (the main mode), the voice through GPT-Live 1 with client
+delegation, Codex/Claude over ACP, SQLite. Postponed from the spec: Stage 4 (artifacts: WKWebView, images, diffs;
+largely the same as items 4–5), Stage 5 (libghostty), iCloud sync (needs signing).

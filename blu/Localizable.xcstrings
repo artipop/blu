@@ -1,0 +1,3875 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "" : {
+      "shouldTranslate" : false
+    },
+    "%@ commands" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "команды %@"
+          }
+        }
+      }
+    },
+    "%@ isn't available in this version yet" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ещё не подключён в этой версии"
+          }
+        }
+      }
+    },
+    "%@ turns the voice on and off. Audio is not saved." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ включает и выключает голос. Аудио не сохраняется."
+          }
+        }
+      }
+    },
+    "%@ — %@" : {
+      "shouldTranslate" : false
+    },
+    "%@, %@, %@" : {
+      "shouldTranslate" : false
+    },
+    "%@: a new home page" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: новая главная"
+          }
+        }
+      }
+    },
+    "%@: not available in this version" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ — недоступен в этой версии"
+          }
+        }
+      }
+    },
+    "%@: run `%@` in Terminal" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: выполните `%2$@` в Терминале"
+          }
+        }
+      }
+    },
+    "[mock] Allow “deleting” for: %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "[mock] Разрешить «удаление» для: %@"
+          }
+        }
+      }
+    },
+    "[mock] permission granted" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "[mock] разрешение получено"
+          }
+        }
+      }
+    },
+    "[mock] reading the task" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "[mock] читаю задачу"
+          }
+        }
+      }
+    },
+    "[mock] took the refinement into account (revision %lld): %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "[mock] учтено уточнение (ревизия %1$lld): %2$@"
+          }
+        }
+      }
+    },
+    "[mock] “analyzing” the project" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "[mock] «анализирую» проект"
+          }
+        }
+      }
+    },
+    "[mock] “making changes”" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "[mock] «вношу изменения»"
+          }
+        }
+      }
+    },
+    "`%@` not found" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не найден `%@`"
+          }
+        }
+      }
+    },
+    "`%@` not found: install it with `npm i -g %@`" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не найден `%1$@`: установите `npm i -g %2$@`"
+          }
+        }
+      }
+    },
+    "A git worktree for every task" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Git worktree на каждую задачу"
+          }
+        }
+      }
+    },
+    "A new conversation with the agent" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Новый разговор с агентом"
+          }
+        }
+      }
+    },
+    "A new conversation with the agent, in parallel with others (%lld)" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Новый разговор с агентом, параллельно с другими (%lld)"
+          }
+        }
+      }
+    },
+    "About" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "О нас"
+          }
+        }
+      }
+    },
+    "Adapter found" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Адаптер найден"
+          }
+        }
+      }
+    },
+    "Add" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Добавить"
+          }
+        }
+      }
+    },
+    "Add a folder…" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Добавить папку…"
+          }
+        }
+      }
+    },
+    "Add a header" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Добавить заголовок"
+          }
+        }
+      }
+    },
+    "Add a project" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Добавить проект"
+          }
+        }
+      }
+    },
+    "Add a variable" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Добавить переменную"
+          }
+        }
+      }
+    },
+    "Add an MCP server…" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Добавить MCP-сервер…"
+          }
+        }
+      }
+    },
+    "Added with the “Always…” buttons of a permission request" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Добавляются кнопками «Всегда…» в запросе разрешения"
+          }
+        }
+      }
+    },
+    "agent" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "агент"
+          }
+        }
+      }
+    },
+    "Agent" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Агент"
+          }
+        }
+      }
+    },
+    "Agent's answer" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ответ агента"
+          }
+        }
+      }
+    },
+    "Agent's options: %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Варианты агента: %@"
+          }
+        }
+      }
+    },
+    "Agent: %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Агент: %@"
+          }
+        }
+      }
+    },
+    "Agent: %@, not available in this version" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Агент: %@ — недоступен в этой версии"
+          }
+        }
+      }
+    },
+    "Aliases" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Псевдонимы"
+          }
+        }
+      }
+    },
+    "Allow" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Разрешить"
+          }
+        }
+      }
+    },
+    "Allow and don't ask again about similar requests in this project" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Разрешить и больше не спрашивать о похожих запросах в этом проекте"
+          }
+        }
+      }
+    },
+    "Allow any tool of the MCP server %@ in this project" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Разрешать любые инструменты MCP-сервера %@ в этом проекте"
+          }
+        }
+      }
+    },
+    "Allow everything" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Разрешать всё"
+          }
+        }
+      }
+    },
+    "Allow everything in the project" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Разрешать всё в проекте"
+          }
+        }
+      }
+    },
+    "Allow: %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Разрешить: %@"
+          }
+        }
+      }
+    },
+    "Allowed" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Разрешено"
+          }
+        }
+      }
+    },
+    "Allowed automatically (%@): %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Разрешено автоматически (%1$@): %2$@"
+          }
+        }
+      }
+    },
+    "Allowed without asking" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Разрешения без вопроса"
+          }
+        }
+      }
+    },
+    "Always: %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Всегда: %@"
+          }
+        }
+      }
+    },
+    "an agent action" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "действие агента"
+          }
+        }
+      }
+    },
+    "An agent built this page: this is how a result looks when the blob scatters." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Страницу собрал агент — так выглядит результат, когда пятно разлетается."
+          }
+        }
+      }
+    },
+    "API_KEY" : {
+      "shouldTranslate" : false
+    },
+    "Artifacts" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Артефакты"
+          }
+        }
+      }
+    },
+    "Ask again" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Снова спрашивать"
+          }
+        }
+      }
+    },
+    "Authorization" : {
+      "shouldTranslate" : false
+    },
+    "Bigger" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Крупнее"
+          }
+        }
+      }
+    },
+    "Blob style" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Вид пятен"
+          }
+        }
+      }
+    },
+    "blu" : {
+      "shouldTranslate" : false
+    },
+    "blu: signing in to %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "blu: вход в %@"
+          }
+        }
+      }
+    },
+    "Blue" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Синий"
+          }
+        }
+      }
+    },
+    "Blue, make …" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Синий, сделай …"
+          }
+        }
+      }
+    },
+    "Cancel" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Отмена"
+          }
+        }
+      }
+    },
+    "Cancel the task" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Отменить задачу"
+          }
+        }
+      }
+    },
+    "cancelled" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "отменено"
+          }
+        }
+      }
+    },
+    "Cards appear one by one." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Карточки появляются по одной."
+          }
+        }
+      }
+    },
+    "Catalog" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Каталог"
+          }
+        }
+      }
+    },
+    "Changes" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Изменения"
+          }
+        }
+      }
+    },
+    "Changes: %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Изменения: %@"
+          }
+        }
+      }
+    },
+    "Change…" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Изменить…"
+          }
+        }
+      }
+    },
+    "Checked and built." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Проверено и собрано."
+          }
+        }
+      }
+    },
+    "Checking the adapter…" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Проверяю адаптер…"
+          }
+        }
+      }
+    },
+    "Choose" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выбрать"
+          }
+        }
+      }
+    },
+    "Choose…" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выбрать…"
+          }
+        }
+      }
+    },
+    "Clear" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Убрать"
+          }
+        }
+      }
+    },
+    "Close (Esc)" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Закрыть (Esc)"
+          }
+        }
+      }
+    },
+    "Close (Esc). The blob stays" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Закрыть (Esc). Пятно останется"
+          }
+        }
+      }
+    },
+    "code %d" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "код %d"
+          }
+        }
+      }
+    },
+    "Collapse" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Свернуть"
+          }
+        }
+      }
+    },
+    "Collapse into the blob (Esc)" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Свернуть в пятно (Esc)"
+          }
+        }
+      }
+    },
+    "Color" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Цвет"
+          }
+        }
+      }
+    },
+    "comma-separated: site, promo" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "через запятую: сайт, промо"
+          }
+        }
+      }
+    },
+    "Command" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Команда"
+          }
+        }
+      }
+    },
+    "Command bar" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Строка команд"
+          }
+        }
+      }
+    },
+    "Command parsing" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Разбор команд"
+          }
+        }
+      }
+    },
+    "connecting" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "подключение"
+          }
+        }
+      }
+    },
+    "Continuing in the same working copy: branch %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Продолжаю в той же рабочей копии: ветка %@"
+          }
+        }
+      }
+    },
+    "Conversations in progress: %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Идут разговоры: %@"
+          }
+        }
+      }
+    },
+    "Couldn't commit the changes (%@). They stay in %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не удалось закоммитить изменения (%1$@). Они остались в %2$@"
+          }
+        }
+      }
+    },
+    "Couldn't create a git worktree: %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не удалось создать git worktree: %@"
+          }
+        }
+      }
+    },
+    "Couldn't delete the project: %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не удалось удалить проект: %@"
+          }
+        }
+      }
+    },
+    "Couldn't launch %@: %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не удалось запустить %1$@: %2$@"
+          }
+        }
+      }
+    },
+    "Couldn't load the projects: %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не удалось загрузить проекты: %@"
+          }
+        }
+      }
+    },
+    "Couldn't load the tasks: %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не удалось загрузить задачи: %@"
+          }
+        }
+      }
+    },
+    "Couldn't parse the command: %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не удалось разобрать команду: %@"
+          }
+        }
+      }
+    },
+    "Couldn't remove the working copy: %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не удалось удалить рабочую копию: %@"
+          }
+        }
+      }
+    },
+    "Couldn't save the artifact: %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не удалось сохранить артефакт: %@"
+          }
+        }
+      }
+    },
+    "Couldn't save the MCP key: %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не удалось сохранить ключ MCP: %@"
+          }
+        }
+      }
+    },
+    "Couldn't save the project: %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не удалось сохранить проект: %@"
+          }
+        }
+      }
+    },
+    "Couldn't save the task: %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не удалось сохранить задачу: %@"
+          }
+        }
+      }
+    },
+    "Couldn't save: %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не удалось сохранить: %@"
+          }
+        }
+      }
+    },
+    "Couldn't turn on the microphone: %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не удалось включить микрофон: %@"
+          }
+        }
+      }
+    },
+    "Create" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Создать"
+          }
+        }
+      }
+    },
+    "Current task" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Текущая задача"
+          }
+        }
+      }
+    },
+    "Cyan" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Голубой"
+          }
+        }
+      }
+    },
+    "Delete" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Удалить"
+          }
+        }
+      }
+    },
+    "Delete the project “%@”?" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Удалить проект «%@»?"
+          }
+        }
+      }
+    },
+    "Delete “%@”?" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Удалить «%@»?"
+          }
+        }
+      }
+    },
+    "Delete…" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Удалить…"
+          }
+        }
+      }
+    },
+    "Demo page" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Демо-страница"
+          }
+        }
+      }
+    },
+    "Denied" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Отклонено"
+          }
+        }
+      }
+    },
+    "Deny" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Отклонить"
+          }
+        }
+      }
+    },
+    "Discard edits" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Отменить правки"
+          }
+        }
+      }
+    },
+    "Done" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Готово"
+          }
+        }
+      }
+    },
+    "done" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "готово"
+          }
+        }
+      }
+    },
+    "Done. Say “show the result”" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Готово. Скажите «покажи результат»"
+          }
+        }
+      }
+    },
+    "Done: “%@”. Say “show the result”" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Готово: «%@». Скажите «покажи результат»"
+          }
+        }
+      }
+    },
+    "draft" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "черновик"
+          }
+        }
+      }
+    },
+    "Drop more folders on the blob to link them" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ещё папки можно перетащить на пятно — они станут связанными"
+          }
+        }
+      }
+    },
+    "Drop the question" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Отменить вопрос"
+          }
+        }
+      }
+    },
+    "Earlier in this conversation" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Раньше в этом разговоре"
+          }
+        }
+      }
+    },
+    "Edit" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Изменить"
+          }
+        }
+      }
+    },
+    "Edited" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Изменён"
+          }
+        }
+      }
+    },
+    "Edit…" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Изменить…"
+          }
+        }
+      }
+    },
+    "Empty command" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Пустая команда"
+          }
+        }
+      }
+    },
+    "Empty refinement" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Пустое уточнение"
+          }
+        }
+      }
+    },
+    "Enabled" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Включён"
+          }
+        }
+      }
+    },
+    "Environment variables" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Переменные окружения"
+          }
+        }
+      }
+    },
+    "error" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ошибка"
+          }
+        }
+      }
+    },
+    "Error in “%@”: %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ошибка в «%1$@»: %2$@"
+          }
+        }
+      }
+    },
+    "Every blob is its own transparent window above all apps. Command bar: %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Каждое пятно — отдельное прозрачное окно поверх всех программ. Строка команд: %@"
+          }
+        }
+      }
+    },
+    "Everything from %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Всё от %@"
+          }
+        }
+      }
+    },
+    "everything from MCP %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "всё от MCP %@"
+          }
+        }
+      }
+    },
+    "everything is allowed in the project" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "всё разрешено в проекте"
+          }
+        }
+      }
+    },
+    "File" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Файл"
+          }
+        }
+      }
+    },
+    "File edits are allowed this way only inside the project's folders" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Правки файлов разрешаются так только внутри папок проекта"
+          }
+        }
+      }
+    },
+    "file edits in the project's folders" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "правки файлов в папках проекта"
+          }
+        }
+      }
+    },
+    "File: %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Файл: %@"
+          }
+        }
+      }
+    },
+    "Files: %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Файлы: %@"
+          }
+        }
+      }
+    },
+    "Floating blobs" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Плавающие пятна"
+          }
+        }
+      }
+    },
+    "Folder" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Папка"
+          }
+        }
+      }
+    },
+    "Folder: %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Папка: %@"
+          }
+        }
+      }
+    },
+    "Folder: %@ + linked: %lld" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Папка: %1$@ + связанных: %2$lld"
+          }
+        }
+      }
+    },
+    "Folder: not chosen" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Папка: не выбрана"
+          }
+        }
+      }
+    },
+    "For example, LEDFIT" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Например, LEDFIT"
+          }
+        }
+      }
+    },
+    "General" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Общие"
+          }
+        }
+      }
+    },
+    "git %@ exited with code %d" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "git %1$@ завершился с кодом %2$d"
+          }
+        }
+      }
+    },
+    "Give it to the agent" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Отдавать агенту"
+          }
+        }
+      }
+    },
+    "got it" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "принял"
+          }
+        }
+      }
+    },
+    "Got it" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Принял"
+          }
+        }
+      }
+    },
+    "Got it, passed to %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Принял, передал %@"
+          }
+        }
+      }
+    },
+    "Got it, starting (mock agent, test mode)" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Принял, начинаю (mock-агент, тестовый режим)"
+          }
+        }
+      }
+    },
+    "Got it. Queued after the current task" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Принял. Поставил в очередь после текущей задачи"
+          }
+        }
+      }
+    },
+    "GPT-Live" : {
+      "shouldTranslate" : false
+    },
+    "Green" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Зелёный"
+          }
+        }
+      }
+    },
+    "Headers" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Заголовки"
+          }
+        }
+      }
+    },
+    "Hide floating blobs" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Спрятать плавающие пятна"
+          }
+        }
+      }
+    },
+    "Hide the command bar" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Скрыть строку команд"
+          }
+        }
+      }
+    },
+    "Hold %@ while you talk. The rest of the time the model gets silence." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Удерживайте %@, пока говорите. В остальное время модель получает тишину."
+          }
+        }
+      }
+    },
+    "Home" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Главная"
+          }
+        }
+      }
+    },
+    "How a phrase becomes a command: who it is for, what to do, in which conversation and with what task text for the agent. Applies from the next phrase." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Как фраза становится командой: кому, что сделать, в каком разговоре и с каким текстом задачи для агента. Применяется со следующей фразы."
+          }
+        }
+      }
+    },
+    "How the voice dispatcher talks and what it does with the app's events. Applies the next time the voice connects." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Как голосовой диспетчер говорит и что делает с событиями приложения. Применяется при следующем подключении голоса."
+          }
+        }
+      }
+    },
+    "https://example.com/mcp" : {
+      "shouldTranslate" : false
+    },
+    "I didn't get what to do" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не понял, что сделать"
+          }
+        }
+      }
+    },
+    "I didn't get which project this is for. Name it: by name, color or place on the screen" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не понял, к какому проекту это. Назовите его: имя, цвет или место на экране"
+          }
+        }
+      }
+    },
+    "I need your permission" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нужно ваше разрешение"
+          }
+        }
+      }
+    },
+    "I'm a new blob, “%@”. Drop a project folder on me" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Я новое пятно, «%@». Перетащите на меня папку проекта"
+          }
+        }
+      }
+    },
+    "I'm “%@”. Drop a project folder on me" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Я «%@». Перетащите на меня папку проекта"
+          }
+        }
+      }
+    },
+    "iCloud is not set up: no entitlement with a CloudKit container" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud не настроен: нет entitlement с контейнером CloudKit"
+          }
+        }
+      }
+    },
+    "iCloud sync" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Синк iCloud"
+          }
+        }
+      }
+    },
+    "Identifier" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Идентификатор"
+          }
+        }
+      }
+    },
+    "idle" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ожидает"
+          }
+        }
+      }
+    },
+    "Image" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Изображение"
+          }
+        }
+      }
+    },
+    "in the Keychain" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "в связке ключей"
+          }
+        }
+      }
+    },
+    "interrupted" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "прерван"
+          }
+        }
+      }
+    },
+    "Interrupted by an app restart" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Прервано перезапуском приложения"
+          }
+        }
+      }
+    },
+    "Is it %@?" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Это %@?"
+          }
+        }
+      }
+    },
+    "Kaiten" : {
+      "shouldTranslate" : false
+    },
+    "Keep mine" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Оставить мою"
+          }
+        }
+      }
+    },
+    "Keep the value in this Mac's Keychain" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Хранить значение в связке ключей этого Mac"
+          }
+        }
+      }
+    },
+    "Kept only in the macOS Keychain." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Хранится только в связке ключей macOS."
+          }
+        }
+      }
+    },
+    "Keychain: %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Связка ключей: %@"
+          }
+        }
+      }
+    },
+    "Last task" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Последняя задача"
+          }
+        }
+      }
+    },
+    "Launch" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Запуск"
+          }
+        }
+      }
+    },
+    "Linked folder “%@” added" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Связанная папка «%@» добавлена"
+          }
+        }
+      }
+    },
+    "Linked folders" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Связанные папки"
+          }
+        }
+      }
+    },
+    "Linked folders of the project “%@”" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Связанные папки проекта «%@»"
+          }
+        }
+      }
+    },
+    "Liquid" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Жидкость"
+          }
+        }
+      }
+    },
+    "Liquid is one body; murmuration is a flock of hundreds of birds. Either way the blob scatters around the result's preview" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Жидкость — одно тело; мурмурация — стая из сотен птиц. В обоих видах пятно разлетается вокруг превью результата"
+          }
+        }
+      }
+    },
+    "Listen all the time" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Слушать всё время"
+          }
+        }
+      }
+    },
+    "listening" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "слушает"
+          }
+        }
+      }
+    },
+    "Listening" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Слушаю"
+          }
+        }
+      }
+    },
+    "localhost:5173" : {
+      "shouldTranslate" : false
+    },
+    "Main window" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Главное окно"
+          }
+        }
+      }
+    },
+    "Make it the main one" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сделать основной"
+          }
+        }
+      }
+    },
+    "MCP server “%@”" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MCP-сервер «%@»"
+          }
+        }
+      }
+    },
+    "MCP servers" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MCP-серверы"
+          }
+        }
+      }
+    },
+    "MCP “%@”: no value in the Keychain for %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MCP «%1$@»: нет значения в связке ключей для %2$@"
+          }
+        }
+      }
+    },
+    "MCP “%@”: the agent doesn't connect remote MCP servers" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MCP «%@»: агент не подключает удалённые MCP-серверы"
+          }
+        }
+      }
+    },
+    "Menu" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Меню"
+          }
+        }
+      }
+    },
+    "Microphone" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Микрофон"
+          }
+        }
+      }
+    },
+    "Mock agent (test)" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mock-агент (тестовый)"
+          }
+        }
+      }
+    },
+    "Mock summary" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mock-резюме"
+          }
+        }
+      }
+    },
+    "Mode" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Режим"
+          }
+        }
+      }
+    },
+    "More…" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Подробнее…"
+          }
+        }
+      }
+    },
+    "Murmuration" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Мурмурация"
+          }
+        }
+      }
+    },
+    "Name" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Название"
+          }
+        }
+      }
+    },
+    "Navigation on top, three sections." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Навигация сверху, три раздела."
+          }
+        }
+      }
+    },
+    "needs permission" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "нужно разрешение"
+          }
+        }
+      }
+    },
+    "New blob" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Новое пятно"
+          }
+        }
+      }
+    },
+    "New MCP server" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Новый MCP-сервер"
+          }
+        }
+      }
+    },
+    "New project" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Новый проект"
+          }
+        }
+      }
+    },
+    "Next in the queue" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Дальше в очереди"
+          }
+        }
+      }
+    },
+    "No agent" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Без агента"
+          }
+        }
+      }
+    },
+    "No changes. The next task continues here, in the same agent session" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Изменений нет. Следующая задача продолжит здесь, в той же сессии агента"
+          }
+        }
+      }
+    },
+    "No connection to GPT-Live (%@). Text commands still work" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нет связи с GPT-Live (%@). Текстовые команды работают"
+          }
+        }
+      }
+    },
+    "no details" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "без описания"
+          }
+        }
+      }
+    },
+    "No folder chosen" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Папка не выбрана"
+          }
+        }
+      }
+    },
+    "No microphone access: allow it in System Settings → Privacy & Security → Microphone" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нет доступа к микрофону: разрешите его в Системных настройках → Конфиденциальность и безопасность → Микрофон"
+          }
+        }
+      }
+    },
+    "No OpenAI key: add it in the voice settings" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нет ключа OpenAI: добавьте его в настройках голоса"
+          }
+        }
+      }
+    },
+    "No OpenAI key: add it in the voice settings (⌘,)" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нет ключа OpenAI: добавьте его в настройках голоса (⌘,)"
+          }
+        }
+      }
+    },
+    "No projects yet" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Пока нет ни одного проекта"
+          }
+        }
+      }
+    },
+    "No tasks yet" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Задач пока не было"
+          }
+        }
+      }
+    },
+    "No tasks yet. Say, for example: “%@, make …”" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Задач пока не было. Скажите, например: «%@, сделай …»"
+          }
+        }
+      }
+    },
+    "No voice provider is connected" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Голосовой провайдер не подключён"
+          }
+        }
+      }
+    },
+    "Normal size" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Обычный размер"
+          }
+        }
+      }
+    },
+    "not chosen" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "не выбрана"
+          }
+        }
+      }
+    },
+    "not started" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "не запущен"
+          }
+        }
+      }
+    },
+    "Nothing to stop right now" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сейчас нечего останавливать"
+          }
+        }
+      }
+    },
+    "npm run dev" : {
+      "shouldTranslate" : false
+    },
+    "npx -y @theyahia/kaiten-mcp@1.0.0" : {
+      "shouldTranslate" : false
+    },
+    "off" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "выключен"
+          }
+        }
+      }
+    },
+    "Once it starts: %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "После запуска: %@"
+          }
+        }
+      }
+    },
+    "Open" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Открыть"
+          }
+        }
+      }
+    },
+    "Open in the browser" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Открыть в браузере"
+          }
+        }
+      }
+    },
+    "OpenAI key" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ключ OpenAI"
+          }
+        }
+      }
+    },
+    "OpenAI key (sk-…)" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ключ OpenAI (sk-…)"
+          }
+        }
+      }
+    },
+    "OpenAI returned an empty answer" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenAI вернул пустой ответ"
+          }
+        }
+      }
+    },
+    "Opens Terminal and runs `%@`" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Откроет Терминал и выполнит `%@`"
+          }
+        }
+      }
+    },
+    "Or drop a folder from Finder right on the blob" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Или перетащите папку из Finder прямо на пятно"
+          }
+        }
+      }
+    },
+    "Orange" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Оранжевый"
+          }
+        }
+      }
+    },
+    "pending" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ожидает"
+          }
+        }
+      }
+    },
+    "Permission needed" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нужно разрешение"
+          }
+        }
+      }
+    },
+    "Pink" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Розовый"
+          }
+        }
+      }
+    },
+    "Plan: %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "План: %@"
+          }
+        }
+      }
+    },
+    "Preview address" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Адрес превью"
+          }
+        }
+      }
+    },
+    "Preview command" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Команда превью"
+          }
+        }
+      }
+    },
+    "Progress" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ход работы"
+          }
+        }
+      }
+    },
+    "Project" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Проект"
+          }
+        }
+      }
+    },
+    "Project not found" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Проект не найден"
+          }
+        }
+      }
+    },
+    "Project “%@”" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Проект «%@»"
+          }
+        }
+      }
+    },
+    "Projects sync through iCloud" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Проекты синхронизируются через iCloud"
+          }
+        }
+      }
+    },
+    "Prompts" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Промпты"
+          }
+        }
+      }
+    },
+    "Purple" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Фиолетовый"
+          }
+        }
+      }
+    },
+    "queued" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "в очереди"
+          }
+        }
+      }
+    },
+    "Quiet. The work goes on" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Молчу. Работа продолжается"
+          }
+        }
+      }
+    },
+    "Quit" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выход"
+          }
+        }
+      }
+    },
+    "reconnecting" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "переподключение"
+          }
+        }
+      }
+    },
+    "Reconnecting: %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Переподключаюсь: %@"
+          }
+        }
+      }
+    },
+    "Red" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Красный"
+          }
+        }
+      }
+    },
+    "Reduce motion" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Уменьшить движение"
+          }
+        }
+      }
+    },
+    "Refinement: %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Уточнение: %@"
+          }
+        }
+      }
+    },
+    "Refinements: %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Уточнения: %@"
+          }
+        }
+      }
+    },
+    "Reload" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Обновить"
+          }
+        }
+      }
+    },
+    "Remove" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Удалить"
+          }
+        }
+      }
+    },
+    "Remove the folder from the project (no files are deleted)" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Убрать папку из проекта (файлы не удаляются)"
+          }
+        }
+      }
+    },
+    "Remove the server (and its keys from the Keychain)" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Убрать сервер (и его ключи из связки ключей)"
+          }
+        }
+      }
+    },
+    "Remove the working copy" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Удалить рабочую копию"
+          }
+        }
+      }
+    },
+    "Remove the working copy?" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Удалить рабочую копию?"
+          }
+        }
+      }
+    },
+    "Reset" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сбросить"
+          }
+        }
+      }
+    },
+    "Reset to standard…" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сбросить к стандартному…"
+          }
+        }
+      }
+    },
+    "Reset “%@” to the standard text?" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сбросить «%@» к стандартному тексту?"
+          }
+        }
+      }
+    },
+    "Result" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Результат"
+          }
+        }
+      }
+    },
+    "result ready" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "результат готов"
+          }
+        }
+      }
+    },
+    "revision %lld" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ревизия %lld"
+          }
+        }
+      }
+    },
+    "Rules can be removed in the project settings ▸ “Allowed without asking”" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Правила можно убрать в настройках проекта ▸ «Разрешения без вопроса»"
+          }
+        }
+      }
+    },
+    "running" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "выполняется"
+          }
+        }
+      }
+    },
+    "Same as system (%@)" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Как в системе (%@)"
+          }
+        }
+      }
+    },
+    "Save" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сохранить"
+          }
+        }
+      }
+    },
+    "saved: leave empty to keep it" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "сохранено — пусто, чтобы не менять"
+          }
+        }
+      }
+    },
+    "Scatter (demo)" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Разлёт (демо)"
+          }
+        }
+      }
+    },
+    "Send" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Отправить"
+          }
+        }
+      }
+    },
+    "Settings" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Настройки"
+          }
+        }
+      }
+    },
+    "Settings…" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Настройки…"
+          }
+        }
+      }
+    },
+    "Show in Finder" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Показать в Finder"
+          }
+        }
+      }
+    },
+    "Show the standard one" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Показать стандартный"
+          }
+        }
+      }
+    },
+    "Sign in in Terminal" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Войти в Терминале"
+          }
+        }
+      }
+    },
+    "Sign-in needed" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нужен вход"
+          }
+        }
+      }
+    },
+    "Smaller" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Мельче"
+          }
+        }
+      }
+    },
+    "Sounds" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Звуки"
+          }
+        }
+      }
+    },
+    "speaking" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "говорит"
+          }
+        }
+      }
+    },
+    "Standard" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Стандартный"
+          }
+        }
+      }
+    },
+    "started" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "запущено"
+          }
+        }
+      }
+    },
+    "Stopping the task" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Останавливаю задачу"
+          }
+        }
+      }
+    },
+    "Sync didn't start: %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Синхронизация не запустилась: %@"
+          }
+        }
+      }
+    },
+    "Sync error" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ошибка синка"
+          }
+        }
+      }
+    },
+    "Sync is off: %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Синхронизация выключена: %@"
+          }
+        }
+      }
+    },
+    "Sync off" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Синк выключен"
+          }
+        }
+      }
+    },
+    "system" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "система"
+          }
+        }
+      }
+    },
+    "Take a look" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Посмотреть"
+          }
+        }
+      }
+    },
+    "Take the standard one" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Взять стандартный"
+          }
+        }
+      }
+    },
+    "Talk while holding a key" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Говорить, удерживая клавишу"
+          }
+        }
+      }
+    },
+    "Task draft" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Черновик задачи"
+          }
+        }
+      }
+    },
+    "Terminal (stage 5)" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Терминал (Этап 5)"
+          }
+        }
+      }
+    },
+    "terminal commands" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "команды терминала"
+          }
+        }
+      }
+    },
+    "test mode" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "тестовый режим"
+          }
+        }
+      }
+    },
+    "Test result (mock agent, no files changed): %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Тестовый результат (mock-агент, файлы не менялись): %@"
+          }
+        }
+      }
+    },
+    "Text" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Текст"
+          }
+        }
+      }
+    },
+    "The agent %@ exited" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Агент %@ завершился"
+          }
+        }
+      }
+    },
+    "The agent asks nothing in this project" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Агент не спрашивает ни о чём в этом проекте"
+          }
+        }
+      }
+    },
+    "The agent asks nothing more in this project" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Агент больше ни о чём не спрашивает в этом проекте"
+          }
+        }
+      }
+    },
+    "The agent can read and change them along with the main one" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Агент может читать и менять их вместе с основной"
+          }
+        }
+      }
+    },
+    "The agent can't take refinements mid-turn: the refinement is queued" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Агент не поддерживает уточнение на ходу — уточнение сохранено в очередь"
+          }
+        }
+      }
+    },
+    "The agent can't take refinements of a running task" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Агент не поддерживает уточнение выполняющейся задачи"
+          }
+        }
+      }
+    },
+    "The agent finished its turn without text" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Агент завершил ход без текста"
+          }
+        }
+      }
+    },
+    "The agent hit the token limit" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Агент упёрся в лимит токенов"
+          }
+        }
+      }
+    },
+    "The agent needs a project folder" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Агенту нужна папка проекта"
+          }
+        }
+      }
+    },
+    "The agent refused the task" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Агент отказался выполнять задачу"
+          }
+        }
+      }
+    },
+    "The agent runs it with your shell's environment; arguments are separated by spaces, quotes keep spaces inside" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Запускается агентом с окружением вашего shell; аргументы — через пробел, в кавычках можно с пробелами"
+          }
+        }
+      }
+    },
+    "The agent stopped: %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Агент остановился: %@"
+          }
+        }
+      }
+    },
+    "The agent used up its requests for the turn" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Агент исчерпал лимит запросов за ход"
+          }
+        }
+      }
+    },
+    "The agent will work in this folder" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Агент будет работать в этой папке"
+          }
+        }
+      }
+    },
+    "The agent works in a separate copy" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Агент работает в отдельной копии"
+          }
+        }
+      }
+    },
+    "The answer schema is not JSON" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Схема ответа не JSON"
+          }
+        }
+      }
+    },
+    "The blob and its task history will be gone. Files in the project's folders are not touched." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Пятно и история его задач исчезнут. Файлы в папках проекта не затрагиваются."
+          }
+        }
+      }
+    },
+    "The changes are committed (%@). To merge: git merge %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Изменения закоммичены (%1$@). Влить: git merge %2$@"
+          }
+        }
+      }
+    },
+    "The changes are committed to the branch %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Изменения закоммичены в ветку %@"
+          }
+        }
+      }
+    },
+    "The changes are committed. To merge: git merge %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Изменения закоммичены. Влить: git merge %@"
+          }
+        }
+      }
+    },
+    "The changes are not committed" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Изменения не закоммичены"
+          }
+        }
+      }
+    },
+    "The database is unavailable, data won't be saved: %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "База недоступна, данные не сохранятся: %@"
+          }
+        }
+      }
+    },
+    "The folder isn't a git repository, so no worktree: the agent works right in it" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Папка не git-репозиторий, поэтому worktree не создан: агент работает прямо в ней"
+          }
+        }
+      }
+    },
+    "The folder of the project “%@”" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Папка проекта «%@»"
+          }
+        }
+      }
+    },
+    "the hotkey is unavailable" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "горячая клавиша недоступна"
+          }
+        }
+      }
+    },
+    "The last task was cancelled" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Последняя задача отменена"
+          }
+        }
+      }
+    },
+    "The model refused to parse the command" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Модель отказалась разбирать команду"
+          }
+        }
+      }
+    },
+    "The model's answer doesn't match the schema: %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Модель ответила не по схеме: %@"
+          }
+        }
+      }
+    },
+    "The project already has this identifier" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Такой идентификатор уже есть в проекте"
+          }
+        }
+      }
+    },
+    "The project and its blob will be gone. Files in the project folder are not touched." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Проект и его пятно исчезнут. Файлы в папке проекта не затрагиваются."
+          }
+        }
+      }
+    },
+    "The project folder isn't found: %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Папка проекта не найдена: %@"
+          }
+        }
+      }
+    },
+    "The project has no agent" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "К проекту не подключён агент"
+          }
+        }
+      }
+    },
+    "The project has no agent. Pick one in the project settings." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "К проекту не подключён агент. Выберите агента в настройках проекта."
+          }
+        }
+      }
+    },
+    "The project has no folder" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "У проекта не выбрана папка"
+          }
+        }
+      }
+    },
+    "The refinement is queued: %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Уточнение сохранено в очередь: %@"
+          }
+        }
+      }
+    },
+    "The refinement will go to the agent as soon as its turn starts" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Уточнение будет передано агенту, как только начнётся ход"
+          }
+        }
+      }
+    },
+    "The repository has no commits yet, so no worktree: the agent works right in the folder" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "В репозитории ещё нет коммитов, поэтому worktree не создан: агент работает прямо в папке"
+          }
+        }
+      }
+    },
+    "the session was closed" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "сессия закрыта"
+          }
+        }
+      }
+    },
+    "The standard text changed in the new version and couldn't be merged with yours automatically. Your version works as it was." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "В новой версии стандартный текст изменился, и автоматически совместить его с вашим не вышло. Ваша версия работает как была."
+          }
+        }
+      }
+    },
+    "The task failed" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Задача завершилась ошибкой"
+          }
+        }
+      }
+    },
+    "The task runs in a separate copy of the main folder on its own blu/… branch, and the changes are committed to that branch. Your working copy stays as it is" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Задача идёт в отдельной копии основной папки на своей ветке blu/…, изменения коммитятся в эту ветку. Ваша рабочая копия не меняется"
+          }
+        }
+      }
+    },
+    "The tools' prefix at the agent: mcp__%@__…" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Префикс инструментов у агента: mcp__%@__…"
+          }
+        }
+      }
+    },
+    "The user denied the action" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Действие отклонено пользователем"
+          }
+        }
+      }
+    },
+    "The voice answers in the language you speak; this one is used when it's unclear, and for color names. Takes effect the next time the voice connects." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Голос отвечает на языке, на котором вы говорите; этот язык — когда это неясно, и для названий цветов. Применяется при следующем подключении голоса."
+          }
+        }
+      }
+    },
+    "The working copy is already gone: %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Рабочая копия уже удалена: %@"
+          }
+        }
+      }
+    },
+    "The working copy is left as it is: %@ (branch %@)" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Рабочая копия оставлена как есть: %1$@ (ветка %2$@)"
+          }
+        }
+      }
+    },
+    "The working copy is missing: %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Рабочая копия пропала: %@"
+          }
+        }
+      }
+    },
+    "The working copy was removed" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Рабочая копия удалена"
+          }
+        }
+      }
+    },
+    "The worktree folder goes away; the branch %@ with its commit stays." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Папка worktree исчезнет, ветка %@ с коммитом останется."
+          }
+        }
+      }
+    },
+    "then /login" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "затем /login"
+          }
+        }
+      }
+    },
+    "This command is already accepted" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Эта команда уже принята"
+          }
+        }
+      }
+    },
+    "This folder is already in the project" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Эта папка уже в проекте"
+          }
+        }
+      }
+    },
+    "Took the correction into account (revision %lld)" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Учёл уточнение (ревизия %lld)"
+          }
+        }
+      }
+    },
+    "tool" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "инструмент"
+          }
+        }
+      }
+    },
+    "Tools the agent gets in this project's tasks" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Инструменты, которые агент получает в задачах этого проекта"
+          }
+        }
+      }
+    },
+    "Turn voice off" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выключить голос"
+          }
+        }
+      }
+    },
+    "Turn voice on" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Включить голос"
+          }
+        }
+      }
+    },
+    "Turned on in the system Accessibility settings" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Включено в системных настройках универсального доступа"
+          }
+        }
+      }
+    },
+    "Uncommitted changes in it will be lost. The branch stays if it has commits." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Незакоммиченные изменения в ней пропадут. Ветка останется, если в ней есть коммиты."
+          }
+        }
+      }
+    },
+    "Unknown agent turn: %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Неизвестный ход агента: %@"
+          }
+        }
+      }
+    },
+    "Unknown GPT-Live error" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Неизвестная ошибка GPT-Live"
+          }
+        }
+      }
+    },
+    "Unsupported ACP version: %lld" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Неподдерживаемая версия ACP: %lld"
+          }
+        }
+      }
+    },
+    "URL" : {
+      "shouldTranslate" : false
+    },
+    "value" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "значение"
+          }
+        }
+      }
+    },
+    "Values marked with a key are kept in the Keychain and don't sync; the rest are in the project settings." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Значения с ключом хранятся в связке ключей и не синхронизируются; остальные — в настройках проекта."
+          }
+        }
+      }
+    },
+    "Voice" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Голос"
+          }
+        }
+      }
+    },
+    "Voice and command language" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Язык голоса и команд"
+          }
+        }
+      }
+    },
+    "Voice: %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Голос: %@"
+          }
+        }
+      }
+    },
+    "Voice: %@ (%@)" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Голос: %1$@ — %2$@"
+          }
+        }
+      }
+    },
+    "waiting for permission" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ждёт разрешения"
+          }
+        }
+      }
+    },
+    "Waiting for permission for “%@”" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Жду разрешения для «%@»"
+          }
+        }
+      }
+    },
+    "Web preview" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Веб-превью"
+          }
+        }
+      }
+    },
+    "What to show when the blob scatters. Without an address: a localhost link from the agent's answer, a changed HTML file or index.html in the main folder" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Что показать, когда пятно разлетается. Без адреса — ссылка на localhost из ответа агента, изменённый HTML-файл или index.html в основной папке"
+          }
+        }
+      }
+    },
+    "Which one?" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Кого из них?"
+          }
+        }
+      }
+    },
+    "working" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "работает"
+          }
+        }
+      }
+    },
+    "Working copy" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Рабочая копия"
+          }
+        }
+      }
+    },
+    "Working in a separate working copy: branch %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Работаю в отдельной рабочей копии: ветка %@"
+          }
+        }
+      }
+    },
+    "Working in a separate working copy: branch %@. Uncommitted changes of the main folder are not in it" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Работаю в отдельной рабочей копии: ветка %@. Незакоммиченные изменения из основной папки в неё не попали"
+          }
+        }
+      }
+    },
+    "Working in the folder “%@”" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Работаю в папке «%@»"
+          }
+        }
+      }
+    },
+    "Working on “%@” (revision %lld)" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Работаю над «%1$@» (ревизия %2$lld)"
+          }
+        }
+      }
+    },
+    "Write the rules in English: models follow English best and still answer in the user's language. The app adds the context (projects, conversations, events) itself." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Пишите правила по-английски: модели лучше их понимают, а отвечают всё равно на языке пользователя. Контекст (проекты, разговоры, события) приложение добавляет само."
+          }
+        }
+      }
+    },
+    "Yellow" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Жёлтый"
+          }
+        }
+      }
+    },
+    "you" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "вы"
+          }
+        }
+      }
+    },
+    "You" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Вы"
+          }
+        }
+      }
+    },
+    "Your version will be deleted on all your Macs." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ваша версия удалится на всех Маках."
+          }
+        }
+      }
+    },
+    "· test mode" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "· тестовый режим"
+          }
+        }
+      }
+    },
+    "· the new version's changes are merged into yours" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "· изменения новой версии добавлены в вашу"
+          }
+        }
+      }
+    },
+    "“%@” actions" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "действия «%@»"
+          }
+        }
+      }
+    },
+    "“%@” is %@ too: addressing by color will ask which one" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«%1$@» тоже %2$@: по цвету будет переспрашивать"
+          }
+        }
+      }
+    },
+    "“%@” is already used by “%@”" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«%1$@» уже используется в «%2$@»"
+          }
+        }
+      }
+    },
+    "“%@” is queued" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«%@» в очереди"
+          }
+        }
+      }
+    },
+    "“%@”: %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«%1$@»: %2$@"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

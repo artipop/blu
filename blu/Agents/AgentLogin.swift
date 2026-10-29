@@ -18,6 +18,11 @@ enum AgentLogin {
         return .missing(command: definition.command, npmPackage: definition.npmPackage)
     }
 
+    /// Single-quoted for zsh: the text is localized and may hold any character.
+    private static func shellQuoted(_ text: String) -> String {
+        "'" + text.replacingOccurrences(of: "'", with: "'\\''") + "'"
+    }
+
     static func loginCommand(for kind: AgentKind) -> String? {
         ACPAgentDefinition.builtIn(kind)?.loginCommand
     }
@@ -27,8 +32,10 @@ enum AgentLogin {
     static func openTerminal(for kind: AgentKind) -> Bool {
         guard let definition = ACPAgentDefinition.builtIn(kind), let command = definition.loginCommand else { return false }
         var script = "#!/bin/zsh -il\n"
-        script += "echo 'blu: вход в \(definition.name)'\n"
-        if let hint = definition.loginHint { script += "echo 'После запуска: \(hint)'\n" }
+        script += "echo \(shellQuoted(String(localized: "blu: signing in to \(definition.name)")))\n"
+        if let hint = definition.loginHint {
+            script += "echo \(shellQuoted(String(localized: "Once it starts: \(hint)")))\n"
+        }
         script += "\(command)\n"
         let url = FileManager.default.temporaryDirectory
             .appendingPathComponent("voice-blobs-login-\(kind.rawValue)-\(UUID().uuidString.prefix(6)).command")

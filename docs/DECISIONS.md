@@ -1,410 +1,463 @@
-# Решения
+# Decisions
 
-Журнал принятых решений: что выбрали, почему и что из этого следует. Новые записи добавляются в конец.
+A log of the decisions made: what was chosen, why and what follows from it. New entries go at the end.
 
 ## 2026-10-28
 
-### D1. Формат проекта — новый JSON `project.xcproj` (Xcode 27)
-Проект создан в Xcode 27 в новом формате. Схема формата нигде не описана, ключи подобраны по ошибкам `xcodebuild`
-и строкам в `DevToolsCore`:
-- папки подключаются как `{ "kind": "folder", "path": …, "target-membership": [ … ] }`: любой файл в `blu/` или
-  `bluTests/` попадает в таргет без правки проекта;
-- тестовый таргет: `"product-type": "bundle.unit-test"`, `TEST_HOST`/`BUNDLE_LOADER` указывают на `blu.app`;
-- SPM-пакет: `"packages": [{ "kind": "remote", "repository": URL, "version": { "up-to-next-major-version": "X" } }]`;
-- продукт пакета в таргете: `"package-product-members": [{ "package": "<имя пакета>", "product-name": …,
+### D1. The project format is the new JSON `project.xcproj` (Xcode 27)
+The project was created in Xcode 27 in the new format. The format's schema isn't documented anywhere; the keys were
+found from `xcodebuild` errors and strings in `DevToolsCore`:
+- folders are added as `{ "kind": "folder", "path": …, "target-membership": [ … ] }`: any file in `blu/` or
+  `bluTests/` joins the target without editing the project;
+- the test target: `"product-type": "bundle.unit-test"`, `TEST_HOST`/`BUNDLE_LOADER` point at `blu.app`;
+- an SPM package: `"packages": [{ "kind": "remote", "repository": URL, "version": { "up-to-next-major-version": "X" } }]`;
+- a package product in a target: `"package-product-members": [{ "package": "<package name>", "product-name": …,
   "build-phase": { "build-phase": "frameworks" } }]`.
 
-### D2. Swift 6, MainActor по умолчанию
-`SWIFT_VERSION = 6.0`, `SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor` в приложении и в тестах. Модели, роутер и
-адаптеры явно помечены `nonisolated` и `Sendable`, чтобы ими можно было пользоваться из акторов.
+### D2. Swift 6, MainActor by default
+`SWIFT_VERSION = 6.0`, `SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor` in the app and in the tests. Models, the router and
+the adapters are explicitly marked `nonisolated` and `Sendable`, so they can be used from actors.
 
-### D3. App Sandbox выключен
-Агенты (Codex, Claude через ACP) запускаются как дочерние процессы с тулчейном пользователя и файлами проекта.
-В песочнице это не работает, savoia по той же причине тоже без неё. Выбор папки проекта песочницей не считается
-(ТЗ §12).
+### D3. App Sandbox is off
+The agents (Codex, Claude over ACP) run as child processes with the user's toolchain and the project's files. That
+doesn't work in the sandbox; savoia is without it for the same reason. Picking the project folder doesn't count as
+a sandbox (spec §12).
 
-### D4. Хранилище — SQLiteData (GRDB), как в savoia (`../six`)
-Вместо самописной обёртки над `sqlite3` используется `pointfreeco/sqlite-data`. Схема с первого дня соответствует
-правилам CloudKit: первичные ключи — UUID в TEXT с `NOT NULL ON CONFLICT REPLACE`, нет `UNIQUE` на других колонках,
-таблицы `STRICT`, колонки только добавляются. Поэтому включение синка — это конфигурация, а не миграция.
+### D4. Storage is SQLiteData (GRDB), as in savoia (`../six`)
+Instead of a home-made wrapper over `sqlite3`, `pointfreeco/sqlite-data` is used. From day one the schema follows the
+CloudKit rules: primary keys are UUIDs in TEXT with `NOT NULL ON CONFLICT REPLACE`, no `UNIQUE` on other columns,
+`STRICT` tables, columns are only added. So turning sync on is configuration, not a migration.
 
-Домен (`Project`, `AgentTask`, `Artifact`) не зависит от хранилища. Строки (`*Record`) и маппинг лежат в
-`Persistence/`, наружу смотрят протоколы `ProjectStore` / `TaskStore`.
+The domain (`Project`, `AgentTask`, `Artifact`) doesn't depend on storage. Rows (`*Record`) and the mapping live in
+`Persistence/`; the protocols `ProjectStore` / `TaskStore` face outward.
 
-### D5. Что синхронизируется
-Синхронизируется только то, что одинаково на любом Mac:
-- **`projects`**: имя, цвет, псевдонимы, тип агента, настройки, порядок. Передаётся в `SyncEngine`.
-- **`project_locations`**: путь к папке на *этом* Mac. Не синкается, на другой машине путь бессмыслен.
-- **`tasks`**, **`artifacts`**: несут id сессий агента, валидные только на этой машине. Не синкаются.
+### D5. What syncs
+Only what is the same on any Mac syncs:
+- **`projects`**: name, color, aliases, agent type, settings, order. Handed to `SyncEngine`.
+- **`project_locations`**: the folder path on *this* Mac. Doesn't sync; on another machine the path is meaningless.
+- **`tasks`**, **`artifacts`**: carry agent session ids that are valid only on this machine. Don't sync.
 
-Проект, пришедший с другого Mac, появляется без папки, её выбирают заново.
+A project that came from another Mac shows up without a folder; the folder is picked again.
 
-### D6. Синк включается, только если приложение подписано с iCloud-контейнером
-`CloudSync.makeEngine` читает entitlement `com.apple.developer.icloud-container-identifiers`. Если entitlement нет,
-приложение работает локально, а статус синка показывает причину. Чтобы включить синк, нужны команда разработчика,
-capability iCloud (CloudKit) с контейнером и Background Modes → Remote notifications.
+### D6. Sync turns on only if the app is signed with an iCloud container
+`CloudSync.makeEngine` reads the `com.apple.developer.icloud-container-identifiers` entitlement. Without it the app
+works locally and the sync status shows the reason. Turning sync on needs a developer team, the iCloud (CloudKit)
+capability with a container, and Background Modes → Remote notifications.
 
-### D7. Агенты в первой версии — через ACP, логин через системный терминал
-Клиент ACP берём из savoia (`Savoia/ACP/`): JSON-RPC по stdio, `session/new` / `session/prompt` / `session/cancel`,
-`session/request_permission`, `session/update`. Один слой обслуживает и Codex (`codex-acp`), и Claude
-(`claude-agent-acp`). Авторизация — стандартным `codex login` / `claude` в системном Терминале (ТЗ §4 разрешает
-это как временный механизм). Токены сторонних CLI не извлекаются.
+### D7. Agents in the first version go over ACP, sign-in through the system Terminal
+The ACP client comes from savoia (`Savoia/ACP/`): JSON-RPC over stdio, `session/new` / `session/prompt` /
+`session/cancel`, `session/request_permission`, `session/update`. One layer serves both Codex (`codex-acp`) and
+Claude (`claude-agent-acp`). Authorization is the standard `codex login` / `claude` in the system Terminal (spec §4
+allows that as a temporary mechanism). Third-party CLI tokens are never extracted.
 
-Минус: в ACP нет аналога `turn/steer`, поэтому уточнения идут в очередь (`supportsSteering = false`).
-Адаптер `codex app-server` со steer добавляется отдельно, когда понадобится уточнение на ходу. Интерфейс
-`AgentAdapter` поддерживает оба варианта.
+The downside: ACP has no counterpart of `turn/steer`, so refinements go to the queue (`supportsSteering = false`).
+A `codex app-server` adapter with steering is added separately when refinements mid-turn are needed. The
+`AgentAdapter` interface supports both.
 
-### D8. Mock-агент явно помечен
-`MockAgentAdapter` проходит реальные состояния (старт, прогресс, разрешение, результат), но не трогает файлы, и
-все его сообщения начинаются с `[mock]`. Слова «удали / delete / remove» в задаче вызывают запрос разрешения,
-чтобы проверить этот путь.
+### D8. The mock agent is clearly marked
+`MockAgentAdapter` goes through real states (start, progress, permission, result) but never touches files, and all
+its messages start with `[mock]`. The words "удали / delete / remove" in a task trigger a permission request, to try
+that path.
 
-### D9. Состояния задачи и пятна разделены
-Пятно меняет состояние только по событиям задачи от оркестратора (`BlobStateMachine.reduce`). Реакция на обращение
-(`addressed`) — отдельный визуальный импульс, и у занятого пятна он не сбивает `working` / `needsApproval`.
+### D9. Task states and blob states are separate
+A blob changes state only on task events from the orchestrator (`BlobStateMachine.reduce`). The reaction to being
+addressed (`addressed`) is a separate visual pulse, and on a busy blob it doesn't knock out `working` /
+`needsApproval`.
 
-### D10. Правила оркестратора
-- В проекте одновременно идёт не больше одной задачи, остальные ждут в очереди (`queued`).
-- Повтор того же `utteranceId` или та же формулировка в течение 5 секунд — дубликат, новая задача не создаётся.
-- Уточнение повышает `revision` текущей задачи и не создаёт новую.
-- Отмена касается только активной задачи проекта (или первой в очереди, если активной нет).
-- После перезапуска задачи `running` / `needsApproval` помечаются ошибкой «Прервано перезапуском»: ход агента
-  восстановить нельзя, и выдумывать успех не будем. Задачи из очереди запускаются заново.
+### D10. Orchestrator rules
+- A project runs at most one task at a time; the rest wait in the queue (`queued`).
+- A repeat of the same `utteranceId` or the same wording within 5 seconds is a duplicate; no new task is created.
+- A refinement raises the current task's `revision` and doesn't create a new one.
+- A cancel touches only the project's active task (or the first queued one if there's no active one).
+- After a restart, `running` / `needsApproval` tasks are marked failed with "Interrupted by an app restart": the
+  agent's turn can't be restored, and we won't make up a success. Queued tasks start again.
 
-### D11. Адресация
-Порядок: точное имя или псевдоним (до 4 слов, самая длинная фраза первой) → цвет (русские прилагательные во всех
-формах, английские слова) → контекст предыдущего обращения (90 секунд). Имя важнее цвета. Если подходят несколько
-проектов, система переспрашивает и сама не выбирает. Вводные слова «эй / слушай / ну» пропускаются.
+### D11. Addressing
+The order: the exact name or alias (up to 4 words, the longest phrase first) → the color (Russian adjectives in all
+forms, English words) → the context of the previous address (90 seconds). The name beats the color. If several
+projects fit, the system asks back and never picks one itself. Fillers like "эй / слушай / ну" are skipped.
 
-### D12. Интенты команд
-«замолчи / стоп / стой» без продолжения только глушат голос и никогда не отменяют задачу. Отмена — только явная:
-«останови задачу / отмени задачу / отмена». «Нет, … / стой, я имел в виду …» — уточнение.
+### D12. Command intents
+"замолчи / стоп / стой" ("be quiet / stop") with nothing after them only silence the voice and never cancel a task.
+A cancel is only explicit: "останови задачу / отмени задачу / отмена" ("stop / cancel the task"). "Нет, … / стой, я
+имел в виду …" ("No, … / wait, I meant …") is a refinement.
 
-### D13. ACP-клиент скопирован из savoia и урезан
-В `blu/Agents/ACP/` лежат адаптированные файлы `Savoia/ACP/`: `JSONRPCConnection` (JSON-RPC по stdio, поток
-чтения на каждый дескриптор), `JSONRPCError`, `ACPJSON`, `ACPTypes`, `ACPClient`, `ACPAgent`
-(`ACPAgentDefinition` + `ACPAgentProcess`) и `LoginShell` из `AgentToolchain`. Убрано всё, что связано с savoia:
-настройки (`ConfigurationStore`), MCP-серверы, выбор модели и режимов, `session/list`, установка адаптеров через
-npm, `AttributedString`-подсказки, логирование. `fs/read_text_file` и `fs/write_text_file` не поддерживаются и
-не объявляются в `clientCapabilities`: Codex и Claude правят файлы своими инструментами внутри `cwd` сессии,
-поэтому выдавать им ещё один канал записи незачем. Перечисления протокола (`kind`, `status`, `stopReason`, вид
-варианта разрешения) хранятся строками: новое значение у свежей версии агента не ломает разбор сообщения.
-Код ошибки «соединение закрыто» стал локальным (-32099), чтобы не путать его с ACP `auth_required` (-32000).
+### D13. The ACP client is copied from savoia and trimmed
+`blu/Agents/ACP/` holds adapted files of `Savoia/ACP/`: `JSONRPCConnection` (JSON-RPC over stdio, a reading thread
+per descriptor), `JSONRPCError`, `ACPJSON`, `ACPTypes`, `ACPClient`, `ACPAgent` (`ACPAgentDefinition` +
+`ACPAgentProcess`) and `LoginShell` from `AgentToolchain`. Everything tied to savoia is gone: settings
+(`ConfigurationStore`), MCP servers, picking models and modes, `session/list`, installing adapters through npm,
+`AttributedString` hints, logging. `fs/read_text_file` and `fs/write_text_file` are not supported and not declared in
+`clientCapabilities`: Codex and Claude edit files with their own tools inside the session's `cwd`, so there's no
+point in giving them one more write channel. Protocol enumerations (`kind`, `status`, `stopReason`, the kind of a
+permission option) are kept as strings: a new value from a fresh agent version doesn't break decoding the message.
+The "connection closed" error code became local (-32099), so it isn't confused with ACP `auth_required` (-32000).
 
-### D14. Один процесс агента на тип, сессия на проект
-`ACPAgentAdapter(.codex)` запускает `codex-acp`, `ACPAgentAdapter(.claude)` — `claude-agent-acp`. Процесс
-стартует при первой задаче и перезапускается, если умер. Окружение берётся из интерактивного login-shell
-(`LoginShell`): у GUI-приложения нет PATH пользователя, а node стоит под `~/.nvm`. Каждый проект получает свою
-ACP-сессию с `cwd` = папка проекта, поэтому задачи разных проектов идут параллельно в одном процессе. Без папки
-задача сразу завершается ошибкой «У проекта не выбрана папка». Команда запуска внедряется (`ACPAgentDefinition`),
-тесты подставляют фейкового агента на python.
+### D14. One agent process per type, a session per project
+`ACPAgentAdapter(.codex)` runs `codex-acp`, `ACPAgentAdapter(.claude)` runs `claude-agent-acp`. The process starts
+with the first task and restarts if it died. The environment comes from an interactive login shell (`LoginShell`):
+a GUI app doesn't have the user's PATH, and node lives under `~/.nvm`. Every project gets its own ACP session with
+`cwd` = the project folder, so tasks of different projects run in parallel in one process. Without a folder the task
+fails at once with "The project has no folder". The launch command is injected (`ACPAgentDefinition`); tests put a
+fake agent in Python in its place.
 
-### D15. Повторное использование сессии
-Оркестратор передаёт `sessionId` последней задачи проекта. Если сессия уже открыта в текущем процессе с той же
-папкой, она используется как есть. Иначе, если агент объявил `loadSession`, вызывается `session/load` (история,
-которую агент присылает при загрузке, в ход работы не попадает). Если загрузка не удалась или папка проекта
-сменилась, создаётся `session/new`. Новый ход в сессии ждёт (до 15 с), пока завершится предыдущий
-`session/prompt`, например после отмены.
+### D15. Reusing a session
+The orchestrator passes the `sessionId` of the project's last task. If the session is already open in the current
+process with the same folder, it is used as is. Otherwise, if the agent declared `loadSession`, `session/load` is
+called (the history the agent sends while loading doesn't go into the progress). If loading failed or the project
+folder changed, `session/new` is created. A new turn in a session waits (up to 15 s) for the previous
+`session/prompt` to end, for example after a cancel.
 
-### D16. Разрешения и события
-`session/request_permission` превращается в `approvalRequested` и ждёт ответа пользователя. Автоматически ничего
-не одобряется. «Разрешить» выбирает `allow_once`, а если его нет — `allow_always`. «Отклонить» выбирает
-`reject_once`, затем `reject_always`, иначе отвечает `cancelled`; вариант allow при отказе не выбирается никогда.
-Несколько запросов за ход показываются по одному. При отмене хода незакрытые запросы получают `cancelled`.
-`session/update` превращается в короткие строки хода работы: текст агента выводится по строкам и предложениям, а
-не по токенам; инструменты — «▸ <название> (<статус>)», только при старте, завершении или ошибке; план — «План: …».
-Мысли агента не показываются. Итог задачи — текст после последнего вызова инструмента (финальный ответ), весь
-текст хода сохраняется артефактом «Ответ агента». `stopReason`: `end_turn` → готово, `cancelled` → отменено,
-остальное → ошибка с понятной причиной. При падении процесса в ошибку попадает хвост stderr.
+### D16. Permissions and events
+`session/request_permission` becomes `approvalRequested` and waits for the user's answer. Nothing is approved
+automatically. "Allow" picks `allow_once`, and `allow_always` if there's none. "Deny" picks `reject_once`, then
+`reject_always`, otherwise answers `cancelled`; an allow option is never picked on a denial. Several requests in a
+turn are shown one at a time. When a turn is cancelled, open requests get `cancelled`.
+`session/update` becomes short progress lines: the agent's text comes out by lines and sentences, not by tokens;
+tools as "▸ <name> (<status>)", only at start, finish or error; the plan as "Plan: …". The agent's thoughts are not
+shown. The task's outcome is the text after the last tool call (the final answer); the whole text of the turn is saved
+as the "Agent's answer" artifact. `stopReason`: `end_turn` → done, `cancelled` → cancelled, anything else → an error
+with a clear reason. When the process crashes, the tail of stderr goes into the error.
 
-### D17. Артефакты из вызовов инструментов
-Для каждого файла, который агент изменил успешным вызовом инструмента, создаётся артефакт: `.diff`, если в
-содержимом вызова был diff, иначе `.file` по `locations` инструментов `edit` / `delete` / `move`. Путь лежит в
-`metadata["path"]`, `uri` — `file://`. Сам текст диффа пока не сохраняется, его покажет просмотрщик на Этапе 4.
+### D17. Artifacts from tool calls
+Every file the agent changed with a successful tool call gets an artifact: `.diff` if the call's content had a diff,
+otherwise `.file` from the `locations` of `edit` / `delete` / `move` tools. The path is in `metadata["path"]`, the
+`uri` is `file://`. The diff text itself isn't saved yet; the Stage 4 viewer will show it.
 
-### D18. Вход через системный Терминал
-Ошибка ACP с кодом -32000 (`auth_required`) или сообщение со словами auth / login / unauthorized превращается в
-«Нужен вход: выполните `codex login` в Терминале» (для Claude — `claude`, затем `/login`). `AgentLogin` пишет
-временный `.command`-скрипт (`#!/bin/zsh -il`, чтобы подхватились nvm и PATH из `.zshrc`) и открывает его в
-Terminal.app. AppleScript не используется: для него нужны разрешение Automation и ключ в Info.plist. Кнопка
-«Войти в Терминале» есть в редакторе проекта (там же статус адаптера: `command -v` в login-shell) и в панели
-результата при такой ошибке. Токены CLI приложение не читает.
+### D18. Sign-in through the system Terminal
+An ACP error with code -32000 (`auth_required`) or a message with the words auth / login / unauthorized becomes
+"Sign-in needed: run `codex login` in Terminal" (for Claude, `claude`, then `/login`). `AgentLogin` writes a temporary
+`.command` script (`#!/bin/zsh -il`, so nvm and the PATH from `.zshrc` are picked up) and opens it in Terminal.app.
+AppleScript isn't used: it needs the Automation permission and a key in Info.plist. The "Sign in in Terminal" button
+is in the project editor (along with the adapter's status: `command -v` in a login shell) and in the result panel on
+such an error. The app never reads the CLI tokens.
 
-### D19. Агентские процессы не переживают приложение
-Каждый запущенный процесс регистрируется в `ACPProcessRegistry`; на `NSApplication.willTerminateNotification`
-все они получают SIGTERM. Агенты запускаются через `exec`, так что PID — это сам агент, а при аварийном выходе
-приложения они завершаются по EOF на stdin. `SIGPIPE` игнорируется, чтобы запись в умерший процесс не роняла
-приложение.
+### D19. Agent processes don't outlive the app
+Every launched process is registered in `ACPProcessRegistry`; on `NSApplication.willTerminateNotification` they all
+get SIGTERM. Agents are launched through `exec`, so the PID is the agent itself, and if the app crashes they exit on
+EOF at stdin. `SIGPIPE` is ignored, so writing to a dead process doesn't bring the app down.
 
 ## 2026-10-29
 
-### D20. Плавающие пятна — основной режим
-Каждое пятно — отдельное прозрачное `NSPanel` без рамки поверх всех программ и на всех рабочих столах. Мышь
-окно берёт только над самим шаром или подписью, остальные клики проходят к программам под ним. Один display link
-и один `BlobAnimator` на все окна, шейдер тот же, с флагом прозрачного фона. Режим включён по умолчанию; тогда
-главное окно при запуске не открывается (`defaultLaunchBehavior(.suppressed)`), его можно вызвать из меню в строке
-меню. Выключить: переключатель «Плавающие пятна» в настройках, в меню или `-floatingBlobs NO`.
-- Результат открывается в полупрозрачной панели рядом с пятном; в главном окне в этом режиме он не дублируется.
-- Редактор проекта — обычное маленькое окно: ему нужны клавиатура и выбор папки.
-- Строка команд в стиле Spotlight по ⌥Space (Carbon `RegisterEventHotKey`, без разрешения Accessibility). Если
-  ⌥Space уже занят другой программой, берётся ⌃⌥Space; фактическое сочетание показано в меню. Горячая клавиша
-  регистрируется только в плавающем режиме. Окно строки команд ровно по размеру содержимого и не ловит клики вокруг.
-- В тестах (хост-приложение под XCTest) плавающие окна не создаются.
+### D20. Floating blobs are the main mode
+Every blob is its own transparent borderless `NSPanel` above all apps and on all desktops. The window takes the
+mouse only over the ball itself or its label; other clicks go through to the apps below. One display link and one
+`BlobAnimator` for all windows, the same shader, with a transparent-background flag. The mode is on by default; the
+main window then doesn't open at launch (`defaultLaunchBehavior(.suppressed)`) and can be called from the menu bar
+menu. Turning it off: the "Floating blobs" switch in the settings, in the menu, or `-floatingBlobs NO`.
+- The result opens in a translucent panel next to the blob; in this mode it isn't duplicated in the main window.
+- The project editor is an ordinary small window: it needs the keyboard and the folder picker.
+- A Spotlight-style command bar on ⌥Space (Carbon `RegisterEventHotKey`, no Accessibility permission). If another
+  app already took ⌥Space, ⌃⌥Space is used; the actual shortcut is shown in the menu. The hotkey is registered only
+  in floating mode. The command bar window is exactly the size of its content and doesn't catch clicks around it.
+- In tests (the host app under XCTest) no floating windows are created.
 
-### D21. Голос — GPT-Live 1 по WebSocket, client delegation
-`wss://api.openai.com/v1/live/sessions`, первое сообщение `session.start` (`gpt-live-1`, голос `marin`, PCM16 mono
-24 кГц в base64, `delegation.type = "client"`). WebRTC не используем: у нативного приложения и так есть свой
-звук, а WebSocket проще и не требует отдельного сервера. Протокол проверен вживую перед реализацией.
+### D21. The voice is GPT-Live 1 over WebSocket, client delegation
+`wss://api.openai.com/v1/live/sessions`, the first message is `session.start` (`gpt-live-1`, the `marin` voice,
+PCM16 mono 24 kHz in base64, `delegation.type = "client"`). No WebRTC: a native app has its own audio anyway, and a
+WebSocket is simpler and needs no separate server. The protocol was checked live before implementing it.
 
-Client delegation, а не Responses: работу делают наши агенты и наш оркестратор, а в голосовую модель уходят только
-команды и короткие проверенные статусы (ТЗ §12).
-- `session.delegation.created` не содержит текста. Реплика пользователя — это фрагменты
-  `session.input_transcript.delta` с `start_ms` меньше `offset_ms` делегации, которые не забрала предыдущая
-  делегация (`LiveTranscriptAssembler`). Перед сборкой ждём 250 мс, чтобы долетели последние фрагменты.
-- Реплика идёт в тот же `AppModel.handleCommand`, что и текст: тот же роутер, интенты и оркестратор. Ответы пятен
-  возвращаются как `session.commentary.append` с id делегации, модель их пересказывает.
-- `utteranceId` голосовой команды — `voice:<id делегации>`, поэтому повтор той же делегации не создаёт вторую
-  задачу (D10).
-- Итог задачи, ошибка и запрос разрешения озвучиваются под id делегации, которая эту задачу запустила. Если
-  делегация была в прошлом соединении, отправляем без id (сервер отвергает неизвестные id). В итоге нет блоков
-  кода и он обрезан до 300 символов (`VoicePrompt.speakable`).
-- Инструкции сессии собираются при каждом подключении: имена, цвета, псевдонимы и одна строка статуса на проект.
-  Изменения списка проектов во время разговора уходят как `session.thinking.append`.
+Client delegation rather than Responses: our agents and our orchestrator do the work, and the voice model gets only
+commands and short verified statuses (spec §12).
+- `session.delegation.created` carries no text. The user's utterance is the `session.input_transcript.delta`
+  fragments with `start_ms` below the delegation's `offset_ms` that no previous delegation took
+  (`LiveTranscriptAssembler`). Before assembling we wait 250 ms for the last fragments to arrive.
+- The utterance goes into the same `AppModel.handleCommand` as text: the same router, intents and orchestrator. The
+  blobs' answers go back as `session.commentary.append` with the delegation id, and the model retells them.
+- A voice command's `utteranceId` is `voice:<delegation id>`, so a repeat of the same delegation doesn't create a
+  second task (D10).
+- The task's outcome, an error and a permission request are voiced under the id of the delegation that started the
+  task. If the delegation belonged to a previous connection, we send without an id (the server rejects unknown ids).
+  The outcome has no code blocks and is cut to 300 characters (`VoicePrompt.speakable`).
+- The session's instructions are put together on every connect: names, colors, aliases and one status line per
+  project. Changes to the project list during a conversation go as `session.thinking.append`.
 
-### D22. Перебивание, «замолчи» и отмена разделены
-- Пользователь заговорил поверх модели (пришёл входной транскрипт во время воспроизведения): локальная очередь
-  звука сбрасывается сразу, состояние `interrupted`. Модель full-duplex и уступает сама.
-- «Замолчи / стоп / тихо» — с именем проекта или без — только глушат голос: сброс воспроизведения, 1,5 с
-  отбрасываем хвост ответа, модели уходит `session.instructions.append` «молчи». Вслух это не подтверждается
-  (`thinking`). Задачи не трогаются никогда (D12).
-- Отмена задачи — только «останови задачу», как в тексте.
+### D22. Interruption, "be quiet" and cancel are separate
+- The user started talking over the model (an input transcript came during playback): the local audio queue is
+  flushed at once, the state is `interrupted`. The model is full-duplex and yields by itself.
+- "Замолчи / стоп / тихо" ("be quiet / stop / hush"), with a project name or without, only silence the voice:
+  playback is flushed, the tail of the answer is dropped for 1.5 s, and the model gets a "be quiet"
+  `session.instructions.append`. It isn't confirmed aloud (`thinking`). Tasks are never touched (D12).
+- Cancelling a task is only "stop the task", as in text.
 
-### D23. Звук — AVAudioEngine с voice processing
-Эхоподавление Apple (`setVoiceProcessingEnabled`) позволяет говорить без наушников: модель не слышит саму себя.
-Приглушение остальных звуков минимальное. Микрофон конвертируется в 24 кГц mono PCM16 (`CaptureConverter`), звук
-модели играет `AVAudioPlayerNode`. Локальное «уп-уп» (`blu/Sounds/upup.wav`, синтезирован скриптом) играет
-`NSSound`, мимо голосового канала, сразу при обращении к пятну. Аудио нигде не сохраняется.
+### D23. Audio is AVAudioEngine with voice processing
+Apple's echo cancellation (`setVoiceProcessingEnabled`) lets you talk without headphones: the model doesn't hear
+itself. Ducking of other audio is minimal. The microphone is converted to 24 kHz mono PCM16 (`CaptureConverter`),
+the model's audio plays through `AVAudioPlayerNode`. The local "oop-oop" (`blu/Sounds/upup.wav`, synthesized by a
+script) plays through `NSSound`, past the voice channel, right when a blob is addressed. Audio is never saved.
 
-### D24. Микрофон только по явному включению; push-to-talk
-Голос включается кнопкой с микрофоном (строка команд, тулбар главного окна), из меню в строке меню или по
-⌥⇧Space. Иконка в строке меню показывает, что микрофон слушает. Режим «говорить, удерживая клавишу»: пока ⌥⇧Space
-не нажат, модели уходит тишина (поток должен быть непрерывным), нажатие при выключенном голосе включает его.
+### D24. The microphone only when explicitly turned on; push-to-talk
+The voice is turned on with the microphone button (the command bar, the main window's toolbar), from the menu bar
+menu or with ⌥⇧Space. The menu bar icon shows that the microphone is listening. The "talk while holding a key" mode:
+while ⌥⇧Space isn't held, the model gets silence (the stream must be continuous); pressing it while the voice is off
+turns the voice on.
 
-### D25. Ключ OpenAI — в связке ключей
-Ключ хранится как generic password `org.deffun.blu.openai` и вводится в настройках голоса (⌘,). При запуске
-проверяется только наличие ключа (атрибуты читаются без запроса пароля), сам ключ читается при включении голоса и
-держится в памяти до выключения, чтобы переподключения не спрашивали связку ключей снова. Отладочная сборка
-подписана ad-hoc, поэтому после каждой пересборки macOS один раз спрашивает доступ («Разрешать всегда»). С
-командой разработчика это уйдёт.
+### D25. The OpenAI key is in the Keychain
+The key is stored as the generic password `org.deffun.blu.openai` and entered in the voice settings (⌘,). At launch
+only the key's presence is checked (attributes are read without a password prompt); the key itself is read when
+the voice turns on and kept in memory until it turns off, so reconnects don't ask the Keychain again. The debug
+build is signed ad hoc, so after every rebuild macOS asks for access once ("Always Allow"). With a developer team
+this goes away.
 
-### D26. Потеря связи
-Обрыв сокета или `session.closed` при включённом голосе — переподключение с паузами 1, 2, 4, 8, 15 с и новой
-сессией. После пяти неудач — `error` с причиной «Текстовые команды работают». `invalid_api_key` и похожие ошибки
-сразу переводят в `error`. Задачи и агенты от голоса не зависят: их состояние живёт в оркестраторе и SQLite.
+### D26. Losing the connection
+A dropped socket or `session.closed` while the voice is on means reconnecting with pauses of 1, 2, 4, 8, 15 s and a
+new session. After five failures, `error` with the reason "Text commands still work". `invalid_api_key` and similar
+errors go to `error` at once. Tasks and agents don't depend on the voice: their state lives in the orchestrator and
+SQLite.
 
-### D27. Встроенный микрофон MacBook с эхоподавлением
-Проверено на ноутбуке без наушников. С включённым voice processing входной узел отдаёт 7 каналов на 48 кГц, а
-главный микшер по умолчанию работает на 44,1 кГц. Из-за разницы частот голосовой модуль не запускается (-10875),
-поэтому микшер явно подключается к выходу на частоте микрофона. Модели уходит только первый канал: в нём
-обработанный голос, остальные — сырые микрофоны и опорные сигналы, и их смешивание портит распознавание. Колбэки
-тапа и плеера собираются в `nonisolated` функциях: проект по умолчанию `MainActor`, а аудиопоток на таком замыкании
-падает на проверке изоляции. Неудачный старт полностью разбирает граф, иначе оставшийся тап роняет следующий старт.
-Логи голоса: `log stream --level debug --predicate 'subsystem == "org.deffun.blu"'` (громкость микрофона,
-расслышанное, делегирования, ответы). Живой тест звука: `TEST_RUNNER_BLU_LIVE_AUDIO=1`.
+### D27. The MacBook's built-in microphone with echo cancellation
+Checked on a laptop without headphones. With voice processing on, the input node gives 7 channels at 48 kHz, while
+the main mixer runs at 44.1 kHz by default. Because of the rate mismatch the voice unit doesn't start (-10875), so the
+mixer is connected to the output explicitly at the microphone's rate. The model gets only the first channel: it
+carries the processed voice; the others are raw microphones and reference signals, and mixing them spoils
+recognition. The tap and player callbacks are built in `nonisolated` functions: the project is `MainActor` by
+default, and an audio thread on such a closure crashes on the isolation check. A failed start takes the graph apart
+completely, otherwise a leftover tap crashes the next start. Voice logs: `log stream --level debug --predicate
+'subsystem == "org.deffun.blu"'` (microphone level, what was heard, delegations, answers). A live audio test:
+`TEST_RUNNER_BLU_LIVE_AUDIO=1`.
 
-### D28. Папки проекта: основная и связанные
-У проекта упорядоченный список папок (`Project.folders`). Первая — основная: она становится `cwd` сессии агента.
-Остальные — связанные: агент может читать и менять их вместе с основной. Они уходят в официальное поле ACP
-`additionalDirectories` у `session/new` и `session/load`. И `codex-acp`, и `claude-agent-acp` объявляют
-`sessionCapabilities.additionalDirectories` и добавляют эти папки в песочницу на запись. Если агент поле не
-объявил, список папок дописывается в начало промпта. Несуществующие папки и повтор основной не отправляются.
-- Хранение: локальная таблица `project_folders` (id, projectID, path, sortIndex), не синкается (D5).
-  `project_locations` больше не пишется. Миграция v2 переносит из неё старую папку как основную (id строки = id
-  проекта).
-- Сессия переиспользуется, только если совпадают и `cwd`, и список связанных папок. При том же `cwd`, но другом
-  списке вызывается `session/load` с новым списком: ACP это разрешает. Иначе создаётся `session/new`.
+### D28. Project folders: the main one and linked ones
+A project has an ordered list of folders (`Project.folders`). The first is the main one: it becomes the `cwd` of
+the agent's session. The rest are linked: the agent can read and change them along with the main one. They go into
+the official ACP field `additionalDirectories` of `session/new` and `session/load`. Both `codex-acp` and
+`claude-agent-acp` declare `sessionCapabilities.additionalDirectories` and add these folders to their write sandbox.
+If the agent didn't declare the field, the list of folders is prepended to the prompt. Missing folders and a repeat
+of the main one are not sent.
+- Storage: the local table `project_folders` (id, projectID, path, sortIndex), not synced (D5). `project_locations`
+  is no longer written. Migration v2 moves the old folder from it as the main one (row id = project id).
+- A session is reused only if both the `cwd` and the list of linked folders match. With the same `cwd` but another
+  list, `session/load` is called with the new list: ACP allows that. Otherwise `session/new` is created.
 
-### D29. Git worktree на каждую задачу
-Настройка проекта `worktreePerTask` (синкается вместе с остальными настройками). В новых проектах она включена,
-в старых выключена. Действует только для настоящих агентов: mock файлы не трогает. `GitWorktrees` перед стартом
-задачи:
-- находит репозиторий основной папки (`rev-parse --show-toplevel`) и создаёт
-  `git worktree add -b blu/<проект>-<слова задачи>-<6 символов id> <путь> HEAD`. Имя ветки транслитерируется в
-  латиницу. Worktree лежат в `~/Library/Application Support/blu/Worktrees/`, а не в репозитории: ничего не
-  нужно добавлять в `.gitignore`;
-- если основная папка — подпапка репозитория (монорепо), агент работает в той же подпапке worktree;
-- если папка не git-репозиторий или в нём нет коммитов, задача идёт прямо в папке, а в ходе работы появляется
-  объяснение. Незакоммиченные изменения основной папки в worktree не попадают, об этом тоже пишется строка.
+### D29. A git worktree for every task
+The project setting `worktreePerTask` (synced with the other settings). It is on in new projects and off in old
+ones. It applies only to real agents: the mock never touches files. Before a task starts, `GitWorktrees`:
+- finds the main folder's repository (`rev-parse --show-toplevel`) and creates
+  `git worktree add -b blu/<project>-<task words>-<6 characters of the id> <path> HEAD`. The branch name is
+  transliterated into Latin. Worktrees live in `~/Library/Application Support/blu/Worktrees/`, not in the
+  repository: nothing needs adding to `.gitignore`;
+- if the main folder is a subfolder of the repository (a monorepo), the agent works in the same subfolder of the
+  worktree;
+- if the folder isn't a git repository or has no commits, the task runs right in the folder, and the progress says
+  why. Uncommitted changes of the main folder don't get into the worktree; a line says so too.
 
-Когда задача заканчивается:
-- изменений нет (чисто и нет новых коммитов) — worktree и ветка удаляются;
-- задача готова — всё коммитится в её ветку (`git add -A`, `git commit`) от имени пользователя из его git config.
-  Если имени нет, коммит идёт от «blu». Хуки не отключаются: если хук упал, изменения остаются
-  незакоммиченными, причина видна в ходе работы. Worktree остаётся на диске для просмотра (и для превью на
-  Этапе 4);
-- ошибка или отмена — worktree остаётся как есть.
+When the task ends:
+- no changes (clean and no new commits): the worktree and the branch are removed;
+- the task is done: everything is committed to its branch (`git add -A`, `git commit`) as the user from their git
+  config. If there's no name, the commit is from "blu". Hooks aren't disabled: if a hook fails, the changes stay
+  uncommitted and the reason shows in the progress. The worktree stays on disk to look at (and for the preview in
+  Stage 4);
+- an error or a cancel: the worktree stays as it is.
 
-В панели результата есть карточка «Рабочая копия»: ветка, путь, «Показать в Finder», «Удалить рабочую копию»
-(`worktree remove --force`). Ветка с коммитами при этом остаётся, пустая удаляется. Слияние — пока вручную,
+The result panel has a "Working copy" card: the branch, the path, "Show in Finder", "Remove the working copy"
+(`worktree remove --force`). A branch with commits stays then; an empty one is deleted. Merging is manual for now:
 `git merge blu/…`.
 
-Каждая задача в worktree — новый `cwd`, поэтому сессия агента не переносится между задачами: история прошлых
-задач агенту не видна. Одна задача на проект за раз (D10) остаётся в силе. Параллельные задачи в одном проекте
-worktree делает возможными, но тогда «отмени задачу» и уточнения нужно адресовать конкретной задаче — это
-отдельная работа. git запускается как `/usr/bin/git` с окружением login-shell (D14), чтобы хуки нашли node и
-прочее.
+Every task in a worktree is a new `cwd`, so the agent's session doesn't carry over between tasks: the agent doesn't
+see the history of earlier tasks. One task per project at a time (D10) still holds. Worktrees make parallel tasks
+in one project possible, but then "cancel the task" and refinements must be addressed to a specific task, which is
+separate work. git runs as `/usr/bin/git` with the login shell's environment (D14), so hooks find node and the
+rest.
 
-### D30. Адресация по месту на экране
-«Левый верхний, сделай меню», «тот, что справа, …», «средний, …», «синий справа, …», «правый синий: …».
-Порядок в роутере: имя/псевдоним → место (с цветом или без) → цвет → контекст (D11).
-- Слова: лев-/прав-/верхн-/нижн-/средн-/центральн- во всех формах прилагательного, наречия (слева, справа,
-  сверху, вверху, снизу, внизу, посередине, в центре), «самый», «крайний», английские left/right/top/bottom/
-  middle. Окончания проверяются целиком, поэтому «поправь», «правь», «лев» и «центровка» местом не считаются.
-- Место считается обращением, только если его нельзя принять за часть команды: перед ним маркер («тот/та, что»,
-  «который», «пятно», «шар») или после него стоит знак препинания либо конец фразы. «Верхнее меню поменяй» и
-  «Синий, справа добавь кнопку» остаются командами.
-- Выбор: позиции — центры пятен в точках, ось y вниз. «Левый» — минимальный x, «верхний» — минимальный y, «средний»
-  — ближайший к центру всех пятен. Оси складываются. Если второй кандидат отстаёт меньше чем на 50 pt, система
-  переспрашивает, как и при неоднозначном цвете. На уточнение тоже можно ответить местом («правый»).
-- Позиции берутся у плавающих окон (рамки панелей), а без них — у холста главного окна (`BlobAnimator.frames`).
-  Если позиции неизвестны, место не распознаётся, и фраза идёт дальше по обычному порядку.
-- Голосовой модели сказано, что обращение по месту — тоже обращение к проекту и его нужно делегировать дословно.
-  Самих координат модель не знает.
+### D30. Addressing by the place on the screen
+"Левый верхний, сделай меню" ("top left, make a menu"), "тот, что справа, …" ("the one on the right, …"),
+"средний, …" ("the middle one, …"), "синий справа, …" ("blue on the right, …"), "правый синий: …" ("the right blue
+one: …"). The order in the router: name/alias → place (with a color or without) → color → context (D11).
+- Words: лев-/прав-/верхн-/нижн-/средн-/центральн- in all adjective forms, adverbs (слева, справа, сверху, вверху,
+  снизу, внизу, посередине, в центре), «самый», «крайний», English left/right/top/bottom/middle. Endings are
+  checked in full, so «поправь», «правь», «лев» and «центровка» don't count as a place.
+- A place counts as an address only if it can't be taken for part of the command: a marker before it ("тот/та,
+  что", "который", "пятно", "шар") or punctuation or the end of the phrase after it. «Верхнее меню поменяй» ("change
+  the top menu") and «Синий, справа добавь кнопку» ("Blue, add a button on the right") stay commands.
+- Picking: positions are the blobs' centers in points, the y axis down. "Left" is the smallest x, "top" the smallest
+  y, "middle" the one closest to the center of all blobs. Axes add up. If the second candidate is less than 50 pt
+  behind, the system asks back, as with an ambiguous color. A clarification can be answered with a place too
+  ("the right one").
+- Positions come from the floating windows (the panels' frames), and without them from the main window's canvas
+  (`BlobAnimator.frames`). If positions are unknown, the place isn't recognized and the phrase goes on in the usual
+  order.
+- The voice model is told that an address by place is an address to a project too and must be delegated word for
+  word. The model doesn't know the coordinates themselves.
 
-### D31. Пятно — это проект: создаётся сразу, настраивается потом
-«Новое пятно» (правый клик по пятну, меню в строке меню, текстом или голосом: «новое пятно», «создай проект
-Магазин») сразу создаёт проект и кладёт его пятно на экран. Сначала форма, потом пятно — больше не так.
-- Цвет — первый свободный из палитры (если заняты все — самый редкий). Временное имя — название цвета
-  («Оранжевый», при совпадении «Оранжевый 2»), так что к пятну сразу можно обратиться. Агент — как у последнего
-  проекта с настоящим агентом, иначе mock. Worktree включён.
-- Из меню пятно появляется под курсором, со сдвигом, если там уже есть пятно. Созданное командой — тоже у курсора.
-- Рядом открывается маленькая панель: имя и папка, «Подробнее…» ведёт в полный редактор. Закрытие панели пятно
-  не удаляет.
-- Папку можно перетащить из Finder на пятно. Если основной папки ещё нет, папка становится основной, а
-  временное имя меняется на имя папки. Если основная уже есть, папка добавляется как связанная.
-- В меню пятна есть «Удалить…» с подтверждением: создавать пятна стало легко, убирать — тоже должно быть легко.
-- Главное окно пока создаёт проект через форму, как раньше.
+### D31. A blob is a project: created at once, set up later
+"New blob" (a right click on a blob, the menu bar menu, by text or voice: "a new blob", "create a project Shop")
+creates the project at once and puts its blob on the screen. First the form, then the blob: not anymore.
+- The color is the first free one in the palette (if all are taken, the rarest). The temporary name is the color's
+  name ("Orange", or "Orange 2" if taken), so the blob can be addressed right away. The agent is that of the latest
+  project with a real agent, otherwise the mock. The worktree is on.
+- From the menu the blob appears under the cursor, shifted if there's a blob there already. One created by a command
+  appears at the cursor too.
+- A small panel opens next to it: the name and the folder, "More…" leads to the full editor. Closing the panel
+  doesn't delete the blob.
+- A folder can be dropped from Finder onto the blob. If there's no main folder yet, the folder becomes the main one,
+  and the temporary name changes to the folder's name. If there is a main one, the folder is added as linked.
+- The blob's menu has "Delete…" with a confirmation: creating blobs became easy, removing them should be easy too.
+- The main window still creates a project through the form, as before.
 
-### D32. Команды разбирает языковая модель, а не правила
-Правила (D11, разбор фраз в D12 и D30) не справлялись с живой речью: падежи («логарифму»), оговорки, обрывки
-распознавания («Логарифмы. Эй Не справ Слушай…»), ответы на вопросы агента («первое»). Теперь каждую реплику,
-текстовую и голосовую, разбирает LLM. Код проверяет ответ и выполняет его. Запасного пути на правилах нет:
-без ключа или сети команда не выполняется, и приложение говорит почему.
-- Слои, чтобы модель было легко заменить:
-  - `CommandParser` — реплика и `CommandScene` на входе, `ParsedCommand` на выходе;
-  - `ModelCommandParser` — промпт, JSON-схема и разбор ответа (`CommandPrompt`), общие для любой модели;
-  - `LanguageModel` — один метод «инструкции + реплика + схема → JSON». Сейчас это `OpenAIResponsesModel`
-    (Responses API, strict JSON schema, `store: false`). Другая модель — ещё одна реализация `LanguageModel`.
-- `CommandScene` — только то, что можно отдать наружу (ТЗ §12): имена, псевдонимы, цвета, место на экране
-  словами («справа вверху экрана; выше всех» — из координат пятен, с допуском 0,06), последняя задача и статус,
-  хвост ответа агента, если он задал вопрос, последнее обращение и сколько секунд назад, ожидающее уточнение,
-  6 последних строк разговора. Голые координаты модель путала, словесное описание — нет.
-- Ответ модели: `intent` (instruct, refine, cancel_task, stop_speaking, show_result, collapse, status,
-  attention, new_blob, unclear), `project_ids` (короткие id p1, p2… переводятся обратно в UUID, неизвестные
-  отбрасываются), `command` (очищенная формулировка для агента), `new_blob_name`, `question`. Несколько
-  проектов — переспрашиваем и сами не выбираем (как раньше). Отмена задачи — только явная, «замолчи» задачу не
-  отменяет: это правила промпта, и они проверены живым тестом.
-- Модель — `gpt-4.1-mini`, настройка `commandModel` в defaults. На реальных расшифровках она точнее
-  `gpt-5.4-nano` и быстрее `gpt-5.4-mini`. Задержка ~3 с, из них ~2 с — сеть до api.openai.com с этой машины
-  (пустой запрос к API идёт столько же). Голосовая модель тем временем говорит «секунду».
-- Ключ OpenAI один на голос и разбор: `CachingSecretStore` читает связку ключей один раз.
-- Правила остались только в тестах (`bluTests/Support/RuleCommandParser`) как подставной парсер: тесты
-  AppModel и голоса проверяют проводку без сети. Живой тест модели: `TEST_RUNNER_BLU_LIVE_PARSER=1`.
-- Голос передаёт только последнюю реплику: фрагменты расшифровки до паузы длиннее 2 с, а более ранние
-  отбрасываются. Иначе в команду попадало всё сказанное с прошлой передачи.
-- Если агент закончил вопросом, голосовая модель получает этот вопрос целиком, а ответ («первое») модель
-  разбора превращает в понятную агенту задачу для того же проекта.
-- Логи голоса и разбора — уровень `notice`, сохраняются: `log show --last 1h --predicate 'subsystem == "org.deffun.blu"'`.
+### D32. A language model parses the commands, not rules
+The rules (D11, phrase parsing in D12 and D30) couldn't cope with live speech: grammatical cases («логарифму», "to
+logarithm"), slips of the tongue, recognition debris («Логарифмы. Эй Не справ Слушай…»), answers to the agent's
+questions («первое», "the first one"). Now an LLM parses every utterance, typed or spoken. The code checks the
+answer and carries it out. There's no fallback on rules: without a key or network the command doesn't run, and the
+app says why.
+- Layers, so the model is easy to replace:
+  - `CommandParser`: an utterance and a `CommandScene` in, a `ParsedCommand` out;
+  - `ModelCommandParser`: the prompt, the JSON schema and decoding the answer (`CommandPrompt`), shared by any
+    model;
+  - `LanguageModel`: one method "instructions + utterance + schema → JSON". Now that's `OpenAIResponsesModel`
+    (Responses API, strict JSON schema, `store: false`). Another model is one more implementation of
+    `LanguageModel`.
+- `CommandScene` holds only what may go outside (spec §12): names, aliases, colors, the place on the screen in words
+  ("on the right at the top of the screen; topmost", from the blobs' coordinates with a tolerance of 0.06), the last
+  task and its status, the tail of the agent's answer if it asked a question, the last address and how many seconds
+  ago, a pending clarification, the last 6 lines of the conversation. The model confused bare coordinates; the
+  description in words, it doesn't.
+- The model's answer: `intent` (instruct, refine, cancel_task, stop_speaking, show_result, collapse, status,
+  attention, new_blob, unclear), `project_ids` (the short ids p1, p2… are mapped back to UUIDs, unknown ones are
+  dropped), `command` (a cleaned-up wording for the agent), `new_blob_name`, `question`. Several projects: we ask
+  back and never pick one (as before). Cancelling a task is only explicit, "be quiet" doesn't cancel a task: these
+  are the prompt's rules, and a live test checks them.
+- The model is `gpt-4.1-mini`, the `commandModel` setting in defaults. On real transcripts it is more accurate than
+  `gpt-5.4-nano` and faster than `gpt-5.4-mini`. The latency is ~3 s, ~2 s of which is the network to
+  api.openai.com from this machine (an empty API request takes as long). The voice model says "one moment"
+  meanwhile.
+- One OpenAI key for the voice and the parsing: `CachingSecretStore` reads the Keychain once.
+- The rules remain only in tests (`bluTests/Support/RuleCommandParser`) as a stand-in parser: the AppModel and
+  voice tests check the wiring without the network. A live test of the model: `TEST_RUNNER_BLU_LIVE_PARSER=1`.
+- The voice hands over only the last utterance: the transcript fragments back to a pause longer than 2 s; earlier
+  ones are dropped. Otherwise everything said since the previous handover got into the command.
+- If the agent finished with a question, the voice model gets the whole question, and the parsing model turns the
+  answer («первое», "the first one") into a task the agent understands, for the same project.
+- Voice and parsing logs are at the `notice` level and are kept: `log show --last 1h --predicate 'subsystem ==
+  "org.deffun.blu"'`.
 
-### D29, уточнение: задачи проекта продолжают один worktree
-Раньше каждая задача получала свой worktree и новую сессию агента. Из-за этого ответ на вопрос агента уходил
-в сессию, которая этого вопроса не видела. Теперь первая задача создаёт worktree, а следующие задачи проекта
-продолжают в нём, в той же сессии агента. Изменения каждой задачи коммитятся в общую ветку отдельным
-коммитом. Задача без изменений оставляет worktree на месте (состояние «Изменений нет»). Новый worktree и новая
-сессия появляются только после «Удалить рабочую копию». Ветка при удалении остаётся, если в ней есть свои
-коммиты (`rev-list <ветка> --not --exclude=<ветка> --branches`).
+### D29, refinement: a project's tasks continue one worktree
+Before, every task got its own worktree and a new agent session. Because of that, an answer to the agent's question
+went to a session that never saw the question. Now the first task creates the worktree, and the project's next
+tasks continue in it, in the same agent session. The changes of every task are committed to the shared branch as a
+separate commit. A task without changes leaves the worktree in place (the "No changes" state). A new worktree and a
+new session appear only after "Remove the working copy". On removal the branch stays if it has commits of its own
+(`rev-list <branch> --not --exclude=<branch> --branches`).
 
-### D33. Новая задача или продолжение разговора решает модель разбора
-В ответе модели есть поле `conversation`: `continue` или `new`. Она сравнивает реплику с последней задачей
-проекта и вопросом агента:
-- `continue` — ответ на вопрос агента, уточнение или продолжение той же работы. Задача идёт в ту же сессию ACP и
-  тот же worktree, и агент видит всю историю.
-- `new` — другая цель или другая часть проекта, а также первая задача проекта. Оркестратор начинает новую
-  сессию ACP, а если включены worktree, создаёт новый worktree от текущего HEAD. Прежний worktree остаётся
-  со своей веткой. В ходе работы появляется строка «Новая задача: агент начинает новый разговор».
+### D33. The parsing model decides between a new task and continuing the conversation
+The model's answer has a `conversation` field: `continue` or `new`. It compares the utterance with the project's
+last task and the agent's question:
+- `continue`: an answer to the agent's question, a refinement or more of the same work. The task goes into the same
+  ACP session and the same worktree, and the agent sees the whole history.
+- `new`: another goal or another part of the project, and also the project's first task. The orchestrator starts a
+  new ACP session and, if worktrees are on, creates a new worktree from the current HEAD. The previous worktree
+  stays with its branch. The progress shows a line saying the agent starts a new conversation.
 
-Флаг живёт только в памяти до старта задачи. Задачи из очереди, восстановленные после перезапуска,
-продолжают прошлый разговор. Живой тест `LiveCommandParsingTests` проверяет оба случая.
+The flag lives only in memory until the task starts. Queued tasks restored after a restart continue the previous
+conversation. The live test `LiveCommandParsingTests` checks both cases.
 
-### D34. Несколько разговоров с агентом в одном проекте
-У задачи есть `conversationId`. Задачи с одним id — один разговор: одна сессия ACP и один worktree, задачи
-идут по очереди. Разговоров в проекте сколько угодно.
-- **Куда идёт команда** решает модель разбора. Поле `conversation` бывает трёх видов: `continue` — текущий
-  (последний) разговор; `new` — новый; `c1`, `c2`… — вернуться к более старому разговору («по версии — давай
-  первое», «отмени README»). Модель видит список разговоров проекта: тема (первая задача), статус, идёт ли сейчас,
-  вопрос агента. То же поле адресует отмену, уточнение и статус. Ответы стабильнее с `temperature: 0`.
-- **Параллельно** разговоры идут, только если основная папка лежит в git-репозитории и включены worktree: у
-  каждого разговора своя рабочая копия, и они не мешают друг другу. Простая папка — одна задача проекта за раз
-  (D10), остальные ждут в очереди. Это и есть лок на папку. Более тонкие локи (по файлам, «читать можно, писать —
-  по очереди») — пункт ROADMAP «на подумать».
-- **Отмена** без указания разговора останавливает задачу, запущенную последней. Кнопка в панели отменяет
-  задачу своего разговора.
-- **Пятно** остаётся «работает», пока работает хоть один разговор. Когда параллельных разговоров больше одного,
-  вокруг плавающего пятна видны спутники, по одному на разговор: белое кольцо — работает, жёлтое — ждёт
-  разрешения, тусклый — в очереди. Голос называет разговор, если их несколько.
-- **Панель результата** разбита по разговорам: идущие сверху, у каждого последняя задача целиком, ветка и
-  история разговора.
-- **Миграция v3**: старые задачи с общей сессией агента становятся одним разговором, остальные — отдельными.
+### D34. Several conversations with the agent in one project
+A task has a `conversationId`. Tasks with one id are one conversation: one ACP session and one worktree, the tasks
+take turns. A project can have any number of conversations.
+- **Where a command goes** is decided by the parsing model. The `conversation` field has three kinds: `continue`,
+  the current (latest) conversation; `new`, a new one; `c1`, `c2`…, back to an older conversation («по версии —
+  давай первое», "about the version, the first one"; «отмени README», "cancel the README"). The model sees the
+  project's list of conversations: the topic (the first task), the status, whether it is running now, the agent's
+  question. The same field addresses a cancel, a refinement and a status. Answers are steadier with
+  `temperature: 0`.
+- **In parallel** conversations run only if the main folder is in a git repository and worktrees are on: every
+  conversation has its own working copy, and they don't get in each other's way. A plain folder runs one task of the
+  project at a time (D10), the rest wait in the queue. That is the folder lock. Finer locks (per file, "reading is
+  fine, writes take turns") are a "to think about" item of the ROADMAP.
+- **A cancel** that doesn't name a conversation stops the task started last. The button in the panel cancels the
+  task of its own conversation.
+- **The blob** stays "working" while any conversation works. When there's more than one parallel conversation,
+  satellites show around the floating blob, one per conversation: a white ring, working; yellow, waiting for
+  permission; dim, queued. The voice names the conversation if there are several.
+- **The result panel** is split by conversations: running ones on top, each with its last task in full, the branch
+  and the conversation's history.
+- **Migration v3**: old tasks with a shared agent session become one conversation, the rest separate ones.
 
-### D35. MCP-серверы — у каждого проекта свои
+### D35. MCP servers: every project has its own
 
-Как в Savoia (`MCPServerDefinition`): сервер — это команда с аргументами и переменными окружения или URL
-(Streamable HTTP) с заголовками. Список лежит в настройках проекта (`ProjectSettings.mcpServers`) и уходит агенту
-в `mcpServers` на `session/new` и `session/load`. Без своего MCP-клиента и прокси: серверы запускает сам агент
-(Claude, Codex) с окружением своего login shell, поэтому `npx`/`uvx` находятся.
+As in Savoia (`MCPServerDefinition`): a server is a command with arguments and environment variables, or a URL
+(Streamable HTTP) with headers. The list lives in the project settings (`ProjectSettings.mcpServers`) and goes to the
+agent in `mcpServers` on `session/new` and `session/load`. No MCP client or proxy of our own: the agent itself
+(Claude, Codex) runs the servers with its login shell's environment, so `npx`/`uvx` are found.
 
-- **Секреты** — в связке ключей, не в настройках: настройки синхронизируются через iCloud, ключи — нет.
-  Generic password `org.deffun.blu.mcp`, аккаунт `<id проекта>/<id сервера>/<ИМЯ>`. В настройках только имена
-  (`secrets`). Значение читается один раз за запуск (D25). Ключа нет — сервер всё равно передаётся, а в ходе
-  задачи появляется строка, какого значения не хватает.
-- **Смена списка** серверов переоткрывает сессию (`session/load` с новым списком), история разговора остаётся.
-- Удалённый сервер передаётся, только если агент объявил `mcpCapabilities.http`; иначе строка в ходе задачи.
-- Редактор проекта ▸ «MCP-серверы» (только у настоящих агентов). Идентификатор задаёт префикс инструментов
-  (`mcp__kaiten__…`) и после создания не меняется: по нему ищутся ключи.
+- **Secrets** are in the Keychain, not in the settings: the settings sync through iCloud, the keys don't. The
+  generic password `org.deffun.blu.mcp`, the account `<project id>/<server id>/<NAME>`. The settings hold only the
+  names (`secrets`). A value is read once per launch (D25). If a key is missing, the server is still passed, and the
+  task's progress gets a line saying which value is missing.
+- **Changing the list** of servers reopens the session (`session/load` with the new list); the conversation's
+  history stays.
+- A remote server is passed only if the agent declared `mcpCapabilities.http`; otherwise a line in the task's
+  progress.
+- Project editor ▸ "MCP servers" (only for real agents). The identifier sets the tools' prefix (`mcp__kaiten__…`)
+  and doesn't change after creation: the keys are found by it.
 
-### D36. «Всегда разрешать похожие» — правила проекта
+### D36. "Always allow similar": the project's rules
 
-Агент спрашивает разрешение на каждый вызов инструмента, и «Разрешить» отвечало только «один раз». Теперь на
-карточке запроса есть «Всегда: …», «Всё от <MCP-сервер>» и «Ещё ▸ Разрешать всё в этом проекте». Правило
-сохраняется в настройках проекта (`ProjectSettings.approvals`) и живёт дольше сессии агента; агенту при этом
-выбирается `allow_always`, если он его предлагает.
+The agent asks for permission for every tool call, and "Allow" answered only "once". Now the request card has
+"Always: …", "Everything from <MCP server>" and "More ▸ Allow everything in this project". The rule is saved in the
+project settings (`ProjectSettings.approvals`) and lives longer than the agent's session; the agent is then given
+`allow_always` if it offers that.
 
-- **Похожие** (`ApprovalSubject.similarKey`): тот же инструмент MCP; команда терминала с той же программой
-  (`git`, `npm`); правки файлов — любые, но только внутри рабочей копии задачи и папок проекта; иначе тот же
-  инструмент агента или тот же вид действия.
-- Запрос, который покрывает правило, оркестратор подтверждает сам, без пятна и голоса; в ходе задачи остаётся
-  строка «Разрешено автоматически (…)». Новое правило сразу подтверждает и уже ждущие запросы проекта.
-- Голос при запросе разрешения называет, что именно просит агент.
-- Убрать правило — «Разрешения без вопроса» в редакторе проекта.
+- **Similar** (`ApprovalSubject.similarKey`): the same MCP tool; a terminal command with the same program (`git`,
+  `npm`); file edits, any, but only inside the task's working copy and the project's folders; otherwise the same
+  agent tool or the same kind of action.
+- A request a rule covers is confirmed by the orchestrator itself, without the blob and the voice; the task's
+  progress keeps an "Allowed automatically (…)" line. A new rule at once confirms the project's requests that are
+  already waiting.
+- On a permission request the voice says what exactly the agent asks for.
+- Removing a rule: "Allowed without asking" in the project editor.
 
-### D38. Промпты: стандартные — файлами на английском, свои — в базе, всё остальное — данные
+### D38. Prompts: the standard ones are files in English, your own are in the database, everything else is data
 
-Моделям уходит ровно два текста правил: «Разбор команд» (`blu/Prompts/commands.md`) и «Голос»
-(`blu/Prompts/voice.md`). Они на английском: модели лучше всего следуют английским инструкциям, а язык ответа —
-пользователя (`user_language` в контексте; голос — на языке, на котором говорят; текст задачи агенту — на языке
-фразы). Сравнение на русских сценариях: 3/3/3 проваленных шага из 11 против 3/4/3 у прежнего русского промпта.
+The models get exactly two texts of rules: "Command parsing" (`blu/Prompts/commands.md`) and "Voice"
+(`blu/Prompts/voice.md`). They are in English: models follow English instructions best, while the language of the
+answer is the user's (`user_language` in the context; the voice speaks the language it is spoken to in; the task
+text for the agent is in the language of the phrase). A comparison on the Russian scenarios: 3/3/3 failed steps out
+of 11 against 3/4/3 for the previous Russian prompt.
 
-- **Всё остальное — данные, а не инструкции.** Контекст разбора (проекты, место на экране, разговоры, последнее
-  обращение, недавние реплики) и контекст голоса — JSON с английскими ключами. Сообщения голосу посреди сессии —
-  события `VoiceEvent` (`task_completed`, `approval_needed`, `missed_while_voice_off`…); как их озвучивать,
-  написано в правилах голоса. В коде не осталось ни одного указания модели на естественном языке.
-- **Свои версии** — таблица `prompts` (id фиксирован на вид промпта), синхронизируется через iCloud. Хранится и
-  стандартный текст, от которого сделана правка. Стандартные файлы лежат в подписанном бандле и обновляются с
-  приложением; при запуске изменившийся стандартный текст сливается с правкой трёхсторонним слиянием
-  (`git merge-file`); при конфликте правка остаётся как была с пометкой «нужно посмотреть».
-- **Настройки ▸ Промпты**: редактор, «Изменён», сравнение со стандартным, «Сбросить», «Оставить мою» /
-  «Взять стандартный». Промпт читается при каждом использовании: правка (и синхронизированная) применяется сразу,
-  промпт голоса — при следующем подключении.
-- **Разработка и эвалы**: `BLU_PROMPTS_DIR` (или `defaults write org.deffun.blu promptsDirectory …`) подменяет
-  стандартные тексты папкой с диска, без пересборки.
-- Испорченный текст ничего не ломает: формат ответа задаёт JSON-схема, незнакомое намерение — «непонятно».
+- **Everything else is data, not instructions.** The parsing context (projects, the place on the screen,
+  conversations, the last address, recent lines) and the voice context are JSON with English keys. Messages to the
+  voice mid-session are `VoiceEvent` events (`task_completed`, `approval_needed`, `missed_while_voice_off`…); how to
+  voice them is written in the voice rules. Not a single natural-language instruction to a model is left in code.
+- **Your own versions** are the `prompts` table (the id is fixed per prompt kind), synced through iCloud. The
+  standard text the edit was made from is kept too. The standard files live in the signed bundle and update with
+  the app; at launch a changed standard text is merged into the edit with a three-way merge (`git merge-file`); on a
+  conflict the edit stays as it was, marked "needs a look".
+- **Settings ▸ Prompts**: the editor, "Edited", a comparison with the standard one, "Reset", "Keep mine" / "Take the
+  standard one". The prompt is read on every use: an edit (a synced one too) applies at once, the voice prompt on the
+  next connect.
+- **Development and evals**: `BLU_PROMPTS_DIR` (or `defaults write org.deffun.blu promptsDirectory …`) replaces the
+  standard texts with a folder on disk, without a rebuild.
+- A broken text breaks nothing: the JSON schema sets the answer's format, an unknown intent is "unclear".
+
+### D39. English by default, Russian as a localization; the voice language is a setting of its own
+
+English is the source language of everything: code, comments, docs, prompts and the UI. The UI strings are in the
+String Catalog `blu/Localizable.xcstrings` (English keys, Russian as the first localization; the microphone usage
+text is in `blu/InfoPlist.xcstrings`). The forced `ru_RU` locale is gone: the UI language is the system's. Strings in
+code are `String(localized:)` or SwiftUI literals; a key with several arguments has positional arguments in Russian
+where the words swap places.
+
+- **Two languages, two sources.** The UI follows the system. The voice and the commands follow Settings ▸ Voice ▸
+  "Voice and command language": "Same as system" (`Locale.preferredLanguages`) or a specific language
+  (`VoiceLanguage`, the `voiceLanguage` default). It sets `user_language` in the parsing and voice contexts; the voice
+  still answers in the language it is spoken to, and the task for the agent is written in the language of the
+  phrase. The voice picks a change up on its next connect, the parser on the next phrase.
+- **No recognition hint.** GPT-Live's `session.start` has no language field for the input transcript (checked in the
+  OpenAI docs on 2026-10-29), so the setting only sets `user_language`. Once a provider has such a hint, the same
+  setting feeds it.
+- **The rules stay in English and are not duplicated per language.** If a language ever needs a prompt of its own,
+  the lookup can grow `Prompts/<language>/…`; not now.
+- **Data for the models follows the voice language, not the UI's.** Color names in the parsing and voice contexts
+  and in voice events (`color_in_user_language`, `color`) come from the catalog in the voice language
+  (`BlobColor.name(inLanguage:)`, `Localization`), falling back to English when the app has no such localization.
+  The app's replies in `app_reply` and in the parser's `recent` lines are data too: they are localized like the UI,
+  and the voice rules tell the model to retell them in the user's language. The pending command in the parsing
+  context (`pending_command`) and the agent-facing wording ("Refinement: …" appended to a queued task, "Linked project
+  folders: …" for agents without `additionalDirectories`) are English and never localized.
+- **Blobs named after their color** stay temporary in any language: `hasTemporaryName` checks the color's name in
+  every localization, so "Зелёный 2" made under a Russian UI still takes the folder's name under an English one.
+- **Tests** run with `-testLanguage en` (`scripts/test.sh`) and check the app's words in English. The voice scenarios
+  set the voice language of the person who spoke (`VoiceScenario.language`, Russian for the real sessions). A small
+  synthetic English scenario (`english-basics`) checks the rules and the context outside Russian; the cassettes were
+  re-recorded with the new context, and the Russian scenarios kept the same 3 known issues. It should be replaced
+  with real English phrases once there are sessions.

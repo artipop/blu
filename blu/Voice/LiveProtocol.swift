@@ -61,7 +61,7 @@ nonisolated enum LiveProtocol {
         case "error":
             let error = object["error"] as? [String: Any] ?? object
             return .error(LiveError(code: error["code"] as? String ?? error["type"] as? String,
-                                    message: error["message"] as? String ?? "Неизвестная ошибка GPT-Live",
+                                    message: error["message"] as? String ?? String(localized: "Unknown GPT-Live error"),
                                     clientEventId: error["client_event_id"] as? String
                                         ?? object["client_event_id"] as? String))
         default:

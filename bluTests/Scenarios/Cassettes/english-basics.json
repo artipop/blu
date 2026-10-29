@@ -1,0 +1,23 @@
+{
+  "entries" : [
+    {
+      "response" : "{\"command\":\"Update the Vite version\",\"conversation\":\"new\",\"new_blob_name\":null,\"question\":null,\"intent\":\"instruct\",\"project_ids\":[\"p2\"]}",
+      "utterance" : "Cyan, update the Vite version"
+    },
+    {
+      "response" : "{\"command\":\"What is the current status of the update of the Vite version?\",\"conversation\":\"continue\",\"new_blob_name\":null,\"question\":null,\"intent\":\"status\",\"project_ids\":[\"p2\"]}",
+      "utterance" : "How is it going?"
+    },
+    {
+      "response" : "{\"command\":\"Add a section about running the tests to the README\",\"conversation\":\"new\",\"new_blob_name\":null,\"question\":null,\"intent\":\"instruct\",\"project_ids\":[\"p1\"]}",
+      "utterance" : "Leadheat, separately: add a section about running the tests to the README"
+    },
+    {
+      "response" : "{\"command\":\"Cancel the current task\",\"conversation\":\"continue\",\"new_blob_name\":null,\"question\":null,\"intent\":\"cancel_task\",\"project_ids\":[\"p1\"]}",
+      "utterance" : "Blue, cancel that"
+    }
+  ],
+  "model" : "gpt-4.1-mini",
+  "recordedAt" : "2026-10-29T16:41:51Z",
+  "scenario" : "english-basics"
+}

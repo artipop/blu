@@ -87,8 +87,9 @@ struct PromptsTests {
         #expect(model.instructions.hasPrefix("My rules.\n\nSituation:\n"))
     }
 
+    /// The color is named in the voice's language, from the app's catalog, whatever the UI language (D39).
     @Test func voiceEventsAreJSONWithoutEmptyFields() {
-        var event = VoiceEvent(.taskCompleted, project: Project(name: "логарифм", color: .cyan))
+        var event = VoiceEvent(.taskCompleted, project: Project(name: "логарифм", color: .cyan), language: "ru")
         event.task = "Обнови Vite"
         event.agentQuestion = "Поставить тег?"
         #expect(event.json == #"{"agent_question":"Поставить тег?","color":"голубой","event":"task_completed","project":"логарифм","task":"Обнови Vite"}"#)

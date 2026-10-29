@@ -1,15 +1,15 @@
 {
   "entries" : [
     {
-      "response" : "{\"command\":\"Создай файл alpha.txt со словом альфа\",\"conversation\":\"new\",\"new_blob_name\":null,\"question\":null,\"intent\":\"instruct\",\"project_ids\":[\"p2\"]}",
+      "response" : "{\"command\":\"Создай файл alpha.txt со словом \\\"альфа\\\"\",\"conversation\":\"new\",\"new_blob_name\":null,\"question\":null,\"intent\":\"instruct\",\"project_ids\":[\"p2\"]}",
       "utterance" : "логарифм, создай файл alpha.txt со словом альфа"
     },
     {
-      "response" : "{\"command\":\"Создай файл beta.txt со словом бета\",\"conversation\":\"new\",\"new_blob_name\":null,\"question\":null,\"intent\":\"instruct\",\"project_ids\":[\"p2\"]}",
+      "response" : "{\"command\":\"Создай файл beta.txt со словом \\\"бета\\\"\",\"conversation\":\"new\",\"new_blob_name\":null,\"question\":null,\"intent\":\"instruct\",\"project_ids\":[\"p2\"]}",
       "utterance" : "логарифм, параллельно и отдельно от этого: создай файл beta.txt со словом бета"
     }
   ],
   "model" : "gpt-4.1-mini",
-  "recordedAt" : "2026-10-29T16:10:32Z",
+  "recordedAt" : "2026-10-29T16:41:45Z",
   "scenario" : "parallel-smoke"
 }

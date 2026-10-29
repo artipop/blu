@@ -13,7 +13,7 @@ protocol VoiceAudio: AnyObject {
     func start() throws
     func stop()
     func play(_ pcm: Data)
-    /// Drops everything queued for playback right now (barge-in, "замолчи").
+    /// Drops everything queued for playback right now (barge-in, "be quiet").
     func flush()
 }
 

@@ -104,7 +104,7 @@ struct FloatingCommandBar: View {
             HStack(spacing: 10) {
                 VoiceToggleButton(size: 20)
                     .frame(width: 26)
-                TextField("Синий, сделай …", text: $text)
+                TextField("Blue, make …", text: $text)
                     .textFieldStyle(.plain)
                     .font(.system(size: 22, weight: .regular))
                     .focused($focused)
@@ -112,7 +112,7 @@ struct FloatingCommandBar: View {
                 Button(action: onClose) { Image(systemName: "xmark.circle.fill") }
                     .buttonStyle(.plain)
                     .foregroundStyle(.white.opacity(0.4))
-                    .help("Закрыть (Esc)")
+                    .help("Close (Esc)")
             }
             VoiceCaption()
             let lines = model.conversation.suffix(3)
@@ -146,7 +146,7 @@ struct FloatingCommandBar: View {
         switch line.speaker {
         case .user:
             HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text("Вы").fontWeight(.semibold).foregroundStyle(.white.opacity(0.45))
+                Text("You").fontWeight(.semibold).foregroundStyle(.white.opacity(0.45))
                 Text(line.text).foregroundStyle(.white.opacity(0.95))
             }
         case .system:
@@ -155,7 +155,7 @@ struct FloatingCommandBar: View {
             let project = model.project(id)
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Circle().fill(project?.color.swiftUIColor ?? .gray).frame(width: 8, height: 8)
-                Text(project?.name ?? "Проект").fontWeight(.semibold)
+                Text(project?.name ?? String(localized: "Project")).fontWeight(.semibold)
                     .foregroundStyle(project?.color.swiftUIColor ?? .gray)
                 Text(line.text).foregroundStyle(.white.opacity(0.85))
             }
@@ -179,20 +179,22 @@ struct FloatingMenu: View {
     var body: some View {
         @Bindable var floating = floating
         let voiceKey = voiceControls.hotKeyTitle.map { " (\($0))" } ?? ""
-        Button((voice.state.isActive ? "Выключить голос" : "Включить голос") + voiceKey) { voiceControls.toggle() }
-        Text("Голос: \(VoiceStatusPill.name(voice.state))" + (voice.unavailableReason.map { " — \($0)" } ?? ""))
+        Button((voice.state.isActive ? String(localized: "Turn voice off") : String(localized: "Turn voice on")) + voiceKey) {
+            voiceControls.toggle()
+        }
+        Text(VoiceStatusPill.describe(voice.state, reason: voice.unavailableReason))
         Divider()
-        Toggle("Плавающие пятна", isOn: $floating.isEnabled)
+        Toggle("Floating blobs", isOn: $floating.isEnabled)
         let shortcut = floating.hotKeyTitle.map { " (\($0))" } ?? ""
-        Button((floating.isCommandBarVisible ? "Скрыть строку команд" : "Строка команд") + shortcut) {
+        Button((floating.isCommandBarVisible ? String(localized: "Hide the command bar") : String(localized: "Command bar")) + shortcut) {
             floating.toggleCommandBar()
         }
         .disabled(!floating.isEnabled)
-        Button("Новое пятно") { floating.createBlob() }
-        Button("Главное окно") { floating.showMainWindow(fallback: { openWindow(id: "main") }) }
-        SettingsLink { Text("Настройки…") }
+        Button("New blob") { floating.createBlob() }
+        Button("Main window") { floating.showMainWindow(fallback: { openWindow(id: "main") }) }
+        SettingsLink { Text("Settings…") }
             .keyboardShortcut(",")
         Divider()
-        Button("Выход") { NSApp.terminate(nil) }
+        Button("Quit") { NSApp.terminate(nil) }
     }
 }

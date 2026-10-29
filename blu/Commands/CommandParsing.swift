@@ -7,7 +7,7 @@ nonisolated enum CommandIntent: Sendable, Equatable {
     case attention
     /// New work for the agent.
     case instruct(String)
-    /// Correction of the current task ("нет, поменяй боковую панель").
+    /// Correction of the current task ("no, change the sidebar instead").
     case refine(String)
     /// Explicit cancellation of the running task.
     case cancelTask
@@ -16,7 +16,7 @@ nonisolated enum CommandIntent: Sendable, Equatable {
     case showResult
     case collapse
     case status
-    /// "Новое пятно", "создай проект Магазин". The name may be empty.
+    /// "A new blob", "create a project Shop". The name may be empty.
     case newBlob(name: String)
     /// Not a command the app can act on: `ParsedCommand.question` says what to ask.
     case unclear
@@ -50,7 +50,7 @@ nonisolated struct ParsedCommand: Sendable, Equatable {
 }
 
 /// Everything the parser may know about the screen and the conversation. Only names, colors, places and short
-/// statuses: never source code (ТЗ §12).
+/// statuses: never source code (spec §12).
 nonisolated struct CommandScene: Sendable, Equatable {
     nonisolated struct Blob: Sendable, Equatable {
         var id: UUID
@@ -80,20 +80,18 @@ nonisolated struct CommandScene: Sendable, Equatable {
     var blobs: [Blob]
     /// The previous addressee and how long ago it was addressed.
     var lastAddressed: (id: UUID, secondsAgo: Int)?
-    /// The app asked "X или Y?" and is waiting for the answer.
+    /// The app asked "X or Y?" and is waiting for the answer.
     var clarification: (candidates: [UUID], command: String)?
     /// Last lines of the conversation, oldest first.
     var recent: [Line]
-    /// The language the user prefers (BCP 47), for questions when the utterance doesn't show it.
-    var userLanguage: String = CommandScene.preferredLanguage
+    /// The voice and command language (BCP 47, D39), for questions when the utterance doesn't show it.
+    var userLanguage: String = VoiceLanguage.current()
 
     nonisolated struct Line: Sendable, Equatable {
         /// "user", "app", or the project's name.
         var speaker: String
         var text: String
     }
-
-    static var preferredLanguage: String { Locale.preferredLanguages.first ?? "en" }
 
     static func == (a: CommandScene, b: CommandScene) -> Bool {
         a.blobs == b.blobs && a.lastAddressed?.id == b.lastAddressed?.id
@@ -184,7 +182,7 @@ nonisolated struct CommandPrompt: Sendable {
         let projects: [[String: Any]] = scene.blobs.map { blob in
             var item: [String: Any] = ["id": shortId(blob.id) ?? "?", "name": blob.name,
                                        "color": blob.color.rawValue,
-                                       "color_in_user_language": blob.color.displayName.lowercased()]
+                                       "color_in_user_language": blob.color.name(inLanguage: scene.userLanguage).lowercased()]
             if !blob.aliases.isEmpty { item["aliases"] = blob.aliases }
             if let place = place(blob.id) { item["place"] = place }
             if let task = blob.lastTask {
@@ -263,7 +261,7 @@ nonisolated struct CommandPrompt: Sendable {
         do {
             answer = try JSONDecoder().decode(Answer.self, from: Data(json.utf8))
         } catch {
-            throw CommandParseError(message: "Модель ответила не по схеме: \(VoicePrompt.clip(json, 120))")
+            throw CommandParseError(message: String(localized: "The model's answer doesn't match the schema: \(VoicePrompt.clip(json, 120))"))
         }
         var seen = Set<UUID>()
         let projectIds = answer.project_ids.compactMap { ids[$0] }.filter { seen.insert($0).inserted }

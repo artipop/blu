@@ -6,17 +6,29 @@ nonisolated enum BlobColor: String, Codable, Sendable, CaseIterable, Identifiabl
 
     var id: String { rawValue }
 
+    /// The name in the UI language.
     var displayName: String {
         switch self {
-        case .blue: "Синий"
-        case .red: "Красный"
-        case .green: "Зелёный"
-        case .yellow: "Жёлтый"
-        case .orange: "Оранжевый"
-        case .purple: "Фиолетовый"
-        case .pink: "Розовый"
-        case .cyan: "Голубой"
+        case .blue: String(localized: "Blue")
+        case .red: String(localized: "Red")
+        case .green: String(localized: "Green")
+        case .yellow: String(localized: "Yellow")
+        case .orange: String(localized: "Orange")
+        case .purple: String(localized: "Purple")
+        case .pink: String(localized: "Pink")
+        case .cyan: String(localized: "Cyan")
         }
+    }
+
+    /// The name in `language` (BCP 47): the voice and the parser get colors in the user's language, which may
+    /// differ from the UI's. The English name is the catalog key.
+    func name(inLanguage language: String) -> String {
+        Localization.string(rawValue.capitalized, language: language)
+    }
+
+    /// The name in every language the app has, for names a blob got from its color before the language changed.
+    var namesInAllLanguages: Set<String> {
+        Set(Bundle.main.localizations.map { name(inLanguage: $0) } + [displayName, rawValue.capitalized])
     }
 
     /// Linear-ish sRGB components in 0...1.

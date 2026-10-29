@@ -48,7 +48,7 @@ final class GPTLiveVoiceSession: VoiceSession {
     @ObservationIgnored private var knownDelegations: Set<String> = []
     @ObservationIgnored private var reconnectAttempt = 0
     @ObservationIgnored private var connection = 0
-    /// After "замолчи": drop model audio until this moment (or until the app says something).
+    /// After "be quiet": drop model audio until this moment (or until the app says something).
     @ObservationIgnored private var mutedUntil: Date?
     @ObservationIgnored private var captionClear: Task<Void, Never>?
     @ObservationIgnored private var eventCounter = 0
@@ -74,7 +74,7 @@ final class GPTLiveVoiceSession: VoiceSession {
         self.audio.onPlaybackIdle = { [weak self] in self?.playbackIdle() }
     }
 
-    static let noKeyReason = "Нет ключа OpenAI: добавьте его в настройках голоса"
+    static var noKeyReason: String { String(localized: "No OpenAI key: add it in the voice settings") }
 
     // MARK: API key
 
@@ -102,7 +102,7 @@ final class GPTLiveVoiceSession: VoiceSession {
         hasAPIKey = true
         apiKey = key
         guard await requestMicrophone() else {
-            fail("Нет доступа к микрофону: разрешите его в Системных настройках → Конфиденциальность → Микрофон")
+            fail(String(localized: "No microphone access: allow it in System Settings → Privacy & Security → Microphone"))
             return
         }
         wantsRunning = true
@@ -153,7 +153,7 @@ final class GPTLiveVoiceSession: VoiceSession {
         do {
             try audio.start()
         } catch {
-            fail("Не удалось включить микрофон: \(error.localizedDescription)")
+            fail(String(localized: "Couldn't turn on the microphone: \(error.localizedDescription)"))
             return
         }
         audioTask = Task { [weak self] in
@@ -234,13 +234,13 @@ final class GPTLiveVoiceSession: VoiceSession {
         audio.flush()
         guard wantsRunning else { return }
         guard reconnectAttempt < reconnectDelays.count else {
-            fail("Нет связи с GPT-Live (\(reason)). Текстовые команды работают")
+            fail(String(localized: "No connection to GPT-Live (\(reason)). Text commands still work"))
             return
         }
         let delay = reconnectDelays[reconnectAttempt]
         reconnectAttempt += 1
         state = .reconnecting
-        unavailableReason = "Переподключаюсь: \(reason)"
+        unavailableReason = String(localized: "Reconnecting: \(reason)")
         connection += 1
         let current = connection
         Task { [weak self] in
@@ -314,7 +314,7 @@ final class GPTLiveVoiceSession: VoiceSession {
             voiceLog.notice("session closed: \(reason ?? "-", privacy: .public)")
             sessionReady = false
             // Session expired or was closed by the server: start a fresh one if voice is still on.
-            if wantsRunning { connectionLost(reason ?? "сессия закрыта") }
+            if wantsRunning { connectionLost(reason ?? String(localized: "the session was closed")) }
         }
     }
 

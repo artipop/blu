@@ -6,7 +6,7 @@ actor MockAgentAdapter: AgentAdapter {
     nonisolated let kind = AgentKind.mock
     nonisolated let capabilities = AgentCapabilities(supportsSteering: true, supportsApprovals: true, isMock: true)
 
-    /// Instructions containing these words trigger a mock approval request.
+    /// Instructions containing these words (the user's words, in Russian or English) trigger a mock approval request.
     static let approvalTriggers = ["удали", "удалить", "снеси", "delete", "remove", "rm "]
 
     private let step: Duration
@@ -42,7 +42,8 @@ actor MockAgentAdapter: AgentAdapter {
         emit(turnId, .sessionReady(sessionId: session))
         emit(turnId, .turnStarted(turnId: turnId))
 
-        let steps = ["[mock] читаю задачу", "[mock] «анализирую» проект", "[mock] «вношу изменения»"]
+        let steps = [String(localized: "[mock] reading the task"), String(localized: "[mock] “analyzing” the project"),
+                     String(localized: "[mock] “making changes”")]
         for text in steps {
             do { try await Task.sleep(for: step) } catch { return }
             guard turns[turnId] != nil else { return }
@@ -55,26 +56,26 @@ actor MockAgentAdapter: AgentAdapter {
             turns[turnId]?.approvalId = approvalId
             emit(turnId, .approvalRequested(ApprovalRequest(
                 id: approvalId,
-                summary: "[mock] Разрешить «удаление» для: \(request.instruction)")))
+                summary: String(localized: "[mock] Allow “deleting” for: \(request.instruction)"))))
             let decision = await withCheckedContinuation { cont in
                 turns[turnId]?.approval = cont
             }
             guard turns[turnId] != nil, !Task.isCancelled else { return }
             if decision == .deny {
-                finish(turnId, .failed("Действие отклонено пользователем"))
+                finish(turnId, .failed(String(localized: "The user denied the action")))
                 return
             }
-            emit(turnId, .progress("[mock] разрешение получено"))
+            emit(turnId, .progress(String(localized: "[mock] permission granted")))
         }
 
         do { try await Task.sleep(for: step) } catch { return }
         guard let turn = turns[turnId] else { return }
-        var summary = "Тестовый результат (mock-агент, файлы не менялись): \(request.instruction)"
+        var summary = String(localized: "Test result (mock agent, no files changed): \(request.instruction)")
         if !turn.refinements.isEmpty {
-            summary += "\nУточнения: " + turn.refinements.joined(separator: "; ")
+            summary += "\n" + String(localized: "Refinements: \(turn.refinements.joined(separator: "; "))")
         }
         let artifact = ArtifactDraft(type: .text, uri: "mock://\(turnId)/summary",
-                                     metadata: ["title": "Mock-резюме", "body": summary])
+                                     metadata: ["title": String(localized: "Mock summary"), "body": summary])
         finish(turnId, .completed(summary: summary, artifacts: [artifact]))
     }
 
@@ -82,7 +83,7 @@ actor MockAgentAdapter: AgentAdapter {
         guard turns[turnId] != nil else { throw AgentError.unknownTurn(turnId) }
         turns[turnId]?.refinements.append(instruction)
         emit(turnId, .steered(revision: revision))
-        emit(turnId, .progress("[mock] учтено уточнение (ревизия \(revision)): \(instruction)"))
+        emit(turnId, .progress(String(localized: "[mock] took the refinement into account (revision \(revision)): \(instruction)")))
     }
 
     func interrupt(turnId: String) async {

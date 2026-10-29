@@ -48,10 +48,10 @@ nonisolated struct ApprovalSubject: Sendable, Hashable, Codable {
         let value = key.split(separator: ":", maxSplits: 1).dropFirst().first.map(String.init) ?? ""
         switch key.split(separator: ":").first {
         case "mcp": return ToolNames.display(value)
-        case "execute": return value.isEmpty ? "команды терминала" : "команды \(value)"
-        case "files": return "правки файлов в папках проекта"
+        case "execute": return value.isEmpty ? String(localized: "terminal commands") : String(localized: "\(value) commands")
+        case "files": return String(localized: "file edits in the project's folders")
         case "tool": return ToolNames.display(value)
-        default: return "действия «\(value)»"
+        default: return String(localized: "“\(value)” actions")
         }
     }
 
@@ -95,8 +95,8 @@ nonisolated struct ApprovalRules: Codable, Sendable, Hashable {
     /// Why the request is allowed, or nil when the user has to answer. File changes are allowed by a rule only
     /// inside `folders` (the task's working copy and the project's folders).
     func allows(_ subject: ApprovalSubject, folders: [URL]) -> String? {
-        if allowAll { return "всё разрешено в проекте" }
-        if let server = subject.mcpServer, mcpServers.contains(server) { return "всё от MCP \(server)" }
+        if allowAll { return String(localized: "everything is allowed in the project") }
+        if let server = subject.mcpServer, mcpServers.contains(server) { return String(localized: "everything from MCP \(server)") }
         let key = subject.similarKey
         guard similar.contains(key) else { return nil }
         if key == "files", !subject.staysInside(folders) { return nil }

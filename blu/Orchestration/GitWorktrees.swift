@@ -48,11 +48,11 @@ nonisolated struct GitWorktrees: TaskWorkspaces {
               FileManager.default.fileExists(atPath: main.path) // a missing folder is reported by the adapter
         else { return .direct(note: nil) }
         guard let top = try? await git.output(["rev-parse", "--show-toplevel"], in: main) else {
-            return .direct(note: "Папка не git-репозиторий, поэтому worktree не создан: агент работает прямо в ней")
+            return .direct(note: String(localized: "The folder isn't a git repository, so no worktree: the agent works right in it"))
         }
         let repository = URL(fileURLWithPath: top, isDirectory: true)
         guard let base = try? await git.output(["rev-parse", "--verify", "HEAD"], in: repository) else {
-            return .direct(note: "В репозитории ещё нет коммитов, поэтому worktree не создан: агент работает прямо в папке")
+            return .direct(note: String(localized: "The repository has no commits yet, so no worktree: the agent works right in the folder"))
         }
 
         let id = String(taskId.uuidString.prefix(6)).lowercased()
@@ -65,7 +65,7 @@ nonisolated struct GitWorktrees: TaskWorkspaces {
         do {
             _ = try await git.output(["worktree", "add", "-b", branch, worktree.path, base], in: repository)
         } catch {
-            throw GitError(message: "Не удалось создать git worktree: \(error.localizedDescription)")
+            throw GitError(message: String(localized: "Couldn't create a git worktree: \(error.localizedDescription)"))
         }
 
         // The main folder may be a subfolder of the repository (monorepo): keep the agent in the same place.
@@ -77,9 +77,9 @@ nonisolated struct GitWorktrees: TaskWorkspaces {
                                                       isDirectory: true)
         }
 
-        var note = "Работаю в отдельной рабочей копии: ветка \(branch)"
+        var note = String(localized: "Working in a separate working copy: branch \(branch)")
         if let dirty = try? await git.output(["status", "--porcelain"], in: repository), !dirty.isEmpty {
-            note += ". Незакоммиченные изменения из основной папки в неё не попали"
+            note = String(localized: "Working in a separate working copy: branch \(branch). Uncommitted changes of the main folder are not in it")
         }
         let workspace = TaskWorkspace(repositoryPath: repository.path, worktreePath: worktree.path,
                                       workingPath: working.path, branch: branch, baseCommit: base)
@@ -94,7 +94,7 @@ nonisolated struct GitWorktrees: TaskWorkspaces {
         let worktree = workspace.worktreeURL
         guard FileManager.default.fileExists(atPath: worktree.path) else {
             workspace.state = .removed
-            return (workspace, "Рабочая копия уже удалена: \(worktree.path)")
+            return (workspace, String(localized: "The working copy is already gone: \(worktree.path)"))
         }
         let dirty = ((try? await git.output(["status", "--porcelain"], in: worktree)) ?? "").isEmpty == false
         let commits = await commitCount(workspace)
@@ -105,23 +105,23 @@ nonisolated struct GitWorktrees: TaskWorkspaces {
             return (workspace, nil)
         }
         guard status == .completed else {
-            return (workspace, "Рабочая копия оставлена как есть: \(worktree.path) (ветка \(workspace.branch))")
+            return (workspace, String(localized: "The working copy is left as it is: \(worktree.path) (branch \(workspace.branch))"))
         }
         if dirty {
             do {
                 try await commit(workspace, message: Self.commitMessage(instruction, taskId: taskId))
             } catch {
-                return (workspace, "Не удалось закоммитить изменения (\(error.localizedDescription)). Они остались в \(worktree.path)")
+                return (workspace, String(localized: "Couldn't commit the changes (\(error.localizedDescription)). They stay in \(worktree.path)"))
             }
         }
         workspace.commit = try? await git.output(["rev-parse", "HEAD"], in: worktree)
         workspace.state = .committed
-        return (workspace, "Изменения закоммичены в ветку \(workspace.branch)")
+        return (workspace, String(localized: "The changes are committed to the branch \(workspace.branch)"))
     }
 
     func resume(_ workspace: TaskWorkspace) async throws -> TaskWorkspace {
         guard FileManager.default.fileExists(atPath: workspace.worktreePath) else {
-            throw GitError(message: "Рабочая копия пропала: \(workspace.worktreePath)")
+            throw GitError(message: String(localized: "The working copy is missing: \(workspace.worktreePath)"))
         }
         var workspace = workspace
         workspace.baseCommit = try await git.output(["rev-parse", "HEAD"], in: workspace.worktreeURL)
@@ -229,7 +229,7 @@ nonisolated struct GitRunner: Sendable {
             let stdout = String(decoding: outputData, as: UTF8.self)
             guard process.terminationStatus == 0 else {
                 let message = stderr.trimmingCharacters(in: .whitespacesAndNewlines)
-                throw GitError(message: message.isEmpty ? "git \(arguments.first ?? "") завершился с кодом \(process.terminationStatus)" : message)
+                throw GitError(message: message.isEmpty ? String(localized: "git \(arguments.first ?? "") exited with code \(process.terminationStatus)") : message)
             }
             return stdout.trimmingCharacters(in: .whitespacesAndNewlines)
         }.value

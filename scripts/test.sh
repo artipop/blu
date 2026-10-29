@@ -27,7 +27,7 @@ case "$profile" in
           only=('-only-testing:bluTests/VoiceScenarioTests/scenarioWithClaude(_:)') ;;
   live) envs=(TEST_RUNNER_BLU_LIVE_PARSER=1 TEST_RUNNER_BLU_LIVE_CLAUDE=1 TEST_RUNNER_BLU_LIVE_AGENTS=1
               TEST_RUNNER_BLU_LIVE_VOICE=1) ;;
-  *) echo "Профили: fast scenarios parser record claude live" >&2; exit 2 ;;
+  *) echo "Profiles: fast scenarios parser record claude live" >&2; exit 2 ;;
 esac
 
 # The OpenAI key for live profiles: OPENAI_API_KEY, else API_KEY / OPENAI_API_KEY from .env.
@@ -36,5 +36,7 @@ if [[ "$profile" != fast && "$profile" != scenarios && -z "${OPENAI_API_KEY:-}" 
   [[ -n "$key" ]] && envs+=(TEST_RUNNER_OPENAI_API_KEY="$key")
 fi
 
-env "${envs[@]}" xcodebuild -project blu.xcodeproj -scheme blu -destination 'platform=macOS' test "${only[@]}" "$@" 2>&1 \
+# English UI whatever the system language: tests check the app's own words in the source language.
+env "${envs[@]}" xcodebuild -project blu.xcodeproj -scheme blu -destination 'platform=macOS' -testLanguage en -testRegion US \
+  test "${only[@]}" "$@" 2>&1 \
   | grep -vE "remoteObjectProxy|Process Instance Registry"

@@ -75,7 +75,7 @@ struct AppModelTests {
         model.onBlobCreated = { created.append($0) }
         let first = model.createBlob()
         #expect(first.color == .green) // blue and red are taken
-        #expect(first.name == "Зелёный")
+        #expect(first.name == "Green")
         #expect(AppModel.hasTemporaryName(first))
         #expect(first.settings.worktreePerTask)
         #expect(created == [first.id])
@@ -254,7 +254,7 @@ struct AppModelTests {
         await model.handleCommand("Синий, нет, поменяй боковую панель")
         #expect(model.orchestrator.tasks.count == 1)
         #expect(model.orchestrator.tasks[id]?.revision == 2)
-        #expect(model.orchestrator.tasks[id]?.transcript.contains { $0.text == "Уточнение: поменяй боковую панель" } == true)
+        #expect(model.orchestrator.tasks[id]?.transcript.contains { $0.text == "Refinement: поменяй боковую панель" } == true)
     }
 
     @Test func textCommandsWorkWithVoiceUnavailable() async throws {

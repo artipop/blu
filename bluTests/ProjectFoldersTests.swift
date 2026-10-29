@@ -126,7 +126,7 @@ struct GitWorktreesTests {
         try "menu\n".write(to: workspace.workingURL.appendingPathComponent("menu.txt"), atomically: true, encoding: .utf8)
         let (done, doneNote) = await worktrees.finish(workspace, status: .completed, instruction: "Сделай меню", taskId: taskId)
         #expect(done.state == .committed)
-        #expect(doneNote == "Изменения закоммичены в ветку \(workspace.branch)")
+        #expect(doneNote == "The changes are committed to the branch \(workspace.branch)")
         #expect(!FileManager.default.fileExists(atPath: repo.appendingPathComponent("menu.txt").path))
         let files = try await git.output(["show", "--name-only", "--format=%s", workspace.branch], in: repo)
         #expect(files == "Сделай меню\n\nmenu.txt")
@@ -175,7 +175,7 @@ struct GitWorktreesTests {
         try "half\n".write(to: workspace.workingURL.appendingPathComponent("half.txt"), atomically: true, encoding: .utf8)
         let (done, note) = await worktrees.finish(workspace, status: .failed, instruction: "сломай", taskId: UUID())
         #expect(done.state == .active)
-        #expect(note?.hasPrefix("Рабочая копия оставлена") == true)
+        #expect(note?.hasPrefix("The working copy is left") == true)
         #expect(FileManager.default.fileExists(atPath: workspace.workingURL.appendingPathComponent("half.txt").path))
 
         // Removing it drops the changes and the empty branch.
@@ -198,7 +198,7 @@ struct GitWorktreesTests {
         }
         #expect(workspace.workingPath == workspace.worktreePath + "/apps/web")
         #expect(FileManager.default.fileExists(atPath: workspace.workingURL.appendingPathComponent("index.html").path))
-        #expect(note?.contains("Незакоммиченные изменения") == true)
+        #expect(note?.contains("Uncommitted changes") == true)
     }
 
     @Test func noWorktreeWhenOffOrNotARepository() async throws {
@@ -209,12 +209,12 @@ struct GitWorktreesTests {
         let plain = try makeTempDirectory("plain")
         guard case .direct(let note) = try await worktrees.prepare(project: project(plain), taskId: UUID(), instruction: "x")
         else { Issue.record("expected direct"); return }
-        #expect(note?.contains("не git-репозиторий") == true)
+        #expect(note?.contains("isn't a git repository") == true)
         let empty = try makeTempDirectory("empty-repo")
         _ = try await git.output(["init", "-q"], in: empty)
         guard case .direct(let emptyNote) = try await worktrees.prepare(project: project(empty), taskId: UUID(), instruction: "x")
         else { Issue.record("expected direct"); return }
-        #expect(emptyNote?.contains("нет коммитов") == true)
+        #expect(emptyNote?.contains("no commits") == true)
     }
 }
 
@@ -256,7 +256,7 @@ extension ACPAgentAdapterTests {
         let events = EventCollector.start(adapter.run(request))
         #expect(await events.waitFinished())
         guard case .completed(let summary, _) = await events.last else { Issue.record("expected completed"); return }
-        #expect(summary == "dirs=;prompt=Связанные папки проекта: \(one.path)  dirs")
+        #expect(summary == "dirs=;prompt=Linked project folders: \(one.path)  dirs")
     }
 
     @MainActor @Test func orchestratorRunsTheTaskInAWorktree() async throws {
@@ -288,7 +288,7 @@ extension ACPAgentAdapterTests {
         let workspace = try #require(task.workspace)
         #expect(task.resultSummary == "cwd=\(workspace.workingPath)")
         #expect(workspace.worktreePath.hasPrefix(root.path))
-        #expect(task.transcript.contains { $0.text.hasPrefix("Работаю в отдельной рабочей копии") })
+        #expect(task.transcript.contains { $0.text.hasPrefix("Working in a separate working copy") })
         #expect(try store.loadTasks().first?.workspace?.state == .unchanged)
 
         // The follow-up ("первое" after the agent's question) continues in the same worktree and session.
@@ -298,14 +298,14 @@ extension ACPAgentAdapterTests {
         })
         #expect(orchestrator.tasks[next]?.workspace?.worktreePath == workspace.worktreePath)
         #expect(orchestrator.tasks[next]?.agentSessionId == task.agentSessionId)
-        #expect(orchestrator.tasks[next]?.transcript.contains { $0.text.hasPrefix("Продолжаю в той же рабочей копии") } == true)
+        #expect(orchestrator.tasks[next]?.transcript.contains { $0.text.hasPrefix("Continuing in the same working copy") } == true)
 
         // Unrelated new work: a new worktree and a new agent session.
         let fresh = try #require(orchestrator.submit(projectId: project.id, instruction: "cwd", conversation: .new).taskId)
         #expect(await waitUntil(timeout: .seconds(10)) { orchestrator.tasks[fresh]?.status == .completed })
         #expect(orchestrator.tasks[fresh]?.workspace?.worktreePath != workspace.worktreePath)
         #expect(orchestrator.tasks[fresh]?.agentSessionId != task.agentSessionId)
-        #expect(orchestrator.tasks[fresh]?.transcript.contains { $0.text.hasPrefix("Новый разговор") } == true)
+        #expect(orchestrator.tasks[fresh]?.transcript.contains { $0.text.hasPrefix("A new conversation") } == true)
 
         orchestrator.removeWorkspace(taskId: next)
         #expect(await waitUntil(timeout: .seconds(10)) {

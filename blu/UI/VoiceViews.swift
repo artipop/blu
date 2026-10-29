@@ -6,41 +6,53 @@ struct VoiceSettingsView: View {
     @Environment(VoiceControls.self) private var controls
     @State private var keyDraft = ""
     @State private var keyError: String?
+    @AppStorage(VoiceLanguage.defaultsKey) private var voiceLanguage = ""
 
     var body: some View {
         @Bindable var voice = voice
         Form {
             Section("GPT-Live") {
                 if voice.hasAPIKey {
-                    LabeledContent("Ключ OpenAI") {
+                    LabeledContent("OpenAI key") {
                         HStack {
-                            Label("в связке ключей", systemImage: "key.fill").foregroundStyle(.secondary)
-                            Button("Удалить", role: .destructive) { voice.deleteAPIKey() }
+                            Label("in the Keychain", systemImage: "key.fill").foregroundStyle(.secondary)
+                            Button("Delete", role: .destructive) { voice.deleteAPIKey() }
                         }
                     }
                 } else {
-                    SecureField("Ключ OpenAI (sk-…)", text: $keyDraft)
+                    SecureField("OpenAI key (sk-…)", text: $keyDraft)
                         .onSubmit(saveKey)
                     HStack {
-                        Text("Хранится только в связке ключей macOS.").font(.caption).foregroundStyle(.secondary)
+                        Text("Kept only in the macOS Keychain.").font(.caption).foregroundStyle(.secondary)
                         Spacer()
-                        Button("Сохранить", action: saveKey).disabled(keyDraft.trimmingCharacters(in: .whitespaces).isEmpty)
+                        Button("Save", action: saveKey).disabled(keyDraft.trimmingCharacters(in: .whitespaces).isEmpty)
                     }
                 }
                 if let keyError { Text(keyError).font(.caption).foregroundStyle(.red) }
             }
-            Section("Микрофон") {
-                Picker("Режим", selection: $voice.micMode) {
-                    Text("Слушать всё время").tag(MicMode.continuous)
-                    Text("Говорить, удерживая клавишу").tag(MicMode.pushToTalk)
+            Section("Microphone") {
+                Picker("Mode", selection: $voice.micMode) {
+                    Text("Listen all the time").tag(MicMode.continuous)
+                    Text("Talk while holding a key").tag(MicMode.pushToTalk)
                 }
                 Text(hint).font(.caption).foregroundStyle(.secondary)
+            }
+            Section {
+                Picker("Voice and command language", selection: $voiceLanguage) {
+                    Text("Same as system (\(VoiceLanguage.nativeName(VoiceLanguage.system)))").tag("")
+                    Divider()
+                    ForEach(VoiceLanguage.choices, id: \.self) { code in
+                        Text(VoiceLanguage.nativeName(code)).tag(code)
+                    }
+                }
+                Text("The voice answers in the language you speak; this one is used when it's unclear, and for color names. Takes effect the next time the voice connects.")
+                    .font(.caption).foregroundStyle(.secondary)
             }
             Section {
                 HStack {
                     VoiceStatusPill(state: voice.state, reason: voice.unavailableReason)
                     Spacer()
-                    Button(voice.state.isActive ? "Выключить голос" : "Включить голос") { controls.toggle() }
+                    Button(voice.state.isActive ? "Turn voice off" : "Turn voice on") { controls.toggle() }
                         .disabled(!voice.hasAPIKey)
                 }
             }
@@ -49,10 +61,10 @@ struct VoiceSettingsView: View {
     }
 
     private var hint: String {
-        let key = controls.hotKeyTitle ?? "горячая клавиша недоступна"
+        let key = controls.hotKeyTitle ?? String(localized: "the hotkey is unavailable")
         return switch voice.micMode {
-        case .continuous: "\(key) включает и выключает голос. Аудио не сохраняется."
-        case .pushToTalk: "Удерживайте \(key), пока говорите. В остальное время модель получает тишину."
+        case .continuous: String(localized: "\(key) turns the voice on and off. Audio is not saved.")
+        case .pushToTalk: String(localized: "Hold \(key) while you talk. The rest of the time the model gets silence.")
         }
     }
 
@@ -86,10 +98,8 @@ struct VoiceToggleButton: View {
     }
 
     private var helpText: String {
-        let state = "Голос: \(VoiceStatusPill.name(voice.state))"
-        let reason = voice.unavailableReason.map { " — \($0)" } ?? ""
         let key = controls.hotKeyTitle.map { " (\($0))" } ?? ""
-        return state + reason + key
+        return VoiceStatusPill.describe(voice.state, reason: voice.unavailableReason) + key
     }
 
     static func symbol(_ state: VoiceState, talking: Bool = false) -> String {

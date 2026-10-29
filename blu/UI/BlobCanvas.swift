@@ -84,7 +84,7 @@ struct BlobCanvas: View {
             HStack(spacing: 4) {
                 Text(state.displayName)
                 if project.agentKind == .mock, hasTask || state != .idle {
-                    Text("· тестовый режим").foregroundStyle(.white.opacity(0.38))
+                    Text("· test mode").foregroundStyle(.white.opacity(0.38))
                 }
             }
             .font(.system(size: 11, weight: .medium, design: .rounded))
@@ -99,16 +99,16 @@ struct BlobCanvas: View {
 
     @ViewBuilder
     private func menu(for project: Project) -> some View {
-        Button("Открыть") { model.open(project.id) }
-        Button("Редактировать") { onEdit(project) }
-        Button("Отменить задачу") { model.orchestrator.cancel(projectId: project.id) }
+        Button("Open") { model.open(project.id) }
+        Button("Edit") { onEdit(project) }
+        Button("Cancel the task") { model.orchestrator.cancel(projectId: project.id) }
             .disabled(model.orchestrator.activeTask(for: project.id) == nil
                       && !model.orchestrator.tasks(for: project.id).contains { $0.status == .queued })
         Divider()
-        Button("Терминал (Этап 5)") {}
+        Button("Terminal (stage 5)") {}
             .disabled(true)
         Divider()
-        Button("Удалить…", role: .destructive) { onDelete(project) }
+        Button("Delete…", role: .destructive) { onDelete(project) }
     }
 
     private func captionColor(_ state: BlobState) -> Color {

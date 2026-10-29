@@ -60,8 +60,8 @@ nonisolated enum AgentError: Error, LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .steeringUnsupported: "Агент не поддерживает уточнение выполняющейся задачи"
-        case .unknownTurn(let id): "Неизвестный ход агента: \(id)"
+        case .steeringUnsupported: String(localized: "The agent can't take refinements of a running task")
+        case .unknownTurn(let id): String(localized: "Unknown agent turn: \(id)")
         }
     }
 }

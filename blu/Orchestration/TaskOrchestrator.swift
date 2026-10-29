@@ -125,7 +125,7 @@ final class TaskOrchestrator {
             for var task in try store.loadTasks() {
                 if task.status.isActive {
                     task.status = .failed
-                    task.error = "Прервано перезапуском приложения"
+                    task.error = String(localized: "Interrupted by an app restart")
                     task.finishedAt = now()
                     persist(task)
                 }
@@ -133,7 +133,7 @@ final class TaskOrchestrator {
                 artifacts[task.id] = (try? store.loadArtifacts(taskId: task.id)) ?? []
             }
         } catch {
-            onError("Не удалось загрузить задачи: \(error.localizedDescription)")
+            onError(String(localized: "Couldn't load the tasks: \(error.localizedDescription)"))
         }
         let projectsWithQueue = Set(tasks.values.filter { $0.status == .queued }.map(\.projectId))
         for projectId in projectsWithQueue { startQueued(projectId) }
@@ -147,12 +147,12 @@ final class TaskOrchestrator {
     func submit(projectId: UUID, instruction: String, utteranceId: String? = nil,
                 conversation target: ConversationTarget = .latest) -> SubmitOutcome {
         let text = instruction.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty else { return .rejected("Пустая команда") }
+        guard !text.isEmpty else { return .rejected(String(localized: "Empty command")) }
         if isDuplicate(utteranceId) { return .duplicate }
-        guard let project = projectLookup(projectId) else { return .rejected("Проект не найден") }
-        guard project.agentKind != .none else { return .rejected("К проекту не подключён агент") }
+        guard let project = projectLookup(projectId) else { return .rejected(String(localized: "Project not found")) }
+        guard project.agentKind != .none else { return .rejected(String(localized: "The project has no agent")) }
         guard registry.adapter(for: project.agentKind) != nil else {
-            return .rejected("\(project.agentKind.displayName) ещё не подключён в этой версии")
+            return .rejected(String(localized: "\(project.agentKind.displayName) isn't available in this version yet"))
         }
 
         // Same instruction repeated within a short window (e.g. a re-sent transcript fragment).
@@ -181,21 +181,22 @@ final class TaskOrchestrator {
     func refine(projectId: UUID, text: String, utteranceId: String? = nil,
                 conversation: ConversationTarget = .latest) -> SubmitOutcome {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty else { return .rejected("Пустое уточнение") }
+        guard !text.isEmpty else { return .rejected(String(localized: "Empty refinement")) }
         if isDuplicate(utteranceId) { return .duplicate }
 
         guard var task = pendingTask(projectId, conversation) else {
             return submit(projectId: projectId, instruction: text, conversation: conversation)
         }
         if let last = task.transcript.last, last.role == .user,
-           TextNormalizer.normalizePhrase(last.text) == TextNormalizer.normalizePhrase("Уточнение: " + text) {
+           TextNormalizer.normalizePhrase(last.text) == TextNormalizer.normalizePhrase(Self.refinementLine(text)) {
             return .duplicate
         }
 
         task.revision += 1
-        task.transcript.append(TranscriptEntry(at: now(), role: .user, text: "Уточнение: " + text))
+        task.transcript.append(TranscriptEntry(at: now(), role: .user, text: Self.refinementLine(text)))
         if task.status == .queued {
-            task.instruction += "\nУточнение: " + text
+            // The instruction goes to the agent: data in English, like everything the models read (D38).
+            task.instruction += "\nRefinement: " + text
             update(task)
             return .refined(task.id, revision: task.revision)
         }
@@ -209,18 +210,21 @@ final class TaskOrchestrator {
                     try await adapter.steer(turnId: turnId, revision: revision, instruction: text)
                 } catch {
                     self.queuedRefinements[taskId, default: []].append(text)
-                    self.appendTranscript(taskId, .system, "Уточнение сохранено в очередь: \(error.localizedDescription)")
+                    self.appendTranscript(taskId, .system, String(localized: "The refinement is queued: \(error.localizedDescription)"))
                 }
             }
         } else {
             queuedRefinements[taskId, default: []].append(text)
             let canSteer = adapter(for: task)?.capabilities.supportsSteering == true
             appendTranscript(taskId, .system, canSteer
-                ? "Уточнение будет передано агенту, как только начнётся ход"
-                : "Агент не поддерживает уточнение на ходу — уточнение сохранено в очередь")
+                ? String(localized: "The refinement will go to the agent as soon as its turn starts")
+                : String(localized: "The agent can't take refinements mid-turn: the refinement is queued"))
         }
         return .refined(taskId, revision: revision)
     }
+
+    /// How a refinement reads in the task's transcript.
+    static func refinementLine(_ text: String) -> String { String(localized: "Refinement: \(text)") }
 
     /// The running task of the conversation (or the most recently started one in the project), else its queued one.
     private func pendingTask(_ projectId: UUID, _ target: ConversationTarget) -> AgentTask? {
@@ -287,7 +291,7 @@ final class TaskOrchestrator {
         else { return }
         task.status = .running
         task.transcript.append(TranscriptEntry(at: now(), role: .user,
-                                               text: decision == .deny ? "Отклонено" : "Разрешено"))
+                                               text: decision == .deny ? String(localized: "Denied") : String(localized: "Allowed")))
         update(task)
         onBlobEvent(task.projectId, .approvalResolved)
         Task { await adapter.respond(turnId: turnId, approvalId: request.id, decision: decision) }
@@ -309,8 +313,8 @@ final class TaskOrchestrator {
         if earlier.isEmpty, tasks(for: task.projectId).contains(where: { $0.id != taskId && $0.agentSessionId != nil }) {
             let parallel = activeTasks(for: task.projectId).filter { $0.id != taskId }.count
             task.transcript.append(TranscriptEntry(at: now(), role: .system, text: parallel > 0
-                ? "Новый разговор с агентом, параллельно с другими (\(parallel))"
-                : "Новый разговор с агентом"))
+                ? String(localized: "A new conversation with the agent, in parallel with others (\(parallel))")
+                : String(localized: "A new conversation with the agent")))
         }
         update(task)
         onBlobEvent(task.projectId, .taskStarted)
@@ -320,7 +324,7 @@ final class TaskOrchestrator {
             if let workspaces, let project {
                 do {
                     if let current, let resumed = try? await workspaces.resume(current) {
-                        self?.attach(resumed, note: "Продолжаю в той же рабочей копии: ветка \(resumed.branch)", to: taskId)
+                        self?.attach(resumed, note: String(localized: "Continuing in the same working copy: branch \(resumed.branch)"), to: taskId)
                         workingDirectory = resumed.workingURL
                     } else {
                         switch try await workspaces.prepare(project: project, taskId: taskId, instruction: task.instruction) {
@@ -409,7 +413,7 @@ final class TaskOrchestrator {
         Task {
             do {
                 let updated = try await workspaces.remove(workspace)
-                self.setWorkspace(updated, note: "Рабочая копия удалена", for: taskId)
+                self.setWorkspace(updated, note: String(localized: "The working copy was removed"), for: taskId)
                 // Earlier tasks that ran in the same worktree show it as gone too.
                 for other in self.tasks.values where other.id != taskId
                     && other.workspace?.worktreePath == workspace.worktreePath && other.workspace?.state != .removed {
@@ -418,7 +422,7 @@ final class TaskOrchestrator {
                     self.setWorkspace(gone, note: nil, for: other.id)
                 }
             } catch {
-                self.appendTranscript(taskId, .system, "Не удалось удалить рабочую копию: \(error.localizedDescription)")
+                self.appendTranscript(taskId, .system, String(localized: "Couldn't remove the working copy: \(error.localizedDescription)"))
             }
             self.finalizing.remove(taskId)
         }
@@ -461,7 +465,7 @@ final class TaskOrchestrator {
                 // A project rule covers it: answer without bothering anyone (D36).
                 let what = request.subject.map { ToolNames.display($0.tool ?? $0.title ?? $0.kind ?? "") } ?? ""
                 task.transcript.append(TranscriptEntry(at: now(), role: .system,
-                                                       text: "Разрешено автоматически (\(reason)): \(what)"))
+                                                       text: String(localized: "Allowed automatically (\(reason)): \(what)")))
                 update(task)
                 Task { await adapter.respond(turnId: turnId, approvalId: request.id, decision: .approve) }
                 return
@@ -479,7 +483,7 @@ final class TaskOrchestrator {
                          metadata: $0.metadata, createdAt: now())
             }
             for artifact in saved {
-                do { try store.insert(artifact) } catch { onError("Не удалось сохранить артефакт: \(error.localizedDescription)") }
+                do { try store.insert(artifact) } catch { onError(String(localized: "Couldn't save the artifact: \(error.localizedDescription)")) }
             }
             artifacts[taskId, default: []].append(contentsOf: saved)
             finish(taskId, status: .completed, error: nil)
@@ -564,6 +568,6 @@ final class TaskOrchestrator {
     }
 
     private func persist(_ task: AgentTask) {
-        do { try store.upsert(task) } catch { onError("Не удалось сохранить задачу: \(error.localizedDescription)") }
+        do { try store.upsert(task) } catch { onError(String(localized: "Couldn't save the task: \(error.localizedDescription)")) }
     }
 }

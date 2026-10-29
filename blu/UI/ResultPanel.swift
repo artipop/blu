@@ -20,8 +20,8 @@ struct ResultPanel: View {
                     VStack(alignment: .leading, spacing: 22) {
                         if conversations.isEmpty {
                             Text(project.agentKind == .none
-                                 ? "К проекту не подключён агент. Выберите агента в настройках проекта."
-                                 : "Задач пока не было. Скажите, например: «\(project.color.displayName), сделай …»")
+                                 ? "The project has no agent. Pick one in the project settings."
+                                 : "No tasks yet. Say, for example: “\(project.color.displayName), make …”")
                                 .foregroundStyle(.white.opacity(0.6))
                                 .padding(.vertical, 20)
                         }
@@ -53,6 +53,12 @@ struct ResultPanel: View {
         }
     }
 
+    private func folderLine(_ project: Project) -> String {
+        guard let path = project.rootURL?.path(percentEncoded: false) else { return String(localized: "Folder: not chosen") }
+        let linked = project.linkedFolders.count
+        return linked == 0 ? String(localized: "Folder: \(path)") : String(localized: "Folder: \(path) + linked: \(linked)")
+    }
+
     private func header(_ project: Project) -> some View {
         HStack(alignment: .top, spacing: 16) {
             Circle()
@@ -72,19 +78,19 @@ struct ResultPanel: View {
                 }
                 Group {
                     Text("\(project.color.displayName)" + (project.aliases.isEmpty ? "" : " · " + project.aliases.joined(separator: ", ")))
-                    Text("Папка: " + (project.rootURL?.path(percentEncoded: false) ?? "не выбрана")
-                         + (project.linkedFolders.isEmpty ? "" : " + связанных: \(project.linkedFolders.count)"))
+                    Text(folderLine(project))
                         .lineLimit(1).truncationMode(.middle)
                         .help(project.folders.map { $0.path(percentEncoded: false) }.joined(separator: "\n"))
-                    Text("Агент: " + project.agentKind.displayName
-                         + (project.agentKind.isImplemented ? "" : " — недоступен в этой версии"))
+                    Text(project.agentKind.isImplemented
+                         ? "Agent: \(project.agentKind.displayName)"
+                         : "Agent: \(project.agentKind.displayName), not available in this version")
                 }
                 .font(.callout)
                 .foregroundStyle(.white.opacity(0.6))
             }
             Spacer()
-            Button("Изменить") { onEdit(project) }
-            Button("Свернуть") { model.collapse() }
+            Button("Edit") { onEdit(project) }
+            Button("Collapse") { model.collapse() }
                 .keyboardShortcut(.cancelAction)
                 .buttonStyle(.borderedProminent)
                 .tint(.white.opacity(0.2))
@@ -127,13 +133,13 @@ private struct ConversationSection: View {
                 TaskSection(task: current, project: project, isCurrent: true)
                 if !queued.isEmpty {
                     VStack(alignment: .leading, spacing: 10) {
-                        SectionTitle("Дальше в очереди")
+                        SectionTitle("Next in the queue")
                         ForEach(queued) { HistoryRow(task: $0) }
                     }
                 }
                 if !earlier.isEmpty {
                     VStack(alignment: .leading, spacing: 10) {
-                        SectionTitle("Раньше в этом разговоре")
+                        SectionTitle("Earlier in this conversation")
                         ForEach(Array(earlier)) { HistoryRow(task: $0) }
                     }
                 }
@@ -145,10 +151,10 @@ private struct ConversationSection: View {
 }
 
 private struct SectionTitle: View {
-    let text: String
-    init(_ text: String) { self.text = text }
+    let text: LocalizedStringResource
+    init(_ text: LocalizedStringResource) { self.text = text }
     var body: some View {
-        Text(text.uppercased())
+        Text(String(localized: text).uppercased())
             .font(.system(size: 11, weight: .semibold))
             .tracking(1.2)
             .foregroundStyle(.white.opacity(0.4))
@@ -165,9 +171,9 @@ private struct TaskSection: View {
         let orchestrator = model.orchestrator
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                SectionTitle(task.status.isTerminal ? "Последняя задача" : "Текущая задача")
+                SectionTitle(task.status.isTerminal ? "Last task" : "Current task")
                 if project.agentKind == .mock {
-                    Text("тестовый режим")
+                    Text("test mode")
                         .font(.caption.weight(.medium))
                         .padding(.horizontal, 6).padding(.vertical, 1)
                         .background(.orange.opacity(0.2), in: Capsule())
@@ -177,13 +183,13 @@ private struct TaskSection: View {
             Text(task.instruction).font(.title3.weight(.semibold))
             HStack(spacing: 14) {
                 StatusBadge(status: task.status)
-                Text("ревизия \(task.revision)").foregroundStyle(.white.opacity(0.5))
+                Text("revision \(task.revision)").foregroundStyle(.white.opacity(0.5))
                 if let started = task.startedAt {
                     Text(started, format: .dateTime.hour().minute().second()).foregroundStyle(.white.opacity(0.4))
                 }
                 Spacer()
                 if !task.status.isTerminal {
-                    Button("Отменить задачу", role: .destructive) {
+                    Button("Cancel the task", role: .destructive) {
                         orchestrator.cancel(projectId: project.id, conversation: .existing(task.conversationId))
                     }
                 }
@@ -192,34 +198,34 @@ private struct TaskSection: View {
 
             if let approval = orchestrator.pendingApprovals[task.id] {
                 VStack(alignment: .leading, spacing: 10) {
-                    Label("Нужно разрешение", systemImage: "hand.raised.fill")
+                    Label("Permission needed", systemImage: "hand.raised.fill")
                         .font(.headline).foregroundStyle(Color(red: 1, green: 0.78, blue: 0.3))
                     Text(approval.summary)
                     HStack(spacing: 8) {
-                        Button("Разрешить") { orchestrator.respondToApproval(taskId: task.id, decision: .approve) }
+                        Button("Allow") { orchestrator.respondToApproval(taskId: task.id, decision: .approve) }
                             .buttonStyle(ApprovalButtonStyle(kind: .primary))
-                        Button("Отклонить") { orchestrator.respondToApproval(taskId: task.id, decision: .deny) }
+                        Button("Deny") { orchestrator.respondToApproval(taskId: task.id, decision: .deny) }
                             .buttonStyle(ApprovalButtonStyle(kind: .secondary))
                     }
                     HStack(spacing: 8) {
                         if let subject = approval.subject {
                             let key = subject.similarKey
-                            Button("Всегда: \(ApprovalSubject.describe(similarKey: key))") {
+                            Button("Always: \(ApprovalSubject.describe(similarKey: key))") {
                                 model.allowAlways(taskId: task.id, scope: .similar(key))
                             }
                             .buttonStyle(ApprovalButtonStyle(kind: .always))
-                            .help("Разрешить и больше не спрашивать о похожих запросах в этом проекте")
+                            .help("Allow and don't ask again about similar requests in this project")
                             if let server = subject.mcpServer {
-                                Button("Всё от \(server)") { model.allowAlways(taskId: task.id, scope: .mcpServer(server)) }
+                                Button("Everything from \(server)") { model.allowAlways(taskId: task.id, scope: .mcpServer(server)) }
                                     .buttonStyle(ApprovalButtonStyle(kind: .always))
-                                    .help("Разрешать любые инструменты MCP-сервера \(server) в этом проекте")
+                                    .help("Allow any tool of the MCP server \(server) in this project")
                             }
                         }
-                        Button("Разрешать всё в проекте") { model.allowAlways(taskId: task.id, scope: .everything) }
+                        Button("Allow everything in the project") { model.allowAlways(taskId: task.id, scope: .everything) }
                             .buttonStyle(ApprovalButtonStyle(kind: .secondary))
-                            .help("Агент больше ни о чём не спрашивает в этом проекте")
+                            .help("The agent asks nothing more in this project")
                     }
-                    Text("Правила можно убрать в настройках проекта ▸ «Разрешения без вопроса»")
+                    Text("Rules can be removed in the project settings ▸ “Allowed without asking”")
                         .font(.caption).foregroundStyle(.white.opacity(0.45))
                 }
                 .padding(14)
@@ -243,7 +249,7 @@ private struct TaskSection: View {
 
             if let summary = task.resultSummary {
                 VStack(alignment: .leading, spacing: 6) {
-                    SectionTitle("Результат")
+                    SectionTitle("Result")
                     Text(summary).textSelection(.enabled)
                 }
             }
@@ -251,14 +257,14 @@ private struct TaskSection: View {
             let artifacts = orchestrator.artifacts[task.id] ?? []
             if !artifacts.isEmpty {
                 VStack(alignment: .leading, spacing: 8) {
-                    SectionTitle("Артефакты")
+                    SectionTitle("Artifacts")
                     ForEach(artifacts) { ArtifactCard(artifact: $0) }
                 }
             }
 
             if !task.transcript.isEmpty {
                 VStack(alignment: .leading, spacing: 6) {
-                    SectionTitle("Ход работы")
+                    SectionTitle("Progress")
                     ForEach(Array(task.transcript.enumerated()), id: \.offset) { _, entry in
                         TranscriptRow(entry: entry)
                     }
@@ -278,7 +284,7 @@ private struct WorkspaceCard: View {
     var body: some View {
         let busy = model.orchestrator.isFinalizingWorkspace(task.id)
         VStack(alignment: .leading, spacing: 8) {
-            SectionTitle("Рабочая копия")
+            SectionTitle("Working copy")
             Label(workspace.branch, systemImage: "arrow.triangle.branch")
                 .font(.system(.callout, design: .monospaced))
                 .textSelection(.enabled)
@@ -289,11 +295,11 @@ private struct WorkspaceCard: View {
                     .lineLimit(1).truncationMode(.middle)
                     .textSelection(.enabled)
                 HStack {
-                    Button("Показать в Finder") {
+                    Button("Show in Finder") {
                         NSWorkspace.shared.activateFileViewerSelecting([workspace.workingURL])
                     }
                     if task.status.isTerminal {
-                        Button("Удалить рабочую копию", role: .destructive) { confirmRemove = true }
+                        Button("Remove the working copy", role: .destructive) { confirmRemove = true }
                             .disabled(busy)
                     }
                     if busy { ProgressView().controlSize(.small) }
@@ -303,23 +309,28 @@ private struct WorkspaceCard: View {
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 12))
-        .confirmationDialog("Удалить рабочую копию?", isPresented: $confirmRemove) {
-            Button("Удалить", role: .destructive) { model.orchestrator.removeWorkspace(taskId: task.id) }
-            Button("Отмена", role: .cancel) {}
+        .confirmationDialog("Remove the working copy?", isPresented: $confirmRemove) {
+            Button("Remove", role: .destructive) { model.orchestrator.removeWorkspace(taskId: task.id) }
+            Button("Cancel", role: .cancel) {}
         } message: {
             Text(workspace.state == .committed
-                 ? "Папка worktree исчезнет, ветка \(workspace.branch) с коммитом останется."
-                 : "Незакоммиченные изменения в ней пропадут. Ветка останется, если в ней есть коммиты.")
+                 ? "The worktree folder goes away; the branch \(workspace.branch) with its commit stays."
+                 : "Uncommitted changes in it will be lost. The branch stays if it has commits.")
         }
     }
 
     private var stateText: String {
         switch workspace.state {
-        case .active: task.status.isTerminal ? "Изменения не закоммичены" : "Агент работает в отдельной копии"
-        case .committed: "Изменения закоммичены" + (workspace.commit.map { " (\($0.prefix(8)))" } ?? "")
-            + ". Влить: git merge \(workspace.branch)"
-        case .unchanged: "Изменений нет. Следующая задача продолжит здесь, в той же сессии агента"
-        case .removed: "Рабочая копия удалена"
+        case .active: task.status.isTerminal ? String(localized: "The changes are not committed")
+            : String(localized: "The agent works in a separate copy")
+        case .committed:
+            if let commit = workspace.commit {
+                String(localized: "The changes are committed (\(String(commit.prefix(8)))). To merge: git merge \(workspace.branch)")
+            } else {
+                String(localized: "The changes are committed. To merge: git merge \(workspace.branch)")
+            }
+        case .unchanged: String(localized: "No changes. The next task continues here, in the same agent session")
+        case .removed: String(localized: "The working copy was removed")
         }
     }
 }
@@ -361,9 +372,9 @@ private struct TranscriptRow: View {
     }
     private var role: String {
         switch entry.role {
-        case .user: "вы"
-        case .agent: "агент"
-        case .system: "система"
+        case .user: String(localized: "you")
+        case .agent: String(localized: "agent")
+        case .system: String(localized: "system")
         }
     }
 }
@@ -389,11 +400,11 @@ private struct ArtifactCard: View {
     }
     private var typeName: String {
         switch artifact.type {
-        case .webPreview: "Веб-превью"
-        case .image: "Изображение"
-        case .diff: "Изменения"
-        case .text: "Текст"
-        case .file: "Файл"
+        case .webPreview: String(localized: "Web preview")
+        case .image: String(localized: "Image")
+        case .diff: String(localized: "Changes")
+        case .text: String(localized: "Text")
+        case .file: String(localized: "File")
         }
     }
     private var icon: String {

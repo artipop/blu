@@ -19,28 +19,28 @@ struct MCPServersSection: View {
                 ForEach($servers) { $server in
                     HStack {
                         Toggle("", isOn: $server.isEnabled).labelsHidden().toggleStyle(.checkbox)
-                            .help("Отдавать агенту")
+                            .help("Give it to the agent")
                         VStack(alignment: .leading, spacing: 1) {
                             Text(server.name)
                             Text(server.location).font(.caption).foregroundStyle(.secondary)
                                 .lineLimit(1).truncationMode(.middle)
                         }
                         Spacer()
-                        Button("Изменить…") { editing = .existing(server.id) }
+                        Button("Edit…") { editing = .existing(server.id) }
                         Button {
                             let id = server.id
                             typedSecrets[id] = nil
                             servers.removeAll { $0.id == id }
                         } label: { Image(systemName: "minus.circle") }
                             .buttonStyle(.borderless)
-                            .help("Убрать сервер (и его ключи из связки ключей)")
+                            .help("Remove the server (and its keys from the Keychain)")
                     }
                 }
-                Button("Добавить MCP-сервер…") { editing = .new }
+                Button("Add an MCP server…") { editing = .new }
             }
         } label: {
-            Text("MCP-серверы")
-            Text("Инструменты, которые агент получает в задачах этого проекта")
+            Text("MCP servers")
+            Text("Tools the agent gets in this project's tasks")
         }
         .sheet(item: $editing) { target in
             switch target {
@@ -138,31 +138,31 @@ struct MCPServerEditor: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(isNew ? "Новый MCP-сервер" : "MCP-сервер «\(name)»")
+            Text(isNew ? "New MCP server" : "MCP server “\(name)”")
                 .font(.title3.weight(.semibold))
                 .padding([.horizontal, .top], 20)
 
             Form {
-                TextField("Название", text: $name, prompt: Text("Kaiten"))
-                TextField("Идентификатор", text: $identifier, prompt: Text(resolvedId.isEmpty ? "kaiten" : resolvedId))
-                    .help("Префикс инструментов у агента: mcp__\(resolvedId.isEmpty ? "id" : resolvedId)__…")
+                TextField("Name", text: $name, prompt: Text("Kaiten"))
+                TextField("Identifier", text: $identifier, prompt: Text(resolvedId.isEmpty ? "kaiten" : resolvedId))
+                    .help("The tools' prefix at the agent: mcp__\(resolvedId.isEmpty ? "id" : resolvedId)__…")
                     .disabled(!isNew) // Keychain items are keyed by it
                 if taken.contains(resolvedId) {
-                    Label("Такой идентификатор уже есть в проекте", systemImage: "exclamationmark.triangle.fill")
+                    Label("The project already has this identifier", systemImage: "exclamationmark.triangle.fill")
                         .foregroundStyle(.orange)
                 }
-                Picker("Запуск", selection: $isRemote) {
-                    Text("Команда").tag(false)
+                Picker("Launch", selection: $isRemote) {
+                    Text("Command").tag(false)
                     Text("URL").tag(true)
                 }
                 .pickerStyle(.segmented)
                 if isRemote {
                     TextField("URL", text: $url, prompt: Text("https://example.com/mcp"))
                 } else {
-                    TextField("Команда", text: $commandLine, prompt: Text("npx -y @theyahia/kaiten-mcp@1.0.0"))
-                        .help("Запускается агентом с окружением вашего shell; аргументы — через пробел, в кавычках можно с пробелами")
+                    TextField("Command", text: $commandLine, prompt: Text("npx -y @theyahia/kaiten-mcp@1.0.0"))
+                        .help("The agent runs it with your shell's environment; arguments are separated by spaces, quotes keep spaces inside")
                 }
-                Toggle("Включён", isOn: $isEnabled)
+                Toggle("Enabled", isOn: $isEnabled)
 
                 Section {
                     ForEach($variables) { $row in
@@ -171,26 +171,26 @@ struct MCPServerEditor: View {
                                 .frame(width: 150)
                             if row.isSecret {
                                 SecureField("", text: $row.value,
-                                            prompt: Text(row.isStored ? "сохранено — пусто, чтобы не менять" : "значение"))
+                                            prompt: Text(row.isStored ? "saved: leave empty to keep it" : "value"))
                             } else {
-                                TextField("", text: $row.value, prompt: Text("значение"))
+                                TextField("", text: $row.value, prompt: Text("value"))
                             }
                             Toggle(isOn: $row.isSecret) { Image(systemName: "key.fill") }
                                 .toggleStyle(.button)
-                                .help("Хранить значение в связке ключей этого Mac")
+                                .help("Keep the value in this Mac's Keychain")
                             Button {
                                 variables.removeAll { $0.id == row.id }
                             } label: { Image(systemName: "minus.circle") }
                                 .buttonStyle(.borderless)
                         }
                     }
-                    Button(isRemote ? "Добавить заголовок" : "Добавить переменную") {
+                    Button(isRemote ? "Add a header" : "Add a variable") {
                         variables.append(Variable(isSecret: true))
                     }
                 } header: {
-                    Text(isRemote ? "Заголовки" : "Переменные окружения")
+                    Text(isRemote ? "Headers" : "Environment variables")
                 } footer: {
-                    Text("Значения с ключом хранятся в связке ключей и не синхронизируются; остальные — в настройках проекта.")
+                    Text("Values marked with a key are kept in the Keychain and don't sync; the rest are in the project settings.")
                         .font(.caption).foregroundStyle(.secondary)
                 }
             }
@@ -198,9 +198,9 @@ struct MCPServerEditor: View {
 
             HStack {
                 Spacer()
-                Button("Отмена", role: .cancel) { dismiss() }
+                Button("Cancel", role: .cancel) { dismiss() }
                     .keyboardShortcut(.cancelAction)
-                Button("Готово") {
+                Button("Done") {
                     if let result = assembled { onDone(result.0, result.1) }
                     dismiss()
                 }
@@ -248,22 +248,22 @@ struct ApprovalRulesSection: View {
     var body: some View {
         LabeledContent {
             VStack(alignment: .trailing, spacing: 4) {
-                Toggle("Разрешать всё", isOn: $rules.allowAll)
-                    .help("Агент не спрашивает ни о чём в этом проекте")
+                Toggle("Allow everything", isOn: $rules.allowAll)
+                    .help("The agent asks nothing in this project")
                 ForEach(rules.mcpServers, id: \.self) { server in
-                    row("Всё от MCP \(server)") { rules.mcpServers.removeAll { $0 == server } }
+                    row(String(localized: "everything from MCP \(server)")) { rules.mcpServers.removeAll { $0 == server } }
                 }
                 ForEach(rules.similar, id: \.self) { key in
                     row(ApprovalSubject.describe(similarKey: key)) { rules.similar.removeAll { $0 == key } }
                 }
                 if rules.mcpServers.isEmpty && rules.similar.isEmpty {
-                    Text("Добавляются кнопками «Всегда…» в запросе разрешения")
+                    Text("Added with the “Always…” buttons of a permission request")
                         .font(.caption).foregroundStyle(.secondary)
                 }
             }
         } label: {
-            Text("Разрешения без вопроса")
-            Text("Правки файлов разрешаются так только внутри папок проекта")
+            Text("Allowed without asking")
+            Text("File edits are allowed this way only inside the project's folders")
         }
     }
 
@@ -273,7 +273,7 @@ struct ApprovalRulesSection: View {
             Spacer()
             Button(action: remove) { Image(systemName: "minus.circle") }
                 .buttonStyle(.borderless)
-                .help("Снова спрашивать")
+                .help("Ask again")
         }
     }
 }

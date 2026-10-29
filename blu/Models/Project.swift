@@ -11,10 +11,10 @@ nonisolated enum AgentKind: String, Codable, Sendable, CaseIterable, Identifiabl
 
     var displayName: String {
         switch self {
-        case .mock: "Mock-агент (тестовый)"
+        case .mock: String(localized: "Mock agent (test)")
         case .codex: "Codex"
         case .claude: "Claude"
-        case .none: "Без агента"
+        case .none: String(localized: "No agent")
         }
     }
 

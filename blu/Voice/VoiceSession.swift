@@ -56,7 +56,7 @@ extension VoiceSession {
 @MainActor
 final class UnavailableVoiceSession: VoiceSession {
     let state: VoiceState = .off
-    let unavailableReason: String? = "Голосовой провайдер не подключён"
+    let unavailableReason: String? = String(localized: "No voice provider is connected")
     weak var delegate: VoiceSessionDelegate?
     func start() async {}
     func stop() {}

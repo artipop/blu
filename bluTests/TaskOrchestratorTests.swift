@@ -135,7 +135,7 @@ struct TaskOrchestratorTests {
         #expect(h.orchestrator.tasks.count == 1)
         #expect(h.task(id)?.revision == 2)
         // The mock confirms the steer in the transcript.
-        #expect(await waitUntil { h.task(id)?.transcript.contains { $0.text.contains("учтено уточнение") } == true })
+        #expect(await waitUntil { h.task(id)?.transcript.contains { $0.text.contains("took the refinement") } == true })
 
         h.orchestrator.respondToApproval(taskId: id, decision: .approve)
         #expect(await waitUntil { h.status(id) == .completed })
@@ -258,7 +258,7 @@ struct TaskOrchestratorTests {
         h.orchestrator.restore()
 
         #expect(h.status(running.id) == .failed)
-        #expect(h.task(running.id)?.error?.hasPrefix("Прервано") == true)
+        #expect(h.task(running.id)?.error?.hasPrefix("Interrupted") == true)
         #expect(h.task(running.id)?.finishedAt != nil)
         #expect(h.status(approval.id) == .failed)
         #expect(h.status(done.id) == .completed)

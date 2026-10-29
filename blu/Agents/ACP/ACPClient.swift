@@ -60,7 +60,7 @@ actor ACPClient {
         let result = try await connection.request("initialize", params: ACPJSON(encoding: request))
         let response: ACP.InitializeResponse = try result.decode()
         guard response.protocolVersion == ACP.protocolVersion else {
-            throw JSONRPCError.internalError("Неподдерживаемая версия ACP: \(response.protocolVersion)")
+            throw JSONRPCError.internalError(String(localized: "Unsupported ACP version: \(response.protocolVersion)"))
         }
         agentInfo = response.agentInfo
         agentCapabilities = response.agentCapabilities

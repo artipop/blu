@@ -64,7 +64,7 @@ extension ACPAgentAdapterTests {
 
         let t2 = try #require(h.orchestrator.submit(projectId: p.id, instruction: "permission kaitencall").taskId)
         #expect(await waitUntil(timeout: .seconds(10)) { h.status(t2) == .completed })
-        #expect(h.task(t2)?.transcript.contains { $0.text.hasPrefix("Разрешено автоматически") } == true)
+        #expect(h.task(t2)?.transcript.contains { $0.text.hasPrefix("Allowed automatically") } == true)
 
         // Edits: only with a rule, and only inside the project folder (the fake edits `<cwd>/a.txt`).
         p.settings.approvals.add(.similar("files"))

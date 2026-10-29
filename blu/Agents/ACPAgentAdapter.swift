@@ -105,12 +105,12 @@ actor ACPAgentAdapter: AgentAdapter {
 
     private func work(turnId: String, request: AgentTurnRequest) async {
         guard let cwd = request.workingDirectory?.standardizedFileURL else {
-            finish(turnId, .failed("У проекта не выбрана папка"))
+            finish(turnId, .failed(String(localized: "The project has no folder")))
             return
         }
         var isDirectory: ObjCBool = false
         guard FileManager.default.fileExists(atPath: cwd.path, isDirectory: &isDirectory), isDirectory.boolValue else {
-            finish(turnId, .failed("Папка проекта не найдена: \(cwd.path)"))
+            finish(turnId, .failed(String(localized: "The project folder isn't found: \(cwd.path)")))
             return
         }
 
@@ -128,7 +128,8 @@ actor ACPAgentAdapter: AgentAdapter {
         let additional = additionalDirectoriesSupported ? linked : []
         var instruction = request.instruction
         if !additionalDirectoriesSupported, !linked.isEmpty {
-            instruction = "Связанные папки проекта: " + linked.map(\.path).joined(separator: ", ") + "\n\n" + instruction
+            // Words for the agent: English, like everything the models read (D38).
+            instruction = "Linked project folders: " + linked.map(\.path).joined(separator: ", ") + "\n\n" + instruction
         }
 
         let sessionId: String
@@ -257,7 +258,7 @@ actor ACPAgentAdapter: AgentAdapter {
                 onUpdate: { [weak self] notification in await self?.receive(notification) },
                 onPermission: { [weak self] request in await self?.requestPermission(request) ?? .cancelled })
         } catch {
-            throw LaunchFailure(message: "Не удалось запустить \(definition.command): \(error.localizedDescription)")
+            throw LaunchFailure(message: String(localized: "Couldn't launch \(definition.command): \(error.localizedDescription)"))
         }
         do {
             let info = try await client.initialize()
@@ -327,15 +328,15 @@ actor ACPAgentAdapter: AgentAdapter {
         var json: [ACPJSON] = []
         for server in request.mcpServers {
             if server.isRemote, !httpMCPSupported {
-                emit(turnId, .progress("MCP «\(server.name)»: агент не подключает удалённые MCP-серверы"))
+                emit(turnId, .progress(String(localized: "MCP “\(server.name)”: the agent doesn't connect remote MCP servers")))
                 continue
             }
             let missing = server.secrets.filter {
                 mcpSecrets.value(project: request.projectId, server: server.id, name: $0) == nil
             }
             if !missing.isEmpty {
-                emit(turnId, .progress("MCP «\(server.name)»: нет значения в связке ключей для "
-                                       + missing.joined(separator: ", ")))
+                let names = missing.joined(separator: ", ")
+                emit(turnId, .progress(String(localized: "MCP “\(server.name)”: no value in the Keychain for \(names)")))
             }
             servers.append(server)
             json.append(server.acpJSON { self.mcpSecrets.value(project: request.projectId, server: server.id, name: $0) })

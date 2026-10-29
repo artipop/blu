@@ -45,15 +45,15 @@ struct ProjectEditor: View {
     var body: some View {
         let conflicts = assembled.name.isEmpty ? [] : model.conflicts(for: assembled)
         VStack(alignment: .leading, spacing: 0) {
-            Text(isNew ? "Новый проект" : "Проект «\(draft.name)»")
+            Text(isNew ? "New project" : "Project “\(draft.name)”")
                 .font(.title2.weight(.semibold))
                 .padding([.horizontal, .top], 20)
                 .padding(.bottom, 8)
 
             Form {
-                TextField("Имя", text: $draft.name, prompt: Text("Например, LEDFIT"))
+                TextField("Name", text: $draft.name, prompt: Text("For example, LEDFIT"))
 
-                LabeledContent("Цвет") {
+                LabeledContent("Color") {
                     HStack(spacing: 8) {
                         ForEach(BlobColor.allCases) { color in
                             Button { draft.color = color } label: {
@@ -71,18 +71,18 @@ struct ProjectEditor: View {
                     }
                 }
 
-                TextField("Псевдонимы", text: $aliasesText, prompt: Text("через запятую: сайт, промо"))
+                TextField("Aliases", text: $aliasesText, prompt: Text("comma-separated: site, promo"))
 
-                LabeledContent("Папка") {
+                LabeledContent("Folder") {
                     HStack {
-                        Text(draft.rootURL?.path(percentEncoded: false) ?? "не выбрана")
+                        Text(draft.rootURL?.path(percentEncoded: false) ?? String(localized: "not chosen"))
                             .lineLimit(1).truncationMode(.middle)
                             .foregroundStyle(draft.rootURL == nil ? .secondary : .primary)
                         Spacer()
                         if draft.rootURL != nil {
-                            Button("Убрать") { draft.rootURL = nil }
+                            Button("Clear") { draft.rootURL = nil }
                         }
-                        Button("Выбрать…", action: chooseFolder)
+                        Button("Choose…", action: chooseFolder)
                     }
                 }
 
@@ -94,26 +94,26 @@ struct ProjectEditor: View {
                                     Text(url.path(percentEncoded: false))
                                         .lineLimit(1).truncationMode(.middle)
                                     Spacer()
-                                    Button("Сделать основной") { draft.rootURL = url }
-                                        .help("Агент будет работать в этой папке")
+                                    Button("Make it the main one") { draft.rootURL = url }
+                                        .help("The agent will work in this folder")
                                     Button {
                                         draft.folders.removeAll { $0 == url }
                                     } label: { Image(systemName: "minus.circle") }
                                         .buttonStyle(.borderless)
-                                        .help("Убрать папку из проекта (файлы не удаляются)")
+                                        .help("Remove the folder from the project (no files are deleted)")
                                 }
                             }
-                            Button("Добавить папку…", action: addLinkedFolders)
+                            Button("Add a folder…", action: addLinkedFolders)
                         }
                     } label: {
-                        Text("Связанные папки")
-                        Text("Агент может читать и менять их вместе с основной")
+                        Text("Linked folders")
+                        Text("The agent can read and change them along with the main one")
                     }
                 }
 
-                Picker("Агент", selection: $draft.agentKind) {
+                Picker("Agent", selection: $draft.agentKind) {
                     ForEach(AgentKind.allCases) { kind in
-                        Text(kind.isImplemented ? kind.displayName : "\(kind.displayName) — недоступен в этой версии")
+                        Text(kind.isImplemented ? kind.displayName : String(localized: "\(kind.displayName): not available in this version"))
                             .tag(kind)
                             .disabled(!kind.isImplemented)
                     }
@@ -123,9 +123,8 @@ struct ProjectEditor: View {
                 if draft.agentKind.isRealAgent {
                     AgentStatusView(kind: draft.agentKind, needsFolder: draft.rootURL == nil)
                     Toggle(isOn: $draft.settings.worktreePerTask) {
-                        Text("Git worktree на каждую задачу")
-                        Text("Задача идёт в отдельной копии основной папки на своей ветке blu/…, "
-                             + "изменения коммитятся в эту ветку. Ваша рабочая копия не меняется")
+                        Text("A git worktree for every task")
+                        Text("The task runs in a separate copy of the main folder on its own blu/… branch, and the changes are committed to that branch. Your working copy stays as it is")
                     }
                 }
 
@@ -135,7 +134,7 @@ struct ProjectEditor: View {
                                       typedSecrets: $typedSecrets)
                 }
 
-                TextField("Команда превью", text: $previewCommand, prompt: Text("npm run dev"))
+                TextField("Preview command", text: $previewCommand, prompt: Text("npm run dev"))
             }
             .formStyle(.grouped)
 
@@ -152,9 +151,9 @@ struct ProjectEditor: View {
 
             HStack {
                 Spacer()
-                Button("Отмена", role: .cancel) { close() }
+                Button("Cancel", role: .cancel) { close() }
                     .keyboardShortcut(.cancelAction)
-                Button(isNew ? "Создать" : "Сохранить") {
+                Button(isNew ? "Create" : "Save") {
                     let project = assembled
                     model.save(project)
                     model.updateMCPSecrets(project: project, previous: originalMCPServers, typed: typedSecrets)
@@ -178,8 +177,8 @@ struct ProjectEditor: View {
         panel.canChooseFiles = false
         panel.allowsMultipleSelection = true
         panel.canCreateDirectories = true
-        panel.prompt = "Добавить"
-        panel.message = "Связанные папки проекта «\(draft.name)»"
+        panel.prompt = String(localized: "Add")
+        panel.message = String(localized: "Linked folders of the project “\(draft.name)”")
         if let url = draft.rootURL { panel.directoryURL = url.deletingLastPathComponent() }
         guard panel.runModal() == .OK else { return }
         for url in panel.urls where !draft.folders.contains(where: { $0.standardizedFileURL == url.standardizedFileURL }) {
@@ -193,8 +192,8 @@ struct ProjectEditor: View {
         panel.canChooseFiles = false
         panel.allowsMultipleSelection = false
         panel.canCreateDirectories = true
-        panel.prompt = "Выбрать"
-        panel.message = "Папка проекта «\(draft.name)»"
+        panel.prompt = String(localized: "Choose")
+        panel.message = String(localized: "The folder of the project “\(draft.name)”")
         if let url = draft.rootURL { panel.directoryURL = url }
         if panel.runModal() == .OK, let url = panel.url {
             draft.rootURL = url

@@ -148,9 +148,11 @@ struct LiveProtocolTests {
         var task = AgentTask(projectId: blue.id, instruction: "сделай меню")
         task.status = .running
         task.resultSummary = "```swift\nlet x = 1\n```"
-        let text = VoicePrompt.instructions(projects: [blue], tasks: [blue.id: task])
+        let text = VoicePrompt.instructions(projects: [blue], tasks: [blue.id: task], userLanguage: "ru")
         #expect(text.contains("LEDFIT"))
+        #expect(text.contains(#""user_language" : "ru""#))
         #expect(text.contains("синий"))
+        #expect(VoicePrompt.instructions(projects: [blue], tasks: [:], userLanguage: "en").contains(#""color" : "blue""#))
         #expect(text.contains("ледфит"))
         #expect(text.contains("сделай меню"))
         #expect(!text.contains("let x"))
@@ -213,7 +215,7 @@ struct GPTLiveVoiceSessionTests {
         let rig = Rig(microphone: false)
         await rig.session.start()
         #expect(rig.session.state == .error)
-        #expect(rig.session.unavailableReason?.contains("микрофон") == true)
+        #expect(rig.session.unavailableReason?.contains("microphone") == true)
         #expect(rig.transports.isEmpty)
     }
 
@@ -319,7 +321,7 @@ struct GPTLiveVoiceSessionTests {
             _ = await waitUntil { rig.transports.count > count || rig.session.state == .error }
         }
         #expect(await waitUntil { rig.session.state == .error })
-        #expect(rig.session.unavailableReason?.contains("Текстовые команды работают") == true)
+        #expect(rig.session.unavailableReason?.contains("Text commands still work") == true)
         #expect(!rig.audio.started)
     }
 
@@ -377,7 +379,7 @@ struct AppModelVoiceTests {
         #expect(model.orchestrator.latestTask(for: portfolio.id) == nil)
         #expect(voice.said.first?.delegationId == "item_1")
         #expect(voice.said.first?.text.contains("LEDFIT") == true)
-        #expect(voice.said.first?.text.contains("Принял") == true)
+        #expect(voice.said.first?.text.contains("Got it") == true)
         #expect(model.conversation.contains { $0.speaker == .user && $0.text == "Синий, сделай меню" })
 
         // The finished result is reported back under the same request.
@@ -393,7 +395,7 @@ struct AppModelVoiceTests {
         await model.answerVoice("Синий, сделай меню", delegationId: "item_1")
         await model.answerVoice("Синий, сделай меню", delegationId: "item_1")
         #expect(model.orchestrator.tasks.count == 1)
-        #expect(voice.said.last?.text.contains("уже принята") == true)
+        #expect(voice.said.last?.text.contains("already accepted") == true)
     }
 
     @Test func silenceIsNotSpokenAndCancelsNothing() async throws {

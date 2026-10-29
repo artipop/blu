@@ -101,9 +101,9 @@ final class BlobHostView: NSView {
 }
 
 /// NSMenuItem with a closure (the item keeps its target alive via `representedObject`).
-func ClosureMenuItem(_ title: String, enabled: Bool = true, handler: @escaping () -> Void) -> NSMenuItem {
+func ClosureMenuItem(_ title: LocalizedStringResource, enabled: Bool = true, handler: @escaping () -> Void) -> NSMenuItem {
     let target = MenuAction(handler)
-    let item = NSMenuItem(title: title, action: #selector(MenuAction.fire), keyEquivalent: "")
+    let item = NSMenuItem(title: String(localized: title), action: #selector(MenuAction.fire), keyEquivalent: "")
     item.target = target
     item.representedObject = target
     item.isEnabled = enabled

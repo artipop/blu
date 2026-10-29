@@ -62,6 +62,8 @@ nonisolated struct VoiceScenario: Sendable, CustomTestStringConvertible {
     var steps: [ScenarioStep]
     /// Run with the real Claude in the `BLU_LIVE_CLAUDE` profile (cheap, harmless instructions only).
     var realAgent = false
+    /// The voice and command language of the user who spoke (D39); the UI language of tests is English.
+    var language = "ru"
 
     var testDescription: String { name }
 }
@@ -115,10 +117,10 @@ nonisolated final class CassetteModel: LanguageModel, @unchecked Sendable {
             return response
         }
         return try lock.withLock {
-            guard !replay.isEmpty else { throw CommandParseError(message: "Кассета кончилась на «\(input)»: перезапиши её (scripts/test.sh record)") }
+            guard !replay.isEmpty else { throw CommandParseError(message: "The cassette ran out at “\(input)”: record it again (scripts/test.sh record)") }
             let entry = replay.removeFirst()
             guard entry.utterance == input else {
-                throw CommandParseError(message: "Кассета не о том: ждали «\(entry.utterance)», пришло «\(input)». Перезапиши её (scripts/test.sh record)")
+                throw CommandParseError(message: "The cassette is about something else: expected “\(entry.utterance)”, got “\(input)”. Record it again (scripts/test.sh record)")
             }
             return entry.response
         }
@@ -156,7 +158,7 @@ final class ScenarioHarness {
     let projects: [Project]
     private(set) var stepTasks: [Int: UUID] = [:]
 
-    init(languageModel: any LanguageModel, agent: (any AgentAdapter)?) async throws {
+    init(languageModel: any LanguageModel, agent: (any AgentAdapter)?, language: String) async throws {
         let base = try makeTempDirectory("blu-scenario")
         let loga = base.appendingPathComponent("loga", isDirectory: true)
         let lead = base.appendingPathComponent("leadheat", isDirectory: true)
@@ -185,10 +187,12 @@ final class ScenarioHarness {
         parser = RecordingParser(ModelCommandParser(model: languageModel))
         let store = try DatabaseStore.inMemory()
         for p in projects { try store.upsert(p) }
+        let defaults = UserDefaults(suiteName: UUID().uuidString)!
+        defaults.set(language, forKey: VoiceLanguage.defaultsKey)
         model = AppModel(projectStore: store, taskStore: store,
                          registry: AgentRegistry([(agent ?? scripted)!]), parser: parser,
                          workspaces: GitWorktrees(root: base.appendingPathComponent("Worktrees", isDirectory: true)),
-                         voice: voice, defaults: UserDefaults(suiteName: UUID().uuidString)!)
+                         voice: voice, defaults: defaults)
         model.soundsEnabled = false
         model.load(seedIfEmpty: false)
         await voice.start()
@@ -222,32 +226,32 @@ final class ScenarioHarness {
         if let task { stepTasks[step] = task.id }
 
         var problems: [String] = []
-        let label = "шаг \(step) «\(words)»"
-        if parsed == nil { problems.append("разбор не удался (ответ: \(voice.said.last?.text ?? "—"))") }
+        let label = "step \(step) “\(words)”"
+        if parsed == nil { problems.append("parsing failed (answer: \(voice.said.last?.text ?? "—"))") }
         if let name = expect.project {
             let id = project(named: name)?.id
             let got = parsed?.projectIds.compactMap { pid in projects.first { $0.id == pid }?.name } ?? []
-            if parsed?.projectIds != [id].compactMap({ $0 }) { problems.append("адресат \(got), ждали [\(name)]") }
+            if parsed?.projectIds != [id].compactMap({ $0 }) { problems.append("addressee \(got), expected [\(name)]") }
         }
         if let intent = expect.intent, let parsed, Self.kind(parsed.intent) != intent {
-            problems.append("намерение \(parsed.intent), ждали \(intent.rawValue)")
+            problems.append("intent \(parsed.intent), expected \(intent.rawValue)")
         }
         let needsTask = expect.conversation != nil || expect.runs != nil || !expect.instructionHas.isEmpty || !expect.instructionLacks.isEmpty
-        if needsTask, task == nil { problems.append("задача не создана") }
+        if needsTask, task == nil { problems.append("no task was created") }
         if let task {
             let instruction = task.instruction.lowercased()
             for word in expect.instructionHas where !instruction.contains(word.lowercased()) {
-                problems.append("в задаче «\(task.instruction)» нет «\(word)»")
+                problems.append("the task “\(task.instruction)” lacks “\(word)”")
             }
             for word in expect.instructionLacks where instruction.contains(word.lowercased()) {
-                problems.append("в задаче «\(task.instruction)» лишнее «\(word)»")
+                problems.append("the task “\(task.instruction)” has an extra “\(word)”")
             }
             switch expect.conversation {
             case .new?:
-                if conversationsBefore.contains(task.conversationId) { problems.append("продолжен старый разговор, ждали новый") }
+                if conversationsBefore.contains(task.conversationId) { problems.append("an old conversation went on, expected a new one") }
             case .sameAs(let other)?:
                 let otherConversation = stepTasks[other].flatMap { model.orchestrator.tasks[$0]?.conversationId }
-                if task.conversationId != otherConversation { problems.append("другой разговор, ждали тот же, что на шаге \(other)") }
+                if task.conversationId != otherConversation { problems.append("another conversation, expected the one of step \(other)") }
             case nil: break
             }
             switch expect.runs {
@@ -256,10 +260,10 @@ final class ScenarioHarness {
                     let status = self.model.orchestrator.tasks[task.id]?.status
                     return status == .running || status == .needsApproval || status?.isTerminal == true
                 }
-                if !started { problems.append("задача ждёт в очереди, ждали параллельный запуск") }
+                if !started { problems.append("the task waits in the queue, expected a parallel start") }
             case .queued?:
                 try? await Task.sleep(for: .milliseconds(300))
-                if model.orchestrator.tasks[task.id]?.status != .queued { problems.append("задача не в очереди") }
+                if model.orchestrator.tasks[task.id]?.status != .queued { problems.append("the task is not queued") }
             case nil: break
             }
         }

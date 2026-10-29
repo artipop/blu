@@ -34,7 +34,7 @@ final class AppModel {
     private(set) var clarification: PendingClarification?
     var expandedProjectId: UUID?
     private(set) var storageError: String?
-    private(set) var syncStatus: CloudSync.Status = .disabled("не запущен")
+    private(set) var syncStatus: CloudSync.Status = .disabled(String(localized: "not started"))
 
     var reduceMotion: Bool { didSet { defaults.set(reduceMotion, forKey: "reduceMotion") } }
     var soundsEnabled: Bool { didSet { defaults.set(soundsEnabled, forKey: "soundsEnabled") } }
@@ -56,7 +56,7 @@ final class AppModel {
     /// The voice request (delegation id) that last addressed each project: its results are reported under it.
     @ObservationIgnored private var voiceRequests: [UUID: String] = [:]
     /// Where the blobs are on screen right now: centers as fractions of the screen (0…1 from the left and from the
-    /// top), for "левый верхний, …" (D30).
+    /// top), for "top left, …" (D30).
     /// Floating windows take precedence over the main window's canvas.
     @ObservationIgnored var floatingPositions: (() -> [UUID: CGPoint])?
     @ObservationIgnored var canvasPositions: (() -> [UUID: CGPoint])?
@@ -114,7 +114,7 @@ final class AppModel {
             prompts.attach(store)
             let model = AppModel(projectStore: store, taskStore: store, registry: registry, parser: parser,
                                  workspaces: GitWorktrees(), voice: voice, prompts: prompts)
-            model.storageError = "База недоступна, данные не сохранятся: \(error.localizedDescription)"
+            model.storageError = String(localized: "The database is unavailable, data won't be saved: \(error.localizedDescription)")
             model.load(seedIfEmpty: true)
             return model
         }
@@ -129,7 +129,7 @@ final class AppModel {
                 projects = try projectStore.loadProjects()
             }
         } catch {
-            storageError = "Не удалось загрузить проекты: \(error.localizedDescription)"
+            storageError = String(localized: "Couldn't load the projects: \(error.localizedDescription)")
         }
         orchestrator.restore()
         for project in projects {
@@ -139,11 +139,11 @@ final class AppModel {
 
     static func seedProjects() -> [Project] {
         [
-            Project(name: "LEDFIT", color: .blue, aliases: ["ледфит", "лед фит"], sortIndex: 0),
-            Project(name: "Портфолио", color: .red, aliases: ["сайт"], sortIndex: 1),
-            Project(name: "Бот", color: .green, aliases: ["телеграм бот"], sortIndex: 2),
-            Project(name: "Блог", color: .yellow, aliases: [], sortIndex: 3),
-            Project(name: "Лендинг", color: .purple, aliases: ["промо"], sortIndex: 4),
+            Project(name: "LEDFIT", color: .blue, aliases: ["led fit"], sortIndex: 0),
+            Project(name: "Portfolio", color: .red, aliases: ["site"], sortIndex: 1),
+            Project(name: "Bot", color: .green, aliases: ["telegram bot"], sortIndex: 2),
+            Project(name: "Blog", color: .yellow, aliases: [], sortIndex: 3),
+            Project(name: "Landing", color: .purple, aliases: ["promo"], sortIndex: 4),
         ]
     }
 
@@ -164,7 +164,7 @@ final class AppModel {
             blobStates[project.id] = .idle
         }
         do { try projectStore.upsert(project) } catch {
-            storageError = "Не удалось сохранить проект: \(error.localizedDescription)"
+            storageError = String(localized: "Couldn't save the project: \(error.localizedDescription)")
         }
         voice.note(projectListNote(), delegationId: nil)
     }
@@ -198,7 +198,7 @@ final class AppModel {
                 }
             }
         } catch {
-            storageError = "Не удалось сохранить ключ MCP: \(error.localizedDescription)"
+            storageError = String(localized: "Couldn't save the MCP key: \(error.localizedDescription)")
         }
     }
 
@@ -213,7 +213,7 @@ final class AppModel {
         blobStates[projectId] = nil
         if expandedProjectId == projectId { expandedProjectId = nil }
         do { try projectStore.deleteProject(id: projectId) } catch {
-            storageError = "Не удалось удалить проект: \(error.localizedDescription)"
+            storageError = String(localized: "Couldn't delete the project: \(error.localizedDescription)")
         }
         voiceRequests[projectId] = nil
         voice.note(projectListNote(), delegationId: nil)
@@ -248,12 +248,14 @@ final class AppModel {
         return BlobColor.allCases.min { counts[$0, default: 0] < counts[$1, default: 0] } ?? .blue
     }
 
-    /// Whether the name is still the one the blob got from its color ("Оранжевый", "Оранжевый 2").
+    /// Whether the name is still the one the blob got from its color ("Orange", "Orange 2"), in any of the app's
+    /// languages: the blob may have been named before the language changed.
     static func hasTemporaryName(_ project: Project) -> Bool {
-        let base = project.color.displayName
-        guard project.name.hasPrefix(base) else { return false }
-        let rest = project.name.dropFirst(base.count)
-        return rest.isEmpty || (rest.first == " " && Int(rest.dropFirst()) != nil)
+        project.color.namesInAllLanguages.contains { base in
+            guard project.name.hasPrefix(base) else { return false }
+            let rest = project.name.dropFirst(base.count)
+            return rest.isEmpty || (rest.first == " " && Int(rest.dropFirst()) != nil)
+        }
     }
 
     /// A folder dropped on a blob: the main folder if there is none yet, otherwise a linked one. A blob with
@@ -262,24 +264,25 @@ final class AppModel {
         guard var project = project(projectId) else { return }
         let url = url.standardizedFileURL
         guard !project.folders.contains(where: { $0.standardizedFileURL == url }) else {
-            say(.project(projectId), "Эта папка уже в проекте")
+            say(.project(projectId), String(localized: "This folder is already in the project"))
             return
         }
         if project.rootURL == nil {
             project.rootURL = url
             if Self.hasTemporaryName(project) { project.name = url.lastPathComponent }
             save(project)
-            say(.project(projectId), "Работаю в папке «\(url.lastPathComponent)»")
+            say(.project(projectId), String(localized: "Working in the folder “\(url.lastPathComponent)”"))
         } else {
             project.folders.append(url)
             save(project)
-            say(.project(projectId), "Связанная папка «\(url.lastPathComponent)» добавлена")
+            say(.project(projectId), String(localized: "Linked folder “\(url.lastPathComponent)” added"))
         }
     }
 
     private func projectListNote() -> VoiceEvent {
         var event = VoiceEvent(.projectsChanged)
-        event.projects = projects.map { .init(name: $0.name, color: $0.color.displayName.lowercased()) }
+        let language = VoiceLanguage.current(defaults)
+        event.projects = projects.map { .init(name: $0.name, color: $0.color.name(inLanguage: language).lowercased()) }
         return event
     }
 
@@ -289,9 +292,9 @@ final class AppModel {
         let terms = Set(([project.name] + project.aliases).map(TextNormalizer.normalizePhrase).filter { !$0.isEmpty })
         for other in projects where other.id != project.id {
             let otherTerms = Set(([other.name] + other.aliases).map(TextNormalizer.normalizePhrase))
-            for term in terms.intersection(otherTerms) { result.append("«\(term)» уже используется в «\(other.name)»") }
+            for term in terms.intersection(otherTerms) { result.append(String(localized: "“\(term)” is already used by “\(other.name)”")) }
             if other.color == project.color {
-                result.append("Цвет «\(project.color.displayName)» уже у «\(other.name)» — по цвету будет переспрашивать")
+                result.append(String(localized: "“\(other.name)” is \(project.color.displayName.lowercased()) too: addressing by color will ask which one"))
             }
         }
         return result
@@ -317,7 +320,7 @@ final class AppModel {
         do {
             parsed = try await parser.parse(text, scene: scene)
         } catch {
-            say(.system, "Не удалось разобрать команду: \(error.localizedDescription)")
+            say(.system, String(localized: "Couldn't parse the command: \(error.localizedDescription)"))
             return
         }
         let names = parsed.projectIds.compactMap { project($0)?.name }.joined(separator: ", ")
@@ -332,17 +335,17 @@ final class AppModel {
             clarification = nil
             let created = createBlob(named: name)
             say(.project(created.id), Self.hasTemporaryName(created)
-                ? "Я новое пятно, «\(created.name)». Перетащите на меня папку проекта"
-                : "Я «\(created.name)». Перетащите на меня папку проекта")
+                ? String(localized: "I'm a new blob, “\(created.name)”. Drop a project folder on me")
+                : String(localized: "I'm “\(created.name)”. Drop a project folder on me"))
             return
         case .stopSpeaking where ids.count != 1:
-            // "Замолчи" on its own is for the voice, whoever is talking. It never cancels a task.
+            // "Be quiet" on its own is for the voice, whoever is talking. It never cancels a task.
             voice.stopSpeaking()
             silenced = true
-            say(.system, "Молчу. Работа продолжается")
+            say(.system, String(localized: "Quiet. The work goes on"))
             return
         case .unclear:
-            say(.system, parsed.question ?? "Не понял, что сделать")
+            say(.system, parsed.question ?? String(localized: "I didn't get what to do"))
             return
         default:
             break
@@ -352,12 +355,13 @@ final class AppModel {
             // Several projects fit: ask, never pick one. A bare answer keeps the command that waits.
             let intent = parsed.intent == .attention ? (clarification?.intent ?? .attention) : parsed.intent
             clarification = PendingClarification(candidates: ids, intent: intent)
-            let names = ids.compactMap { project($0)?.name }.joined(separator: " или ")
-            say(.system, parsed.question ?? "Это \(names)?")
+            let names = ids.compactMap { project($0)?.name }.formatted(.list(type: .or))
+            say(.system, parsed.question ?? String(localized: "Is it \(names)?"))
             return
         }
         guard let id = ids.first else {
-            say(.system, parsed.question ?? "Не понял, к какому проекту это. Назовите его: имя, цвет или место на экране")
+            say(.system, parsed.question
+                ?? String(localized: "I didn't get which project this is for. Name it: by name, color or place on the screen"))
             return
         }
         var intent = parsed.intent
@@ -409,7 +413,7 @@ final class AppModel {
         }
         return CommandScene(blobs: blobs, lastAddressed: last,
                             clarification: clarification.map { ($0.candidates, Self.describe($0.intent)) },
-                            recent: recent)
+                            recent: recent, userLanguage: VoiceLanguage.current(defaults))
     }
 
     /// The end of a finished task's answer when the agent asked the user something.
@@ -419,18 +423,19 @@ final class AppModel {
         return VoicePrompt.speakable(String(tail), limit: 400)
     }
 
+    /// The waiting command as data for the parser (D38): English, never localized.
     private static func describe(_ intent: CommandIntent) -> String {
         switch intent {
-        case .instruct(let text): "задача: \(text)"
-        case .refine(let text): "уточнение: \(text)"
-        case .cancelTask: "отменить задачу"
-        case .stopSpeaking: "замолчать"
-        case .showResult: "показать результат"
-        case .collapse: "свернуть"
-        case .status: "статус"
-        case .attention: "просто позвали"
-        case .newBlob: "новое пятно"
-        case .unclear: "непонятно"
+        case .instruct(let text): "task: \(text)"
+        case .refine(let text): "refinement: \(text)"
+        case .cancelTask: "cancel the task"
+        case .stopSpeaking: "be quiet"
+        case .showResult: "show the result"
+        case .collapse: "collapse"
+        case .status: "status"
+        case .attention: "just called"
+        case .newBlob: "new blob"
+        case .unclear: "unclear"
         }
     }
 
@@ -445,7 +450,7 @@ final class AppModel {
 
         switch intent {
         case .attention, .newBlob, .unclear:
-            say(.project(projectId), "Слушаю")
+            say(.project(projectId), String(localized: "Listening"))
         case .instruct(let instruction):
             report(projectId, orchestrator.submit(projectId: projectId, instruction: instruction, utteranceId: utteranceId,
                                                   conversation: conversation))
@@ -454,21 +459,21 @@ final class AppModel {
                                                   conversation: conversation))
         case .cancelTask:
             if orchestrator.cancel(projectId: projectId, conversation: conversation) != nil {
-                say(.project(projectId), "Останавливаю задачу")
+                say(.project(projectId), String(localized: "Stopping the task"))
             } else {
-                say(.project(projectId), "Сейчас нечего останавливать")
+                say(.project(projectId), String(localized: "Nothing to stop right now"))
             }
         case .stopSpeaking:
             voice.stopSpeaking()
             silenced = true
-            say(.project(projectId), "Молчу. Работа продолжается")
+            say(.project(projectId), String(localized: "Quiet. The work goes on"))
         case .showResult:
             open(projectId)
         case .collapse:
             if expandedProjectId == projectId { expandedProjectId = nil }
         case .status:
             if case .existing(let id) = conversation, let c = orchestrator.conversation(id), let task = c.latest {
-                say(.project(projectId), "«\(c.title)»: " + statusText(task))
+                say(.project(projectId), String(localized: "“\(c.title)”: \(statusText(task))"))
             } else {
                 say(.project(projectId), statusText(for: project))
             }
@@ -482,12 +487,12 @@ final class AppModel {
             say(.project(projectId), Self.startedMessage(for: project(projectId)?.agentKind ?? .mock))
         case .queued:
             acknowledge(projectId)
-            say(.project(projectId), "Принял. Поставил в очередь после текущей задачи")
+            say(.project(projectId), String(localized: "Got it. Queued after the current task"))
         case .refined(_, let revision):
             acknowledge(projectId)
-            say(.project(projectId), "Учёл уточнение (ревизия \(revision))")
+            say(.project(projectId), String(localized: "Took the correction into account (revision \(revision))"))
         case .duplicate:
-            say(.project(projectId), "Эта команда уже принята")
+            say(.project(projectId), String(localized: "This command is already accepted"))
         case .rejected(let reason):
             say(.project(projectId), reason)
             apply(.settle, to: projectId)
@@ -496,32 +501,37 @@ final class AppModel {
 
     static func startedMessage(for kind: AgentKind) -> String {
         switch kind {
-        case .mock: "Принял, начинаю (mock-агент, тестовый режим)"
-        case .codex, .claude: "Принял, передал \(kind.displayName)"
-        case .none: "Принял"
+        case .mock: String(localized: "Got it, starting (mock agent, test mode)")
+        case .codex, .claude: String(localized: "Got it, passed to \(kind.displayName)")
+        case .none: String(localized: "Got it")
         }
     }
 
     func statusText(for project: Project) -> String {
-        guard let task = orchestrator.latestTask(for: project.id) else { return "Задач пока не было" }
+        guard let task = orchestrator.latestTask(for: project.id) else { return String(localized: "No tasks yet") }
         // Several conversations at work: one line each.
         let busy = orchestrator.conversations(for: project.id).filter(\.hasWork)
         if busy.count > 1 {
-            return "Идут разговоры: " + busy.map { "«\($0.title)» — \($0.active?.status.displayName ?? "в очереди")" }
-                .joined(separator: "; ")
+            let lines = busy.map { conversation in
+                let status = (conversation.active?.status ?? .queued).displayName
+                return String(localized: "“\(conversation.title)”: \(status)")
+            }
+            return String(localized: "Conversations in progress: \(lines.joined(separator: "; "))")
         }
         return statusText(task)
     }
 
     func statusText(_ task: AgentTask) -> String {
         switch task.status {
-        case .running: return "Работаю над «\(task.instruction)» (ревизия \(task.revision))"
-        case .needsApproval: return "Жду разрешения для «\(task.instruction)»"
-        case .queued: return "«\(task.instruction)» в очереди"
-        case .completed: return "Готово: «\(task.instruction)». Скажите «покажи результат»"
-        case .failed: return "Ошибка в «\(task.instruction)»: \(task.error ?? "без описания")"
-        case .cancelled: return "Последняя задача отменена"
-        case .draft: return "Черновик задачи"
+        case .running: return String(localized: "Working on “\(task.instruction)” (revision \(task.revision))")
+        case .needsApproval: return String(localized: "Waiting for permission for “\(task.instruction)”")
+        case .queued: return String(localized: "“\(task.instruction)” is queued")
+        case .completed: return String(localized: "Done: “\(task.instruction)”. Say “show the result”")
+        case .failed:
+            let error = task.error ?? String(localized: "no details")
+            return String(localized: "Error in “\(task.instruction)”: \(error)")
+        case .cancelled: return String(localized: "The last task was cancelled")
+        case .draft: return String(localized: "Task draft")
         }
     }
 
@@ -569,13 +579,13 @@ final class AppModel {
         blobStates[projectId] = next
         switch event {
         case .taskCompleted:
-            say(.project(projectId), "Готово. Скажите «покажи результат»")
+            say(.project(projectId), String(localized: "Done. Say “show the result”"))
             speakTaskUpdate(projectId, .taskCompleted)
         case .taskFailed:
-            say(.project(projectId), "Задача завершилась ошибкой")
+            say(.project(projectId), String(localized: "The task failed"))
             speakTaskUpdate(projectId, .taskFailed)
         case .approvalRequested:
-            say(.project(projectId), "Нужно ваше разрешение")
+            say(.project(projectId), String(localized: "I need your permission"))
             speakTaskUpdate(projectId, .approvalNeeded)
         default: break
         }
@@ -594,7 +604,7 @@ final class AppModel {
         case .taskFailed: lastFinished(.failed)
         default: all.last { $0.status == .needsApproval } ?? all.last
         }
-        var event = VoiceEvent(kind, project: project)
+        var event = VoiceEvent(kind, project: project, language: VoiceLanguage.current(defaults))
         if let task {
             event.task = VoicePrompt.clip(task.instruction, 80)
             if orchestrator.conversations(for: projectId).count > 1 {
@@ -667,7 +677,7 @@ extension AppModel: VoiceSessionDelegate {
             switch line.speaker {
             case .user: nil
             case .system: line.text
-            case .project(let id): "\(project(id)?.name ?? "Проект"): \(line.text)"
+            case .project(let id): "\(project(id)?.name ?? String(localized: "Project")): \(line.text)"
             }
         }
         var event = VoiceEvent(.appReply)
@@ -687,6 +697,7 @@ extension AppModel: VoiceSessionDelegate {
     func voiceSessionInstructions() -> String {
         var latest: [UUID: AgentTask] = [:]
         for project in projects { latest[project.id] = orchestrator.latestTask(for: project.id) }
-        return VoicePrompt.instructions(projects: projects, tasks: latest, rules: prompts.rules(.voice))
+        return VoicePrompt.instructions(projects: projects, tasks: latest, rules: prompts.rules(.voice),
+                                        userLanguage: VoiceLanguage.current(defaults))
     }
 }

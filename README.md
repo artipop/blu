@@ -1,160 +1,176 @@
 # blu
 
-Нативное macOS-приложение: проекты показаны живыми цветными пятнами, и к любому из них можно обратиться по имени
-или цвету: «Синий, исправь меню», «LEDFIT, покажи результат». ТЗ — версия 0.1 от 28.10.2026.
+A native macOS app: projects are living colored blobs, and you address any of them by name or color: "Blue, fix
+the menu", "LEDFIT, show the result". Spec: version 0.1 of 28.10.2026.
 
-Сейчас готовы **Этапы 0–3**: каркас, хранилище, живые пятна поверх экрана, текстовая и голосовая адресация
-(GPT-Live 1) по имени, цвету и месту на экране, связанные папки и git worktree на задачу, mock-агент и настоящие coding-агенты Codex и Claude через ACP. Встроенный терминал и просмотрщики
-артефактов — следующие этапы.
+**Stages 0–3** are done: the skeleton, storage, living blobs above the screen, text and voice addressing (GPT-Live 1)
+by name, color and place on the screen, linked folders and a git worktree per task, a mock agent and the real
+coding agents Codex and Claude over ACP. A built-in terminal and artifact viewers are the next stages.
 
-## Сборка
+## Build
 
-Требования: macOS 27 на Apple Silicon, Xcode 27.
+Requirements: macOS 27 on Apple Silicon, Xcode 27.
 
 ```sh
-open blu.xcodeproj        # первый раз: ⌘B → «Trust & Enable» для макросов пакетов pointfree
+open blu.xcodeproj        # first time: ⌘B → "Trust & Enable" for the pointfree package macros
 xcodebuild build -scheme blu -destination 'platform=macOS'
-xcodebuild test  -scheme blu -destination 'platform=macOS'
-TEST_RUNNER_BLU_LIVE_AGENTS=1 xcodebuild test -scheme blu -destination 'platform=macOS'   # + живые тесты Codex
+scripts/test.sh           # unit tests and voice scenarios, offline
+TEST_RUNNER_BLU_LIVE_AGENTS=1 xcodebuild test -scheme blu -destination 'platform=macOS'   # + live Codex tests
 ```
 
-Живые тесты по умолчанию выключены: им нужны установленные адаптеры, вход и сеть. `TEST_RUNNER_BLU_LIVE_CLAUDE=1`
-добавляет такой же тест для Claude. `TEST_RUNNER_BLU_LIVE_VOICE=1` гоняет голос против настоящего GPT-Live:
-синтезированные `say` фразы «Синий, сделай меню» и «Красный, сделай футер» должны стать задачами у двух
-проектов. Ключ берётся из `OPENAI_API_KEY` или `.env`.
+Live tests are off by default: they need installed adapters, a login and the network. `TEST_RUNNER_BLU_LIVE_CLAUDE=1`
+adds the same test for Claude. `TEST_RUNNER_BLU_LIVE_VOICE=1` runs the voice against the real GPT-Live: the
+phrases "Синий, сделай меню" and "Красный, сделай футер", synthesized with `say`, must become tasks of two projects.
+The key comes from `OPENAI_API_KEY` or `.env`.
 
-### Профили тестов
+### Test profiles
 
-`scripts/test.sh <профиль>` — живые профили тратят квоту OpenAI или Claude и никогда не входят в обычный прогон:
+`scripts/test.sh <profile>`; live profiles spend OpenAI or Claude quota and are never part of the default run:
 
-| профиль | что гоняет |
+| profile | runs |
 |---|---|
-| `fast` (по умолчанию) | все юнит-тесты и голосовые сценарии из кассет — без сети, ~30 с со сборкой |
-| `scenarios` | только голосовые сценарии из кассет |
-| `parser` | сценарии и проверки разбора против настоящей модели OpenAI |
-| `record` | как `parser`, и ответы модели перезаписывают кассеты `bluTests/Scenarios/Cassettes/*.json` |
-| `claude` | сценарии с пометкой `realAgent` с настоящим Claude по ACP во временном git-репозитории |
-| `live` | всё живое сразу: разбор, голос, агенты |
+| `fast` (default) | all unit tests and the voice scenarios replayed from cassettes — offline, ~30 s with the build |
+| `scenarios` | only the voice scenarios, replayed |
+| `parser` | scenarios and parser checks against the real OpenAI model |
+| `record` | like `parser`, and the model's answers rewrite the cassettes `bluTests/Scenarios/Cassettes/*.json` |
+| `claude` | scenarios marked `realAgent` with the real Claude over ACP in a throwaway git repository |
+| `live` | everything live at once: parser, voice, agents |
 
-Голосовые сценарии (`bluTests/Scenarios`) — фразы из настоящих сессий с GPT-Live, слегка подчищенные. Каждая
-идёт в `AppModel` так же, как её отдаёт голос, через настоящий промпт разбора, в оркестратор и к агенту,
-которого тест ведёт сам: задача висит «в работе», пока сценарий не ответит за агента. Проверяется адресат,
-намерение, текст задачи для агента, новый или тот же разговор и запуск параллельно или в очереди. Ответы модели
-записаны в кассеты, поэтому обычный прогон быстрый и одинаковый. После правки промпта — `scripts/test.sh record`.
-Шаг с пометкой `known` — известная проблема из живой сессии: пока она не исправлена, тест зелёный; когда
-исправлена — повторный прогон из кассет сообщает, что пометку пора снять.
+Tests run with an English UI (`-testLanguage en` in `scripts/test.sh`) and check the app's own words in English,
+whatever the system language.
 
-**Правило: код и промпты не подгоняются под тесты.** Приложение и агенты — общего назначения (пока с уклоном в
-разработку и git). Правка должна быть общим правилом, верным для любых проектов и фраз. Никаких слов, названий и
-примеров из сценариев в промптах; пример в промпте — из другой области, только чтобы пояснить правило. Если общее
-правило сценарий не проходит — шаг остаётся `known`, а не промпт обрастает частными случаями.
+Voice scenarios (`bluTests/Scenarios`) are phrases from real GPT-Live sessions, lightly cleaned up. Each goes into
+`AppModel` exactly as the voice hands it over, through the real parsing prompt, into the orchestrator and to an agent
+the test drives itself: the task stays "running" until the scenario answers for the agent. Each step checks the
+addressee, the intent, the task text for the agent, new or the same conversation, and a parallel start or the queue.
+The model's answers are stored in cassettes, so the default run is fast and always the same. After changing a prompt:
+`scripts/test.sh record`. A step marked `known` is a known issue from a live session: while it is not fixed, the test
+stays green; once it is fixed, the replay reports that the mark should go. The sessions so far are Russian; a small
+synthetic English scenario checks the rules and the context outside Russian.
 
-Макросы SQLiteData (StructuredQueries, Perception, Dependencies) нужно один раз одобрить в Xcode. После этого
-`xcodebuild` работает без дополнительных флагов.
+**Rule: code and prompts are never fitted to tests.** The app and its agents are general-purpose (for now skewed
+towards software development and git). A change must be a general rule that holds for any project and phrase. No
+words, names or examples from scenarios in prompts; an example in a prompt comes from another domain and only
+illustrates the rule. If a general rule doesn't pass a scenario, the step stays `known`, and the prompt doesn't grow
+special cases.
 
-Проект в новом JSON-формате `blu.xcodeproj/project.xcproj`. Папки `blu/` и `bluTests/` синхронизируются:
-новый файл попадает в таргет без правки проекта. Подробности о формате — в [docs/DECISIONS.md](docs/DECISIONS.md) (D1).
+The SQLiteData macros (StructuredQueries, Perception, Dependencies) need a one-time approval in Xcode. After that
+`xcodebuild` works without extra flags.
 
-## Как пользоваться
+The project uses the new JSON format `blu.xcodeproj/project.xcproj`. The `blu/` and `bluTests/` folders are
+synchronized: a new file joins its target without editing the project. More about the format in
+[docs/DECISIONS.md](docs/DECISIONS.md) (D1).
 
-- При первом запуске создаются пять демо-проектов: LEDFIT (синий), Портфолио (красный), Бот (зелёный),
-  Блог (жёлтый), Лендинг (фиолетовый).
-- Команды вводятся в поле внизу:
-  - `Синий, сделай меню` — запускает задачу у синего проекта (mock-агент);
-  - `Бот, что у тебя?` — статус;
-  - `Синий, нет, поменяй боковую панель` — уточнение текущей задачи (ревизия +1, новая задача не создаётся);
-  - `Синий, останови задачу` — отмена. `Синий, замолчи` задачу **не** отменяет;
-  - `LEDFIT, покажи результат` — раскрывает пятно в панель результата;
-  - `Лендинг, удали старые файлы` — mock-агент запросит разрешение, чтобы проверить этот путь.
-  - `Левый верхний, сделай меню`, `Тот, что справа, что у тебя?`, `Синий справа, покажи результат` — по месту
-    пятна на экране (после места нужна запятая или «тот, что…», чтобы «верхнее меню поменяй» осталось командой);
-- Если имя, цвет или место подходят нескольким проектам, приложение переспросит и само не выберет. Ответить можно
-  и местом: «правый».
-- Команды разбирает языковая модель OpenAI (тот же ключ, что у голоса; модель — `defaults write org.deffun.blu
-  commandModel gpt-4.1-mini`), поэтому годятся любые падежи и формулировки: «логарифму скажи первое». Без ключа
-  или сети команды не выполняются (D32).
-- Клик по пятну раскрывает его, контекстное меню — редактировать, отменить или удалить.
+## Language
 
-### Плавающие пятна (по умолчанию)
+English is the source language of the app; Russian is the first localization (`blu/Localizable.xcstrings`). The UI
+follows the system language. The voice and the commands have a language of their own: ⌘, → "Voice" → "Voice and
+command language", "Same as system" or a specific one. It goes to the models as `user_language`; the voice answers in
+the language you speak, and a task for an agent is written in the language of the phrase (D38, D39).
 
-Пятна живут прямо на экране, поверх всех программ: каждое — отдельное прозрачное окно. Клик по шару открывает
-результат рядом с ним, шар можно перетащить, правый клик — меню (изменить, отменить задачу, удалить, новое пятно).
-«Новое пятно» сразу появляется под курсором с временным именем по цвету. Рядом — панель с именем и папкой, а
-папку можно просто перетащить из Finder на пятно: первая станет основной (и даст имя), следующие — связанными.
-То же текстом или голосом: «новое пятно», «создай проект Магазин».
-Команды вводятся в строке по **⌥Space** (если сочетание занято — ⌃⌥Space, видно в меню в строке меню). Главное
-окно с общим пространством открывается из меню в строке меню; плавающий режим выключается там же или в
-настройках (D20).
+## How to use
 
-### Голос (GPT-Live)
+- On first launch five demo projects are created: LEDFIT (blue), Portfolio (red), Bot (green), Blog (yellow),
+  Landing (purple).
+- Commands go into the field at the bottom, in any language:
+  - `Blue, make a menu` — starts a task for the blue project (mock agent);
+  - `Bot, what's up?` — status;
+  - `Blue, no, change the sidebar instead` — refines the current task (revision +1, no new task);
+  - `Blue, stop the task` — cancels. `Blue, be quiet` does **not** cancel the task;
+  - `LEDFIT, show the result` — expands the blob into the result panel;
+  - `Landing, delete the old files` — the mock agent asks for permission, to try that path.
+  - `Top left, make a menu`, `The one on the right, what's up?`, `Blue on the right, show the result` — by the
+    blob's place on the screen (in Russian the place needs a comma or "тот, что…" after it, so that "верхнее меню
+    поменяй", "change the top menu", stays a command);
+- If a name, color or place fits several projects, the app asks back and never picks one itself. You can answer with
+  a place too: "the right one".
+- Commands are parsed by an OpenAI language model (the same key as the voice; the model is set with
+  `defaults write org.deffun.blu commandModel gpt-4.1-mini`), so any wording and grammatical case works. Without a
+  key or network, commands don't run (D32).
+- A click on a blob expands it; the context menu edits, cancels or deletes.
 
-1. ⌘, → «Голос»: вставьте ключ OpenAI, он сохранится в связке ключей. При первом включении macOS спросит доступ к
-   микрофону и к ключу (в отладочной сборке — после каждой пересборки, D25).
-2. Включите голос: ⌥⇧Space, кнопка с микрофоном в строке команд или меню в строке меню. Запуск с
-   `-voiceAutoStart YES` включает голос сразу.
-3. Говорите как в тексте: «Синий, сделай меню», «Бот, что у тебя?», «Синий, нет, поменяй боковую панель». Пятно
-   отзывается «уп-уп», модель отвечает голосом, а когда задача закончится — сама скажет итог.
-4. Можно перебивать: модель замолкает, работа агентов продолжается. «Замолчи» глушит голос, «останови задачу»
-   отменяет задачу.
-5. Режим «говорить, удерживая клавишу» в настройках: тогда ⌥⇧Space работает как рация.
+### Floating blobs (default)
 
-Без ключа или сети голос показывает причину, а текстовые команды работают как прежде.
+The blobs live right on the screen, above all apps: each is its own transparent window. A click on the ball opens
+the result next to it. The ball can be dragged; a right click opens the menu (edit, cancel the task, delete, new blob).
+"New blob" appears right under the cursor with a temporary name after its color. Next to it is a panel with the name
+and the folder, and a folder can simply be dropped from Finder onto the blob: the first becomes the main one (and
+gives the name), the next ones become linked. The same works by text or voice: "a new blob", "create a project Shop".
+Commands are typed in the bar on **⌥Space** (if the shortcut is taken, ⌃⌥Space; shown in the menu bar menu). The
+main window with the shared space opens from the menu bar menu; floating mode is turned off there or in the
+settings (D20).
 
-### Настоящие агенты (Codex, Claude)
+### Voice (GPT-Live)
 
-1. Установите адаптеры: `npm i -g @agentclientprotocol/codex-acp @agentclientprotocol/claude-agent-acp`
-   и сами CLI (`codex`, `claude`). Приложение ищет их в PATH интерактивного login-shell, так что nvm и Homebrew
-   подходят.
-2. Войдите один раз в Терминале: `codex login` и/или `claude` (затем `/login`). В редакторе проекта есть кнопка
-   «Войти в Терминале», а также статус адаптера («найден» / «не найден»). Токены приложение не читает.
-3. В редакторе проекта выберите агента и **обязательно папку**: агент работает в ней. Без папки задача сразу
-   завершится ошибкой. «Связанные папки» агент тоже может читать и менять: например, бэкенд рядом с фронтендом.
-   «Сделать основной» меняет, где агент работает.
-4. «Git worktree на каждую задачу» (в новых проектах включено): задача идёт в отдельной копии репозитория на
-   ветке `blu/…`, ваша рабочая копия не меняется. Готовые изменения коммитятся в эту ветку, влить их можно так:
-   `git merge blu/…`. Если изменений нет, копия удаляется сама. В панели результата есть ветка, «Показать в Finder»
-   и «Удалить рабочую копию».
-5. Дальше всё как с mock-агентом: «Синий, поправь README». Ход работы, запросы разрешений («Разрешить» /
-   «Отклонить») и итог видны в панели результата. Изменённые файлы попадают в артефакты.
+1. ⌘, → "Voice": paste the OpenAI key, it is saved in the Keychain. On first use macOS asks for access to the
+   microphone and to the key (in a debug build, after every rebuild, D25).
+2. Turn the voice on: ⌥⇧Space, the microphone button in the command bar or the menu bar menu. Launching with
+   `-voiceAutoStart YES` turns it on at once.
+3. Talk as you would type: "Blue, make a menu", "Bot, what's up?", "Blue, no, change the sidebar instead". The blob
+   answers with an "oop-oop", the model answers by voice, and when the task ends it tells the outcome itself.
+4. You can interrupt: the model stops talking, the agents keep working. "Be quiet" silences the voice, "stop the
+   task" cancels the task.
+5. "Talk while holding a key" mode in the settings: then ⌥⇧Space works like a walkie-talkie.
 
-Каждый проект получает свою сессию агента, так что задачи в разных проектах идут параллельно, а следующая задача
-проекта продолжает тот же разговор (с worktree — нет: у каждой задачи своя папка и новая сессия). Уточнения на ходу через ACP не передаются: они ждут в очереди (D7). Если
-агент ответил, что нужен вход, в панели результата появится кнопка «Войти в Терминале».
+Without a key or network the voice shows the reason, and text commands work as before.
 
-## Архитектура
+### Real agents (Codex, Claude)
+
+1. Install the adapters: `npm i -g @agentclientprotocol/codex-acp @agentclientprotocol/claude-agent-acp`
+   and the CLIs themselves (`codex`, `claude`). The app looks for them in the PATH of an interactive login shell,
+   so nvm and Homebrew work.
+2. Sign in once in Terminal: `codex login` and/or `claude` (then `/login`). The project editor has a "Sign in in
+   Terminal" button and the adapter's status ("found" / "not found"). The app never reads the tokens.
+3. In the project editor pick the agent and **a folder, which is required**: the agent works in it. Without a folder
+   the task fails at once. The agent can also read and change "Linked folders": for example, the backend next to
+   the frontend. "Make it the main one" changes where the agent works.
+4. "A git worktree for every task" (on in new projects): the task runs in a separate copy of the repository on a
+   `blu/…` branch, and your working copy stays as it is. Finished changes are committed to that branch; merge them
+   with `git merge blu/…`. If there are no changes, the copy is removed by itself. The result panel shows the
+   branch, "Show in Finder" and "Remove the working copy".
+5. From there on it is like the mock agent: "Blue, fix the README". The progress, permission requests ("Allow" /
+   "Deny") and the outcome are in the result panel. Changed files become artifacts.
+
+Every project gets its own agent session, so tasks in different projects run in parallel, and the project's next task
+continues the same conversation (not with worktrees: every task has its own folder and a new session). Refinements
+mid-turn are not passed over ACP: they wait in the queue (D7). If the agent answers that a sign-in is needed, the
+result panel shows a "Sign in in Terminal" button.
+
+## Architecture
 
 ```
-Текст / голос (GPT-Live) → ProjectRouter → CommandInterpreter → TaskOrchestrator → AgentAdapter (mock | ACP)
+Text / voice (GPT-Live) → ProjectRouter → CommandInterpreter → TaskOrchestrator → AgentAdapter (mock | ACP)
                                                         │                        │
-                                                   AppModel ← события задач ─────┘
+                                                   AppModel ← task events ───────┘
                                                         │
-                                       BlobStateMachine → пятна (Metal-шейдер)
+                                       BlobStateMachine → blobs (Metal shader)
 ```
 
-| Папка | Что внутри |
+| Folder | What's inside |
 |---|---|
-| `blu/Models` | `Project`, `AgentTask`, `Artifact`, `BlobColor`, состояния и `BlobStateMachine` |
-| `blu/Routing` | `ProjectRouter` (имя → псевдоним → цвет → контекст), `ColorLexicon`, `CommandInterpreter` |
-| `blu/Orchestration` | `TaskOrchestrator`: очередь по проекту, steer или очередь уточнений, отмена, разрешения, восстановление |
-| `blu/Agents` | протокол `AgentAdapter`, `AgentRegistry`, `MockAgentAdapter`, `ACPAgentAdapter` (Codex/Claude), `AgentLogin` |
-| `blu/Agents/ACP` | ACP-клиент из savoia: JSON-RPC по stdio, типы протокола, запуск процесса агента |
-| `blu/Persistence` | SQLiteData (GRDB): схема по правилам CloudKit, `DatabaseStore`, `CloudSync` |
-| `blu/Voice` | `GPTLiveVoiceSession` (WebSocket, делегации, перебивание, переподключение), протокол GPT-Live, звук с эхоподавлением, ключ в связке ключей, промпт, «уп-уп» |
-| `blu/Floating` | плавающие окна пятен, панель результата рядом с пятном, строка команд, горячая клавиша |
-| `blu/UI`, `blu/Shaders` | пространство пятен, один шейдер на весь холст, панель результата, редактор проекта |
-| `bluTests` | тесты маршрутизации, интентов, состояний, хранения, оркестратора; ACP-адаптер против фейкового агента на python; живые тесты (выключены по умолчанию) |
+| `blu/Models` | `Project`, `AgentTask`, `Artifact`, `BlobColor`, states and `BlobStateMachine` |
+| `blu/Routing` | `ProjectRouter` (name → alias → color → context), `ColorLexicon`, `CommandInterpreter` |
+| `blu/Orchestration` | `TaskOrchestrator`: a queue per project, steering or a queue of refinements, cancel, permissions, restore |
+| `blu/Agents` | the `AgentAdapter` protocol, `AgentRegistry`, `MockAgentAdapter`, `ACPAgentAdapter` (Codex/Claude), `AgentLogin` |
+| `blu/Agents/ACP` | the ACP client from savoia: JSON-RPC over stdio, protocol types, launching the agent process |
+| `blu/Persistence` | SQLiteData (GRDB): a schema by the CloudKit rules, `DatabaseStore`, `CloudSync` |
+| `blu/Voice` | `GPTLiveVoiceSession` (WebSocket, delegations, interruption, reconnecting), the GPT-Live protocol, audio with echo cancellation, the key in the Keychain, the prompt, "oop-oop" |
+| `blu/Floating` | floating blob windows, the result panel next to a blob, the command bar, the hotkey |
+| `blu/UI`, `blu/Shaders` | the blob space, one shader for the whole canvas, the result panel, the project editor |
+| `bluTests` | tests of routing, intents, states, storage, the orchestrator; the ACP adapter against a fake agent in Python; live tests (off by default) |
 
-Данные лежат в `~/Library/Application Support/blu/blobs.sqlite` (до переименования — `VoiceBlobs`, папка переезжает сама при первом запуске). Аудио не сохраняется.
-Синк через CloudKit (таблица `projects`) включается, только если приложение подписано с iCloud-контейнером (D5, D6).
+Data lives in `~/Library/Application Support/blu/blobs.sqlite` (before the rename, `VoiceBlobs`; the folder moves by
+itself on first launch). Audio is never saved. CloudKit sync (the `projects` table) turns on only if the app is
+signed with an iCloud container (D5, D6).
 
-Все архитектурные решения — в [docs/DECISIONS.md](docs/DECISIONS.md).
+All architecture decisions are in [docs/DECISIONS.md](docs/DECISIONS.md).
 
-## Дальнейшие этапы
+## Next stages
 
-| Этап | Что | Заметки |
+| Stage | What | Notes |
 |---|---|---|
-| ✓ 2 | Настоящие агенты | Готово: ACP (`codex-acp`, `claude-agent-acp`), вход через Терминал (D13–D19). Дальше — адаптер `codex app-server` со steer (D7) |
-| ✓ 3 | Голос | Готово: GPT-Live 1, client delegation, перебивание, push-to-talk, «уп-уп», ключ в связке ключей (D21–D26). Дальше — интенсивность звука в шейдер пятна |
-| 4 | Артефакты | WKWebView с настраиваемой командой dev-сервера, просмотрщик картинок, диффы |
-| 5 | Терминал | эксперимент с libghostty; до этого — системный Терминал |
-| — | Синк | команда разработчика + capability iCloud → `SyncEngine` для `projects` |
+| ✓ 2 | Real agents | Done: ACP (`codex-acp`, `claude-agent-acp`), sign-in through Terminal (D13–D19). Next: a `codex app-server` adapter with steering (D7) |
+| ✓ 3 | Voice | Done: GPT-Live 1, client delegation, interruption, push-to-talk, "oop-oop", the key in the Keychain (D21–D26). Next: sound intensity into the blob shader |
+| 4 | Artifacts | WKWebView with a configurable dev server command, an image viewer, diffs |
+| 5 | Terminal | an experiment with libghostty; until then, the system Terminal |
+| — | Sync | a developer team + the iCloud capability → `SyncEngine` for `projects` |

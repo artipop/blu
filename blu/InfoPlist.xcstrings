@@ -1,0 +1,19 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "CFBundleDisplayName" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "new", "value" : "blu" } }
+      }
+    },
+    "NSMicrophoneUsageDescription" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "new", "value" : "The microphone lets you talk to your projects. Audio goes to GPT-Live only while the voice is on and is never saved." } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Микрофон нужен, чтобы говорить с проектами голосом. Аудио передаётся в GPT-Live только пока включён голосовой режим и нигде не сохраняется." } }
+      }
+    }
+  },
+  "version" : "1.0"
+}

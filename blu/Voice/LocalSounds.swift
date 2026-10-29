@@ -1,9 +1,9 @@
 import AppKit
 
-/// Short prepared samples for instant feedback, independent from the voice model's audio (ТЗ §5).
+/// Short prepared samples for instant feedback, independent from the voice model's audio (spec §5).
 @MainActor
 enum LocalSounds {
-    /// "Уп-уп": a blob heard that it was called.
+    /// "Oop-oop": a blob heard that it was called.
     case upup
 
     private static var cache: [String: NSSound] = [:]

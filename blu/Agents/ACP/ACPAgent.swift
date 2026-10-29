@@ -25,7 +25,7 @@ nonisolated struct ACPAgentDefinition: Hashable, Sendable {
 
     /// Claude Code via `claude-agent-acp` (uses the local `claude` login).
     static let claude = ACPAgentDefinition(name: "Claude", command: "claude-agent-acp", loginCommand: "claude",
-                                           loginHint: "затем /login")
+                                           loginHint: String(localized: "then /login"))
 
     static func builtIn(_ kind: AgentKind) -> ACPAgentDefinition? {
         switch kind {

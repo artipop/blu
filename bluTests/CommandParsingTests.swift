@@ -109,7 +109,7 @@ struct LiveCommandParsingTests {
 
     @Test(.enabled(if: enabled), .timeLimit(.minutes(2)))
     func realTranscripts() async throws {
-        let key = try #require(LiveVoice.apiKey(), "Нет ключа: OPENAI_API_KEY или .env")
+        let key = try #require(LiveVoice.apiKey(), "No key: OPENAI_API_KEY or .env")
         let parser = ModelCommandParser(model: OpenAIResponsesModel(model: OpenAIResponsesModel.defaultModel,
                                                                     secrets: InMemorySecretStore(key)))
         let s = CommandParsingTests()

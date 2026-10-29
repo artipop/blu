@@ -8,6 +8,7 @@
     "development": "en",
     "supported": [
       "Base",
+      "ru",
     ],
   },
   "packages": [
@@ -62,7 +63,7 @@
         "GENERATE_INFOPLIST_FILE": "YES",
         "INFOPLIST_KEY_CFBundleDisplayName": "blu",
         "INFOPLIST_KEY_NSHumanReadableCopyright": "",
-        "INFOPLIST_KEY_NSMicrophoneUsageDescription": "Микрофон нужен, чтобы говорить с проектами голосом. Аудио передаётся в GPT-Live только пока включён голосовой режим и нигде не сохраняется.",
+        "INFOPLIST_KEY_NSMicrophoneUsageDescription": "The microphone lets you talk to your projects. Audio goes to GPT-Live only while the voice is on and is never saved.",
         "LD_RUNPATH_SEARCH_PATHS": [
           "$(inherited)",
           "@executable_path/../Frameworks",
