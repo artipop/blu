@@ -89,6 +89,7 @@ final class FloatingBlobsController: NSObject {
     private func start() {
         guard displayLink == nil else { return }
         registerHotKey()
+        model.floatingPositions = { [weak self] in self?.blobCenters() ?? [:] }
         syncPanels()
         let link = (NSScreen.main ?? NSScreen.screens.first)?.displayLink(target: self, selector: #selector(tick))
         link?.add(to: .main, forMode: .common)
@@ -98,6 +99,7 @@ final class FloatingBlobsController: NSObject {
     private func stop() {
         displayLink?.invalidate()
         displayLink = nil
+        model.floatingPositions = nil
         for panel in panels.values { panel.orderOut(nil) }
         panels = [:]
         closeResultPanel()
@@ -202,6 +204,16 @@ final class FloatingBlobsController: NSObject {
             if panel.ignoresMouseEvents != ignore { panel.ignoresMouseEvents = ignore }
         }
         hovered = newHovered
+    }
+
+    /// Blob centers on screen, y down (AppKit is y up): for addressing by position.
+    private func blobCenters() -> [UUID: CGPoint] {
+        var result: [UUID: CGPoint] = [:]
+        for (id, panel) in panels where panel.isVisible {
+            let home = animator.frames[id] ?? Self.blobHome
+            result[id] = CGPoint(x: panel.frame.minX + home.center.x, y: -(panel.frame.maxY - home.center.y))
+        }
+        return result
     }
 
     private static func originKey(_ id: UUID) -> String { "floatingBlobOrigin.\(id.uuidString)" }

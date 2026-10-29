@@ -48,6 +48,25 @@ struct AppModelTests {
         #expect(model.blobState(ledfit.id) == .idle)
     }
 
+    @Test func blobsAddressedByPositionAndClarifiedByPosition() async throws {
+        let blog = Project(name: "Блог", color: .blue, sortIndex: 2)
+        let model = try makeModel(projects: [ledfit, portfolio, blog])
+        // Floating windows win over the main window's canvas.
+        model.canvasPositions = { [:] }
+        model.floatingPositions = { [ledfit.id: CGPoint(x: 100, y: 100), portfolio.id: CGPoint(x: 500, y: 600),
+                                     blog.id: CGPoint(x: 900, y: 100)] }
+
+        model.handleCommand("Нижний, сделай футер")
+        #expect(model.orchestrator.latestTask(for: portfolio.id)?.instruction == "сделай футер")
+
+        model.handleCommand("Синий, сделай меню")
+        #expect(model.clarification?.candidates == [ledfit.id, blog.id])
+        model.handleCommand("правый")
+        #expect(model.clarification == nil)
+        #expect(model.orchestrator.latestTask(for: blog.id)?.instruction == "сделай меню")
+        #expect(model.orchestrator.latestTask(for: ledfit.id) == nil)
+    }
+
     @Test func contextCarriesToNextCommand() async throws {
         let model = try makeModel()
         model.handleCommand("Красный")

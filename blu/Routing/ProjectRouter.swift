@@ -1,7 +1,8 @@
+import CoreGraphics
 import Foundation
 
 nonisolated enum RouteMatchKind: String, Sendable, Equatable {
-    case name, alias, color, context
+    case name, alias, color, position, context
 }
 
 nonisolated struct AddressContext: Sendable, Equatable {
@@ -32,7 +33,9 @@ nonisolated struct ProjectRouter: Sendable {
         self.contextWindow = contextWindow
     }
 
-    func route(_ text: String, projects: [Project], context: AddressContext? = nil, now: Date = Date()) -> RouteResult {
+    /// `positions` are blob centers on screen (points, y down), for "левый верхний, …" (D30).
+    func route(_ text: String, projects: [Project], context: AddressContext? = nil,
+               positions: [UUID: CGPoint] = [:], now: Date = Date()) -> RouteResult {
         let rawWords = TextNormalizer.words(text)
         guard !rawWords.isEmpty else { return .empty }
 
@@ -60,7 +63,19 @@ nonisolated struct ProjectRouter: Sendable {
             }
         }
 
-        // 2. Color word.
+        // 2. Position on screen, possibly with a color: "левый верхний", "тот, что справа", "синий справа".
+        if let address = PositionLexicon.parseAddress(words) {
+            let pool = projects.filter { address.color == nil || $0.color == address.color }
+            let placed = positions.filter { id, _ in pool.contains { $0.id == id } }
+            let best = address.position.best(among: placed)
+            if !best.isEmpty {
+                let ordered = pool.map(\.id).filter(best.contains)
+                return result(ordered.map { ($0, RouteMatchKind.position) },
+                              command: remainder(text, afterWords: start + address.wordCount), term: address.term)
+            }
+        }
+
+        // 3. Color word.
         if let color = ColorLexicon.color(for: String(words[0])) {
             let hits = projects.filter { $0.color == color }.map { ($0.id, RouteMatchKind.color) }
             if !hits.isEmpty {
@@ -68,7 +83,7 @@ nonisolated struct ProjectRouter: Sendable {
             }
         }
 
-        // 3. Fresh context from the previous address.
+        // 4. Fresh context from the previous address.
         let command = text.trimmingCharacters(in: .whitespacesAndNewlines)
         if let context, now.timeIntervalSince(context.at) <= contextWindow,
            projects.contains(where: { $0.id == context.projectId }) {

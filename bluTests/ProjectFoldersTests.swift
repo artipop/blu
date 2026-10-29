@@ -1,0 +1,283 @@
+import Foundation
+import SQLiteData
+import Testing
+@testable import blu
+
+/// Project folders in storage and the v1 → v2 migration (D28), task workspaces in storage (D29).
+@Suite("Project folders")
+struct ProjectFoldersTests {
+    private func url(_ path: String) -> URL { URL(fileURLWithPath: path, isDirectory: true) }
+
+    @Test func rootURLIsTheFirstFolder() {
+        var project = Project(name: "A", color: .blue, rootURL: url("/a"), folders: [url("/b"), url("/a")])
+        #expect(project.folders == [url("/a"), url("/b")])
+        #expect(project.linkedFolders == [url("/b")])
+        project.rootURL = url("/b")
+        #expect(project.folders == [url("/b"), url("/a")])
+        project.rootURL = nil
+        #expect(project.folders == [url("/a")])
+    }
+
+    @Test func foldersRoundTripInOrder() throws {
+        let store = try DatabaseStore.inMemory()
+        var project = Project(name: "A", color: .blue, folders: [url("/main"), url("/linked/one"), url("/linked/two")],
+                              createdAt: fixedDate(), updatedAt: fixedDate())
+        try store.upsert(project)
+        #expect(try store.loadProjects() == [project])
+
+        project.folders = [url("/linked/two"), url("/main")]
+        try store.upsert(project)
+        #expect(try store.loadProjects().first?.folders == [url("/linked/two"), url("/main")])
+
+        try store.deleteProject(id: project.id)
+        let left = try store.database.read { db in try ProjectFolderRecord.fetchAll(db) }
+        #expect(left.isEmpty)
+    }
+
+    @Test func worktreeSettingDecodesFromOlderJSON() throws {
+        let old = try JSONDecoder().decode(ProjectSettings.self, from: Data(#"{"previewCommand":"npm run dev"}"#.utf8))
+        #expect(old == ProjectSettings(previewCommand: "npm run dev", worktreePerTask: false))
+        let new = try JSONDecoder().decode(ProjectSettings.self, from: JSONEncoder().encode(ProjectSettings(worktreePerTask: true)))
+        #expect(new.worktreePerTask)
+    }
+
+    @Test func v1FolderBecomesMainFolder() throws {
+        let database = try DatabaseQueue()
+        try AppDatabase.migrate(database, upTo: AppDatabase.v1)
+        let withFolder = UUID(), without = UUID()
+        try database.write { db in
+            for (id, name) in [(withFolder, "A"), (without, "B")] {
+                try db.execute(sql: """
+                    INSERT INTO projects (id, name, createdAt, updatedAt) VALUES (?, ?, '2026-10-01 00:00:00.000', '2026-10-01 00:00:00.000')
+                    """, arguments: [id.uuidString.lowercased(), name])
+            }
+            try db.execute(sql: "INSERT INTO project_locations (id, rootPath) VALUES (?, '/Users/me/a')",
+                           arguments: [withFolder.uuidString.lowercased()])
+            try db.execute(sql: "INSERT INTO project_locations (id, rootPath) VALUES (?, NULL)",
+                           arguments: [without.uuidString.lowercased()])
+        }
+        try AppDatabase.migrate(database)
+        let projects = try DatabaseStore(database: database).loadProjects()
+        #expect(projects.first { $0.id == withFolder }?.folders == [url("/Users/me/a")])
+        #expect(projects.first { $0.id == without }?.folders == [])
+    }
+
+    @Test func taskWorkspaceRoundTrip() throws {
+        let store = try DatabaseStore.inMemory()
+        var task = AgentTask(projectId: UUID(), instruction: "сделай меню", status: .completed, createdAt: fixedDate())
+        try store.upsert(task)
+        #expect(try store.loadTasks().first?.workspace == nil)
+        task.workspace = TaskWorkspace(repositoryPath: "/r", worktreePath: "/w", workingPath: "/w/app",
+                                       branch: "blu/a-1", baseCommit: "abc", state: .committed, commit: "def")
+        try store.upsert(task)
+        #expect(try store.loadTasks().first?.workspace == task.workspace)
+    }
+}
+
+/// `GitWorktrees` against real temporary repositories.
+@Suite("Git worktrees")
+struct GitWorktreesTests {
+    let git = GitRunner(environment: { ProcessInfo.processInfo.environment })
+
+    private func makeRepository(_ name: String = "repo") async throws -> URL {
+        let dir = try makeTempDirectory(name)
+        for args in [["init", "-q", "-b", "main"], ["config", "user.email", "test@example.com"],
+                     ["config", "user.name", "Test"], ["config", "commit.gpgsign", "false"]] {
+            _ = try await git.output(args, in: dir)
+        }
+        try "hello\n".write(to: dir.appendingPathComponent("README.md"), atomically: true, encoding: .utf8)
+        _ = try await git.output(["add", "-A"], in: dir)
+        _ = try await git.output(["commit", "-q", "-m", "init"], in: dir)
+        return dir
+    }
+
+    private func worktrees() throws -> GitWorktrees {
+        GitWorktrees(root: try makeTempDirectory("worktrees"), git: git)
+    }
+
+    private func project(_ dir: URL, worktree: Bool = true) -> Project {
+        Project(name: "LEDFIT", color: .blue, rootURL: dir, agentKind: .codex,
+                settings: ProjectSettings(worktreePerTask: worktree))
+    }
+
+    @Test func slugs() {
+        #expect(GitWorktrees.slug("Сделай меню!", maxLength: 32) == "sdelaj-menu")
+        #expect(GitWorktrees.slug("Портфолио", maxLength: 32) == "portfolio")
+        #expect(GitWorktrees.slug("  LEDFIT: fix   the header ", maxLength: 32) == "ledfit-fix-the-header")
+        #expect(GitWorktrees.slug("подъезд, мышь", maxLength: 32) == "podezd-mys")
+        #expect(GitWorktrees.slug("очень длинное название задачи для ветки", maxLength: 12) == "ocen-dlinnoe")
+        #expect(GitWorktrees.slug("🙂", maxLength: 12) == "")
+    }
+
+    @Test func committedOnItsBranch() async throws {
+        let repo = try await makeRepository()
+        let worktrees = try worktrees()
+        let taskId = UUID()
+        guard case .worktree(let workspace, let note) = try await worktrees.prepare(
+            project: project(repo), taskId: taskId, instruction: "Сделай меню") else {
+            Issue.record("expected a worktree"); return
+        }
+        #expect(workspace.branch.hasPrefix("blu/ledfit-sdelaj-menu-"))
+        #expect(note?.contains(workspace.branch) == true)
+        #expect(workspace.workingPath == workspace.worktreePath)
+        #expect(FileManager.default.fileExists(atPath: workspace.worktreeURL.appendingPathComponent("README.md").path))
+
+        // The agent edits a file in the worktree; the main folder is untouched.
+        try "menu\n".write(to: workspace.workingURL.appendingPathComponent("menu.txt"), atomically: true, encoding: .utf8)
+        let (done, doneNote) = await worktrees.finish(workspace, status: .completed, instruction: "Сделай меню", taskId: taskId)
+        #expect(done.state == .committed)
+        #expect(doneNote == "Изменения закоммичены в ветку \(workspace.branch)")
+        #expect(!FileManager.default.fileExists(atPath: repo.appendingPathComponent("menu.txt").path))
+        let files = try await git.output(["show", "--name-only", "--format=%s", workspace.branch], in: repo)
+        #expect(files == "Сделай меню\n\nmenu.txt")
+        #expect(try await git.output(["rev-parse", workspace.branch], in: repo) == done.commit)
+
+        let removed = try await worktrees.remove(done)
+        #expect(removed.state == .removed)
+        #expect(!FileManager.default.fileExists(atPath: workspace.worktreePath))
+        // The branch with the commit stays.
+        #expect(try await git.output(["branch", "--list", workspace.branch], in: repo).contains(workspace.branch))
+    }
+
+    @Test func nothingChangedLeavesNothingBehind() async throws {
+        let repo = try await makeRepository()
+        let worktrees = try worktrees()
+        guard case .worktree(let workspace, _) = try await worktrees.prepare(
+            project: project(repo), taskId: UUID(), instruction: "проверь") else {
+            Issue.record("expected a worktree"); return
+        }
+        let (done, note) = await worktrees.finish(workspace, status: .completed, instruction: "проверь", taskId: UUID())
+        #expect(done.state == .removed)
+        #expect(note?.hasPrefix("Изменений нет") == true)
+        #expect(!FileManager.default.fileExists(atPath: workspace.worktreePath))
+        #expect(try await git.output(["branch", "--list", workspace.branch], in: repo).isEmpty)
+    }
+
+    @Test func failedTaskKeepsItsChangesUncommitted() async throws {
+        let repo = try await makeRepository()
+        let worktrees = try worktrees()
+        guard case .worktree(let workspace, _) = try await worktrees.prepare(
+            project: project(repo), taskId: UUID(), instruction: "сломай") else {
+            Issue.record("expected a worktree"); return
+        }
+        try "half\n".write(to: workspace.workingURL.appendingPathComponent("half.txt"), atomically: true, encoding: .utf8)
+        let (done, note) = await worktrees.finish(workspace, status: .failed, instruction: "сломай", taskId: UUID())
+        #expect(done.state == .active)
+        #expect(note?.hasPrefix("Рабочая копия оставлена") == true)
+        #expect(FileManager.default.fileExists(atPath: workspace.workingURL.appendingPathComponent("half.txt").path))
+
+        // Removing it drops the changes and the empty branch.
+        _ = try await worktrees.remove(done)
+        #expect(try await git.output(["branch", "--list", workspace.branch], in: repo).isEmpty)
+    }
+
+    @Test func subfolderOfARepositoryKeepsItsPlace() async throws {
+        let repo = try await makeRepository()
+        let app = repo.appendingPathComponent("apps/web", isDirectory: true)
+        try FileManager.default.createDirectory(at: app, withIntermediateDirectories: true)
+        try "x\n".write(to: app.appendingPathComponent("index.html"), atomically: true, encoding: .utf8)
+        _ = try await git.output(["add", "-A"], in: repo)
+        _ = try await git.output(["commit", "-q", "-m", "web"], in: repo)
+        try "local\n".write(to: repo.appendingPathComponent("dirty.txt"), atomically: true, encoding: .utf8)
+
+        guard case .worktree(let workspace, let note) = try await worktrees().prepare(
+            project: project(app), taskId: UUID(), instruction: "x") else {
+            Issue.record("expected a worktree"); return
+        }
+        #expect(workspace.workingPath == workspace.worktreePath + "/apps/web")
+        #expect(FileManager.default.fileExists(atPath: workspace.workingURL.appendingPathComponent("index.html").path))
+        #expect(note?.contains("Незакоммиченные изменения") == true)
+    }
+
+    @Test func noWorktreeWhenOffOrNotARepository() async throws {
+        let worktrees = try worktrees()
+        let repo = try await makeRepository()
+        #expect(try await worktrees.prepare(project: project(repo, worktree: false), taskId: UUID(), instruction: "x")
+                == .direct(note: nil))
+        let plain = try makeTempDirectory("plain")
+        guard case .direct(let note) = try await worktrees.prepare(project: project(plain), taskId: UUID(), instruction: "x")
+        else { Issue.record("expected direct"); return }
+        #expect(note?.contains("не git-репозиторий") == true)
+        let empty = try makeTempDirectory("empty-repo")
+        _ = try await git.output(["init", "-q"], in: empty)
+        guard case .direct(let emptyNote) = try await worktrees.prepare(project: project(empty), taskId: UUID(), instruction: "x")
+        else { Issue.record("expected direct"); return }
+        #expect(emptyNote?.contains("нет коммитов") == true)
+    }
+}
+
+/// Linked folders and worktrees through the real ACP adapter (fake agent). Same serialized suite as the other
+/// adapter tests: one of them kills every agent process.
+extension ACPAgentAdapterTests {
+    @Test func linkedFoldersGoToTheSession() async throws {
+        let (definition, dir) = try FakeACPAgent.definition()
+        let adapter = ACPAgentAdapter(.codex, definition: definition)
+        defer { Task { await adapter.shutdown() } }
+        let one = try makeTempDirectory("linked-one"), two = try makeTempDirectory("linked-two")
+        let missing = URL(fileURLWithPath: "/nonexistent/blu-linked", isDirectory: true)
+
+        func run(_ dirs: [URL], session: String? = nil) async throws -> (String, String?) {
+            let request = AgentTurnRequest(taskId: UUID(), projectId: UUID(), sessionId: session, workingDirectory: dir,
+                                           additionalDirectories: dirs, instruction: "dirs")
+            let events = EventCollector.start(adapter.run(request))
+            #expect(await events.waitFinished())
+            guard case .completed(let summary, _) = await events.last else { Issue.record("expected completed"); return ("", nil) }
+            return (summary, await events.sessionId)
+        }
+
+        // The main folder and missing folders are not sent.
+        let (first, session) = try await run([one, dir, missing, two])
+        #expect(first == "dirs=\(one.path),\(two.path);prompt=dirs")
+        // Same session, folders changed: the session is loaded again with the new list.
+        let (second, sameSession) = try await run([two], session: session)
+        #expect(second == "dirs=\(two.path);prompt=dirs")
+        #expect(sameSession == session)
+    }
+
+    @Test func agentWithoutAdditionalDirectoriesHearsAboutThemInThePrompt() async throws {
+        let (definition, dir) = try FakeACPAgent.definition(extraArguments: ["--no-dirs"])
+        let adapter = ACPAgentAdapter(.claude, definition: definition)
+        defer { Task { await adapter.shutdown() } }
+        let one = try makeTempDirectory("linked-one")
+        let request = AgentTurnRequest(taskId: UUID(), projectId: UUID(), sessionId: nil, workingDirectory: dir,
+                                       additionalDirectories: [one], instruction: "dirs")
+        let events = EventCollector.start(adapter.run(request))
+        #expect(await events.waitFinished())
+        guard case .completed(let summary, _) = await events.last else { Issue.record("expected completed"); return }
+        #expect(summary == "dirs=;prompt=Связанные папки проекта: \(one.path)  dirs")
+    }
+
+    @MainActor @Test func orchestratorRunsTheTaskInAWorktree() async throws {
+        let git = GitRunner(environment: { ProcessInfo.processInfo.environment })
+        let repo = try makeTempDirectory("orc-repo")
+        for args in [["init", "-q"], ["config", "user.email", "t@example.com"], ["config", "user.name", "T"]] {
+            _ = try await git.output(args, in: repo)
+        }
+        try "x\n".write(to: repo.appendingPathComponent("a.txt"), atomically: true, encoding: .utf8)
+        _ = try await git.output(["add", "-A"], in: repo)
+        _ = try await git.output(["commit", "-q", "-m", "init"], in: repo)
+
+        let (definition, _) = try FakeACPAgent.definition()
+        let adapter = ACPAgentAdapter(.codex, definition: definition)
+        defer { Task { await adapter.shutdown() } }
+        let root = try makeTempDirectory("orc-worktrees")
+        let project = Project(name: "Альфа", color: .blue, rootURL: repo, agentKind: .codex,
+                              settings: ProjectSettings(worktreePerTask: true))
+        let store = try DatabaseStore.inMemory()
+        let orchestrator = TaskOrchestrator(store: store, registry: AgentRegistry([adapter]),
+                                            workspaces: GitWorktrees(root: root, git: git))
+        orchestrator.projectLookup = { $0 == project.id ? project : nil }
+
+        let id = try #require(orchestrator.submit(projectId: project.id, instruction: "cwd").taskId)
+        #expect(await waitUntil(timeout: .seconds(10)) {
+            orchestrator.tasks[id]?.status == .completed && orchestrator.tasks[id]?.workspace?.state == .removed
+        })
+        let task = try #require(orchestrator.tasks[id])
+        let workspace = try #require(task.workspace)
+        #expect(task.resultSummary == "cwd=\(workspace.workingPath)")
+        #expect(workspace.worktreePath.hasPrefix(root.path))
+        #expect(task.transcript.contains { $0.text.hasPrefix("Работаю в отдельной рабочей копии") })
+        #expect(task.transcript.contains { $0.text.hasPrefix("Изменений нет") })
+        #expect(try store.loadTasks().first?.workspace?.state == .removed)
+    }
+}

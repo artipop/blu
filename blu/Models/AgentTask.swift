@@ -52,6 +52,8 @@ nonisolated struct AgentTask: Identifiable, Codable, Sendable, Hashable {
     var finishedAt: Date?
     var resultSummary: String?
     var error: String?
+    /// Set when the task runs in its own git worktree.
+    var workspace: TaskWorkspace?
 
     init(
         id: UUID = UUID(),
@@ -66,7 +68,8 @@ nonisolated struct AgentTask: Identifiable, Codable, Sendable, Hashable {
         startedAt: Date? = nil,
         finishedAt: Date? = nil,
         resultSummary: String? = nil,
-        error: String? = nil
+        error: String? = nil,
+        workspace: TaskWorkspace? = nil
     ) {
         self.id = id
         self.projectId = projectId
@@ -81,5 +84,6 @@ nonisolated struct AgentTask: Identifiable, Codable, Sendable, Hashable {
         self.finishedAt = finishedAt
         self.resultSummary = resultSummary
         self.error = error
+        self.workspace = workspace
     }
 }

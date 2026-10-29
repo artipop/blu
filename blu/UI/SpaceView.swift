@@ -52,6 +52,11 @@ struct SpaceView: View {
                     .zIndex(1)
             }
         }
+        .onAppear {
+            let animator = animator
+            model.canvasPositions = { [weak animator] in animator?.frames.mapValues(\.center) ?? [:] }
+        }
+        .onDisappear { model.canvasPositions = nil }
         .onGeometryChange(for: EdgeInsets.self) { $0.safeAreaInsets } action: { topInset = $0.top }
         .onGeometryChange(for: CGSize.self) { $0.size } action: { contentSize = $0 }
         .animation(panelAnimation, value: model.expandedProjectId)

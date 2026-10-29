@@ -14,6 +14,8 @@ nonisolated struct AgentTurnRequest: Sendable {
     /// Reused per project so each project keeps its own agent history.
     var sessionId: String?
     var workingDirectory: URL?
+    /// Linked project folders the agent may also use (D28).
+    var additionalDirectories: [URL] = []
     var instruction: String
 }
 

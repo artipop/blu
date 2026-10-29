@@ -16,18 +16,22 @@ nonisolated final class DatabaseStore: ProjectStore, TaskStore, @unchecked Senda
     func loadProjects() throws -> [Project] {
         try database.read { db in
             let records = try ProjectRecord.order { ($0.sortIndex, $0.createdAt) }.fetchAll(db)
-            let locations = try ProjectLocationRecord.fetchAll(db)
-            let paths = Dictionary(locations.map { ($0.id, $0.rootPath) }, uniquingKeysWith: { a, _ in a })
-            return records.map { $0.project(rootPath: paths[$0.id] ?? nil) }
+            let folders = try ProjectFolderRecord.order { ($0.projectID, $0.sortIndex) }.fetchAll(db)
+            let paths = Dictionary(grouping: folders, by: \.projectID).mapValues { $0.map(\.path) }
+            return records.map { $0.project(folders: paths[$0.id] ?? []) }
         }
     }
 
     func upsert(_ project: Project) throws {
         try database.write { db in
             try ProjectRecord.upsert { ProjectRecord.Draft(ProjectRecord(project)) }.execute(db)
-            try ProjectLocationRecord.upsert {
-                ProjectLocationRecord.Draft(ProjectLocationRecord(id: project.id, rootPath: project.rootURL?.path))
-            }.execute(db)
+            try ProjectFolderRecord.where { $0.projectID.eq(project.id) }.delete().execute(db)
+            for (index, url) in project.folders.enumerated() {
+                try ProjectFolderRecord.insert {
+                    ProjectFolderRecord.Draft(ProjectFolderRecord(id: UUID(), projectID: project.id,
+                                                                  path: url.path, sortIndex: index))
+                }.execute(db)
+            }
         }
     }
 
@@ -35,6 +39,7 @@ nonisolated final class DatabaseStore: ProjectStore, TaskStore, @unchecked Senda
         try database.write { db in
             try ArtifactRecord.where { $0.projectID.eq(id) }.delete().execute(db)
             try TaskRecord.where { $0.projectID.eq(id) }.delete().execute(db)
+            try ProjectFolderRecord.where { $0.projectID.eq(id) }.delete().execute(db)
             try ProjectLocationRecord.where { $0.id.eq(id) }.delete().execute(db)
             try ProjectRecord.where { $0.id.eq(id) }.delete().execute(db)
         }

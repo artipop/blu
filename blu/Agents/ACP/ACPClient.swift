@@ -73,15 +73,17 @@ actor ACPClient {
 
     // MARK: Sessions
 
-    func newSession(cwd: URL) async throws -> String {
-        let request = ACP.NewSessionRequest(cwd: cwd.path)
+    func newSession(cwd: URL, additionalDirectories: [URL] = []) async throws -> String {
+        let request = ACP.NewSessionRequest(cwd: cwd.path,
+                                            additionalDirectories: additionalDirectories.isEmpty ? nil : additionalDirectories.map(\.path))
         let response: ACP.NewSessionResponse = try await connection.request("session/new", params: ACPJSON(encoding: request)).decode()
         return response.sessionId
     }
 
     /// Resumes a session; the agent replays its history as `session/update`s before answering.
-    func loadSession(id: String, cwd: URL) async throws {
-        let request = ACP.LoadSessionRequest(sessionId: id, cwd: cwd.path)
+    func loadSession(id: String, cwd: URL, additionalDirectories: [URL] = []) async throws {
+        let request = ACP.LoadSessionRequest(sessionId: id, cwd: cwd.path,
+                                             additionalDirectories: additionalDirectories.isEmpty ? nil : additionalDirectories.map(\.path))
         _ = try await connection.request("session/load", params: ACPJSON(encoding: request))
     }
 

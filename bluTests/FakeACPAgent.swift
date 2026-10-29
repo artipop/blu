@@ -5,8 +5,10 @@ import Foundation
 /// - `permission` → asks `session/request_permission` for an edit, answers with the chosen option kind;
 /// - `wait` → streams a line and waits until `session/cancel`, then stops with `cancelled`;
 /// - `refuse` → stopReason `refusal`; `auth` → JSON-RPC error -32000; `crash` → prints to stderr and exits;
-/// - `cwd` → answers with the session's cwd; anything else → plan, a tool call and a two-line answer.
+/// - `cwd` → answers with the session's cwd; `dirs` → with the session's additional directories and the prompt;
+///   anything else → plan, a tool call and a two-line answer.
 /// Sessions are persisted to `sessions.json` next to the script so `session/load` works across processes.
+/// `--no-dirs` makes the agent not advertise `additionalDirectories`.
 nonisolated enum FakeACPAgent {
     static let script = #"""
 import json, sys, threading, os
@@ -48,6 +50,10 @@ def prompt(mid, params):
     sid = params["sessionId"]
     text = " ".join(b.get("text", "") for b in params["prompt"])
     cwd = sessions.get(sid, {}).get("cwd", "?")
+    if text.endswith("dirs"):
+        chunk(sid, "dirs=" + ",".join(sessions.get(sid, {}).get("dirs", [])) + ";prompt=" + text.replace("\n", " "))
+        send({"jsonrpc": "2.0", "id": mid, "result": {"stopReason": "end_turn"}})
+        return
     if "crash" in text:
         sys.stderr.write("boom: fatal agent error\n"); sys.stderr.flush()
         os._exit(3)
@@ -115,11 +121,13 @@ for line in sys.stdin:
         continue
     if method == "initialize":
         send({"jsonrpc": "2.0", "id": mid, "result": {"protocolVersion": 1,
-              "agentCapabilities": {"loadSession": True}, "agentInfo": {"name": "fake", "version": "1"},
+              "agentCapabilities": {"loadSession": True,
+                  "sessionCapabilities": {} if "--no-dirs" in sys.argv else {"additionalDirectories": {}}},
+              "agentInfo": {"name": "fake", "version": "1"},
               "authMethods": []}})
     elif method == "session/new":
         sid = "fake-" + os.urandom(4).hex()
-        sessions[sid] = {"cwd": params["cwd"]}
+        sessions[sid] = {"cwd": params["cwd"], "dirs": params.get("additionalDirectories") or []}
         save()
         send({"jsonrpc": "2.0", "id": mid, "result": {"sessionId": sid}})
     elif method == "session/load":
@@ -128,6 +136,7 @@ for line in sys.stdin:
             send({"jsonrpc": "2.0", "id": mid, "error": {"code": -32602, "message": "unknown session"}})
         else:
             sessions[sid]["cwd"] = params["cwd"]
+            sessions[sid]["dirs"] = params.get("additionalDirectories") or []
             chunk(sid, "REPLAYED HISTORY\n")
             send({"jsonrpc": "2.0", "id": mid, "result": {}})
     elif method == "session/prompt":
@@ -141,13 +150,13 @@ for line in sys.stdin:
 """#
 
     /// Writes the script into a fresh temp directory and returns a launch definition for it.
-    static func definition(directory: URL? = nil) throws -> (ACPAgentDefinition, URL) {
+    static func definition(directory: URL? = nil, extraArguments: [String] = []) throws -> (ACPAgentDefinition, URL) {
         let dir = try directory ?? makeTempDirectory("fake-acp")
         let url = dir.appendingPathComponent("fake_agent.py")
         if !FileManager.default.fileExists(atPath: url.path) {
             try script.write(to: url, atomically: true, encoding: .utf8)
         }
-        let definition = ACPAgentDefinition(name: "Fake", command: "/usr/bin/python3", arguments: ["-u", url.path],
+        let definition = ACPAgentDefinition(name: "Fake", command: "/usr/bin/python3", arguments: ["-u", url.path] + extraArguments,
                                             usesLoginShell: false, loginCommand: "fake login")
         return (definition, dir)
     }

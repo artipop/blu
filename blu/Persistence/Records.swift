@@ -33,6 +33,16 @@ nonisolated struct ProjectLocationRecord: Hashable, Identifiable, Sendable {
     var rootPath: String?
 }
 
+/// All folders of a project on *this* Mac, in order; the first is the main one (D28). Never synced.
+/// Replaces `project_locations`, which is kept only as the source of the v2 migration.
+@Table("project_folders")
+nonisolated struct ProjectFolderRecord: Hashable, Identifiable, Sendable {
+    let id: UUID
+    var projectID: UUID
+    var path: String
+    var sortIndex: Int
+}
+
 /// Tasks carry agent session ids that are only valid on this Mac. Never synced.
 @Table("tasks")
 nonisolated struct TaskRecord: Hashable, Identifiable, Sendable {
@@ -50,6 +60,8 @@ nonisolated struct TaskRecord: Hashable, Identifiable, Sendable {
     var finishedAt: Date?
     var resultSummary: String?
     var error: String?
+    @Column(as: TaskWorkspace?.JSONRepresentation.self)
+    var workspace: TaskWorkspace?
 }
 
 @Table("artifacts")
@@ -72,9 +84,9 @@ nonisolated extension ProjectRecord {
                   settings: p.settings, sortIndex: p.sortIndex, createdAt: p.createdAt, updatedAt: p.updatedAt)
     }
 
-    func project(rootPath: String?) -> Project {
+    func project(folders: [String]) -> Project {
         Project(id: id, name: name, color: color, aliases: aliases,
-                rootURL: rootPath.map { URL(fileURLWithPath: $0, isDirectory: true) },
+                folders: folders.map { URL(fileURLWithPath: $0, isDirectory: true) },
                 agentKind: agentKind, settings: settings, sortIndex: sortIndex,
                 createdAt: createdAt, updatedAt: updatedAt)
     }
@@ -85,14 +97,14 @@ nonisolated extension TaskRecord {
         self.init(id: t.id, projectID: t.projectId, agentSessionID: t.agentSessionId, agentTurnID: t.agentTurnId,
                   revision: t.revision, instruction: t.instruction, transcript: t.transcript, status: t.status,
                   createdAt: t.createdAt, startedAt: t.startedAt, finishedAt: t.finishedAt,
-                  resultSummary: t.resultSummary, error: t.error)
+                  resultSummary: t.resultSummary, error: t.error, workspace: t.workspace)
     }
 
     var task: AgentTask {
         AgentTask(id: id, projectId: projectID, agentSessionId: agentSessionID, agentTurnId: agentTurnID,
                   revision: revision, instruction: instruction, transcript: transcript, status: status,
                   createdAt: createdAt, startedAt: startedAt, finishedAt: finishedAt,
-                  resultSummary: resultSummary, error: error)
+                  resultSummary: resultSummary, error: error, workspace: workspace)
     }
 }
 

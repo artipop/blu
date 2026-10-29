@@ -18,7 +18,7 @@ struct ProjectEditor: View {
         self.onDone = onDone
         let project: Project
         switch target {
-        case .create: project = Project(name: "", color: .blue)
+        case .create: project = Project(name: "", color: .blue, settings: ProjectSettings(worktreePerTask: true))
         case .edit(let existing): project = existing
         }
         _draft = State(initialValue: project)
@@ -83,6 +83,31 @@ struct ProjectEditor: View {
                     }
                 }
 
+                if draft.rootURL != nil {
+                    LabeledContent {
+                        VStack(alignment: .trailing, spacing: 4) {
+                            ForEach(draft.linkedFolders, id: \.self) { url in
+                                HStack {
+                                    Text(url.path(percentEncoded: false))
+                                        .lineLimit(1).truncationMode(.middle)
+                                    Spacer()
+                                    Button("Сделать основной") { draft.rootURL = url }
+                                        .help("Агент будет работать в этой папке")
+                                    Button {
+                                        draft.folders.removeAll { $0 == url }
+                                    } label: { Image(systemName: "minus.circle") }
+                                        .buttonStyle(.borderless)
+                                        .help("Убрать папку из проекта (файлы не удаляются)")
+                                }
+                            }
+                            Button("Добавить папку…", action: addLinkedFolders)
+                        }
+                    } label: {
+                        Text("Связанные папки")
+                        Text("Агент может читать и менять их вместе с основной")
+                    }
+                }
+
                 Picker("Агент", selection: $draft.agentKind) {
                     ForEach(AgentKind.allCases) { kind in
                         Text(kind.isImplemented ? kind.displayName : "\(kind.displayName) — недоступен в этой версии")
@@ -94,6 +119,11 @@ struct ProjectEditor: View {
 
                 if draft.agentKind.isRealAgent {
                     AgentStatusView(kind: draft.agentKind, needsFolder: draft.rootURL == nil)
+                    Toggle(isOn: $draft.settings.worktreePerTask) {
+                        Text("Git worktree на каждую задачу")
+                        Text("Задача идёт в отдельной копии основной папки на своей ветке blu/…, "
+                             + "изменения коммитятся в эту ветку. Ваша рабочая копия не меняется")
+                    }
                 }
 
                 TextField("Команда превью", text: $previewCommand, prompt: Text("npm run dev"))
@@ -129,6 +159,21 @@ struct ProjectEditor: View {
 
     private func close() {
         if let onDone { onDone() } else { dismiss() }
+    }
+
+    private func addLinkedFolders() {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.allowsMultipleSelection = true
+        panel.canCreateDirectories = true
+        panel.prompt = "Добавить"
+        panel.message = "Связанные папки проекта «\(draft.name)»"
+        if let url = draft.rootURL { panel.directoryURL = url.deletingLastPathComponent() }
+        guard panel.runModal() == .OK else { return }
+        for url in panel.urls where !draft.folders.contains(where: { $0.standardizedFileURL == url.standardizedFileURL }) {
+            draft.folders.append(url)
+        }
     }
 
     private func chooseFolder() {

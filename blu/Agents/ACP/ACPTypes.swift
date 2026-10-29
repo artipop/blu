@@ -32,8 +32,20 @@ nonisolated enum ACP {
         var clientInfo: Implementation?
     }
 
+    struct SessionCapabilities: Codable, Sendable {
+        /// `{}` when the agent accepts `additionalDirectories` on `session/new` and `session/load`.
+        var additionalDirectories: ACPJSON?
+    }
+
     struct AgentCapabilities: Codable, Sendable {
         var loadSession: Bool?
+        var sessionCapabilities: SessionCapabilities?
+
+        var supportsAdditionalDirectories: Bool {
+            guard let value = sessionCapabilities?.additionalDirectories else { return false }
+            if case .null = value { return false }
+            return true
+        }
     }
 
     struct AuthMethod: Codable, Sendable {
@@ -53,6 +65,8 @@ nonisolated enum ACP {
 
     struct NewSessionRequest: Codable, Sendable {
         var cwd: String
+        /// Extra workspace roots (absolute). Sent only when the agent advertises support.
+        var additionalDirectories: [String]?
         var mcpServers: [ACPJSON] = []
     }
 
@@ -63,6 +77,7 @@ nonisolated enum ACP {
     struct LoadSessionRequest: Codable, Sendable {
         var sessionId: String
         var cwd: String
+        var additionalDirectories: [String]?
         var mcpServers: [ACPJSON] = []
     }
 

@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 /// The expanded blob: project header, current task, approvals, result, artifacts and history.
@@ -75,8 +76,10 @@ struct ResultPanel: View {
                 }
                 Group {
                     Text("\(project.color.displayName)" + (project.aliases.isEmpty ? "" : " · " + project.aliases.joined(separator: ", ")))
-                    Text("Папка: " + (project.rootURL?.path(percentEncoded: false) ?? "не выбрана"))
+                    Text("Папка: " + (project.rootURL?.path(percentEncoded: false) ?? "не выбрана")
+                         + (project.linkedFolders.isEmpty ? "" : " + связанных: \(project.linkedFolders.count)"))
                         .lineLimit(1).truncationMode(.middle)
+                        .help(project.folders.map { $0.path(percentEncoded: false) }.joined(separator: "\n"))
                     Text("Агент: " + project.agentKind.displayName
                          + (project.agentKind.isImplemented ? "" : " — недоступен в этой версии"))
                 }
@@ -165,6 +168,10 @@ private struct TaskSection: View {
                 }
             }
 
+            if let workspace = task.workspace {
+                WorkspaceCard(task: task, workspace: workspace)
+            }
+
             if let summary = task.resultSummary {
                 VStack(alignment: .leading, spacing: 6) {
                     SectionTitle("Результат")
@@ -188,6 +195,61 @@ private struct TaskSection: View {
                     }
                 }
             }
+        }
+    }
+}
+
+/// The task's git worktree: branch, where it is, and a way to get rid of it.
+private struct WorkspaceCard: View {
+    @Environment(AppModel.self) private var model
+    let task: AgentTask
+    let workspace: TaskWorkspace
+    @State private var confirmRemove = false
+
+    var body: some View {
+        let busy = model.orchestrator.isFinalizingWorkspace(task.id)
+        VStack(alignment: .leading, spacing: 8) {
+            SectionTitle("Рабочая копия")
+            Label(workspace.branch, systemImage: "arrow.triangle.branch")
+                .font(.system(.callout, design: .monospaced))
+                .textSelection(.enabled)
+            Text(stateText).font(.callout).foregroundStyle(.white.opacity(0.6))
+            if workspace.state != .removed {
+                Text(workspace.worktreePath)
+                    .font(.caption).foregroundStyle(.white.opacity(0.45))
+                    .lineLimit(1).truncationMode(.middle)
+                    .textSelection(.enabled)
+                HStack {
+                    Button("Показать в Finder") {
+                        NSWorkspace.shared.activateFileViewerSelecting([workspace.workingURL])
+                    }
+                    if task.status.isTerminal {
+                        Button("Удалить рабочую копию", role: .destructive) { confirmRemove = true }
+                            .disabled(busy)
+                    }
+                    if busy { ProgressView().controlSize(.small) }
+                }
+            }
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 12))
+        .confirmationDialog("Удалить рабочую копию?", isPresented: $confirmRemove) {
+            Button("Удалить", role: .destructive) { model.orchestrator.removeWorkspace(taskId: task.id) }
+            Button("Отмена", role: .cancel) {}
+        } message: {
+            Text(workspace.state == .committed
+                 ? "Папка worktree исчезнет, ветка \(workspace.branch) с коммитом останется."
+                 : "Незакоммиченные изменения в ней пропадут. Ветка останется, если в ней есть коммиты.")
+        }
+    }
+
+    private var stateText: String {
+        switch workspace.state {
+        case .active: task.status.isTerminal ? "Изменения не закоммичены" : "Агент работает в отдельной копии"
+        case .committed: "Изменения закоммичены" + (workspace.commit.map { " (\($0.prefix(8)))" } ?? "")
+            + ". Влить: git merge \(workspace.branch)"
+        case .removed: "Рабочая копия удалена"
         }
     }
 }

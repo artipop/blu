@@ -27,11 +27,17 @@ actor ACPAgentAdapter: AgentAdapter {
 
     private struct LaunchFailure: Error { var message: String }
 
+    private struct SessionScope: Equatable {
+        var cwd: String
+        var additional: [String]
+    }
+
     private var client: ACPClient?
     private var starting: Task<ACPClient, Error>?
     private var loadSessionSupported = false
-    /// Sessions open in the current agent process, with their cwd.
-    private var liveSessions: [String: String] = [:]
+    private var additionalDirectoriesSupported = false
+    /// Sessions open in the current agent process, with their cwd and linked folders.
+    private var liveSessions: [String: SessionScope] = [:]
     /// Sessions with a `session/prompt` still in flight (e.g. right after an interrupt).
     private var busySessions: Set<String> = []
     private var sessionTurns: [String: String] = [:]
@@ -112,9 +118,17 @@ actor ACPAgentAdapter: AgentAdapter {
         }
         guard turns[turnId] != nil else { return }
 
+        // Linked folders that exist, without the main one. Agents that cannot take them hear about them in the prompt.
+        let linked = existingDirectories(request.additionalDirectories, excluding: cwd)
+        let additional = additionalDirectoriesSupported ? linked : []
+        var instruction = request.instruction
+        if !additionalDirectoriesSupported, !linked.isEmpty {
+            instruction = "Связанные папки проекта: " + linked.map(\.path).joined(separator: ", ") + "\n\n" + instruction
+        }
+
         let sessionId: String
         do {
-            sessionId = try await openSession(client, requested: request.sessionId, cwd: cwd)
+            sessionId = try await openSession(client, requested: request.sessionId, cwd: cwd, additional: additional)
         } catch {
             finish(turnId, .failed(await failureMessage(error, client: client)))
             return
@@ -129,7 +143,7 @@ actor ACPAgentAdapter: AgentAdapter {
 
         busySessions.insert(sessionId)
         do {
-            let stopReason = try await client.prompt(sessionId: sessionId, text: request.instruction)
+            let stopReason = try await client.prompt(sessionId: sessionId, text: instruction)
             busySessions.remove(sessionId)
             guard turns[turnId] != nil else { return }
             flushProgress(turnId)
@@ -240,6 +254,7 @@ actor ACPAgentAdapter: AgentAdapter {
         do {
             let info = try await client.initialize()
             loadSessionSupported = info.agentCapabilities?.loadSession == true
+            additionalDirectoriesSupported = info.agentCapabilities?.supportsAdditionalDirectories == true
         } catch {
             let message = await failureMessage(error, client: client)
             await client.shutdown()
@@ -260,14 +275,28 @@ actor ACPAgentAdapter: AgentAdapter {
         Task { await dead.shutdown() }
     }
 
-    /// Reuses the session if it is open in this process, otherwise `session/load` (when supported), else `session/new`.
-    private func openSession(_ client: ACPClient, requested: String?, cwd: URL) async throws -> String {
+    private func existingDirectories(_ urls: [URL], excluding cwd: URL) -> [URL] {
+        var seen: Set<String> = [cwd.path]
+        return urls.map(\.standardizedFileURL).filter { url in
+            var isDirectory: ObjCBool = false
+            guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory), isDirectory.boolValue
+            else { return false }
+            return seen.insert(url.path).inserted
+        }
+    }
+
+    /// Reuses the session if it is open in this process with the same folders, otherwise `session/load`
+    /// (when supported, also when only the linked folders changed: ACP allows that for the same cwd),
+    /// else `session/new`.
+    private func openSession(_ client: ACPClient, requested: String?, cwd: URL, additional: [URL]) async throws -> String {
+        let scope = SessionScope(cwd: cwd.path, additional: additional.map(\.path))
         if let requested {
-            if liveSessions[requested] == cwd.path { return requested }
-            if liveSessions[requested] == nil, loadSessionSupported {
+            let live = liveSessions[requested]
+            if live == scope { return requested }
+            if loadSessionSupported, live == nil || live?.cwd == scope.cwd {
                 do {
-                    try await client.loadSession(id: requested, cwd: cwd)
-                    liveSessions[requested] = cwd.path
+                    try await client.loadSession(id: requested, cwd: cwd, additionalDirectories: additional)
+                    liveSessions[requested] = scope
                     return requested
                 } catch {
                     if (error as? JSONRPCError)?.isConnectionClosed == true { throw error }
@@ -275,8 +304,8 @@ actor ACPAgentAdapter: AgentAdapter {
                 }
             }
         }
-        let sessionId = try await client.newSession(cwd: cwd)
-        liveSessions[sessionId] = cwd.path
+        let sessionId = try await client.newSession(cwd: cwd, additionalDirectories: additional)
+        liveSessions[sessionId] = scope
         return sessionId
     }
 }

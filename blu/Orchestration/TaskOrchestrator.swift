@@ -27,15 +27,20 @@ final class TaskOrchestrator {
 
     @ObservationIgnored private let store: TaskStore
     @ObservationIgnored private let registry: AgentRegistry
+    @ObservationIgnored private let workspaces: (any TaskWorkspaces)?
+    /// Tasks whose worktree is being committed or removed right now.
+    private var finalizing: Set<UUID> = []
     @ObservationIgnored private var runners: [UUID: Task<Void, Never>] = [:]
     @ObservationIgnored private var queuedRefinements: [UUID: [String]] = [:]
     @ObservationIgnored private var seenUtterances: Set<String> = []
     @ObservationIgnored private let duplicateWindow: TimeInterval
     @ObservationIgnored private let now: () -> Date
 
-    init(store: TaskStore, registry: AgentRegistry, duplicateWindow: TimeInterval = 5, now: @escaping () -> Date = Date.init) {
+    init(store: TaskStore, registry: AgentRegistry, workspaces: (any TaskWorkspaces)? = nil,
+         duplicateWindow: TimeInterval = 5, now: @escaping () -> Date = Date.init) {
         self.store = store
         self.registry = registry
+        self.workspaces = workspaces
         self.duplicateWindow = duplicateWindow
         self.now = now
     }
@@ -197,22 +202,92 @@ final class TaskOrchestrator {
     private func start(_ taskId: UUID) {
         guard var task = tasks[taskId], let adapter = adapter(for: task) else { return }
         let project = projectLookup(task.projectId)
+        // Worktrees are for real agents only: the mock never touches files (D8).
+        let workspaces = project?.settings.worktreePerTask == true && !adapter.capabilities.isMock ? workspaces : nil
         task.status = .running
         task.startedAt = now()
-        task.agentSessionId = lastSessionId(for: task.projectId)
+        // A worktree is a new cwd every time, so the agent session can't be carried over (D29).
+        task.agentSessionId = workspaces == nil ? lastSessionId(for: task.projectId) : nil
         update(task)
         onBlobEvent(task.projectId, .taskStarted)
 
-        let request = AgentTurnRequest(taskId: taskId, projectId: task.projectId, sessionId: task.agentSessionId,
-                                       workingDirectory: project?.rootURL, instruction: task.instruction)
-        let stream = adapter.run(request)
         runners[taskId] = Task { [weak self] in
-            for await event in stream {
+            var workingDirectory = project?.rootURL
+            if let workspaces, let project {
+                do {
+                    switch try await workspaces.prepare(project: project, taskId: taskId, instruction: task.instruction) {
+                    case .direct(let note):
+                        if let note { self?.appendTranscript(taskId, .system, note) }
+                    case .worktree(let workspace, let note):
+                        self?.attach(workspace, note: note, to: taskId)
+                        workingDirectory = workspace.workingURL
+                    }
+                } catch {
+                    self?.finish(taskId, status: .failed, error: error.localizedDescription)
+                    return
+                }
+            }
+            // Cancelled while the worktree was being made.
+            guard let instruction = self?.tasks[taskId].flatMap({ $0.status.isTerminal ? nil : $0.instruction })
+            else { return }
+
+            let request = AgentTurnRequest(taskId: taskId, projectId: task.projectId, sessionId: task.agentSessionId,
+                                           workingDirectory: workingDirectory,
+                                           additionalDirectories: project?.linkedFolders ?? [],
+                                           instruction: instruction)
+            for await event in adapter.run(request) {
                 self?.handle(event, taskId: taskId)
             }
             self?.runners[taskId] = nil
         }
     }
+
+    private func attach(_ workspace: TaskWorkspace, note: String?, to taskId: UUID) {
+        guard var task = tasks[taskId] else { return }
+        task.workspace = workspace
+        if let note { task.transcript.append(TranscriptEntry(at: now(), role: .system, text: note)) }
+        update(task)
+        if task.status.isTerminal { finalizeWorkspace(taskId) }
+    }
+
+    /// Commits or tidies the task's worktree once the task has ended.
+    private func finalizeWorkspace(_ taskId: UUID) {
+        guard let workspaces, let task = tasks[taskId], task.status.isTerminal,
+              let workspace = task.workspace, workspace.state == .active, finalizing.insert(taskId).inserted
+        else { return }
+        Task {
+            let (updated, note) = await workspaces.finish(workspace, status: task.status, instruction: task.instruction,
+                                                          taskId: taskId)
+            self.finalizing.remove(taskId)
+            self.setWorkspace(updated, note: note, for: taskId)
+        }
+    }
+
+    /// Deletes the worktree of a finished task (the branch stays if it holds commits).
+    func removeWorkspace(taskId: UUID) {
+        guard let workspaces, let task = tasks[taskId], task.status.isTerminal,
+              let workspace = task.workspace, workspace.state != .removed, finalizing.insert(taskId).inserted
+        else { return }
+        Task {
+            do {
+                let updated = try await workspaces.remove(workspace)
+                self.setWorkspace(updated, note: "Рабочая копия удалена", for: taskId)
+            } catch {
+                self.appendTranscript(taskId, .system, "Не удалось удалить рабочую копию: \(error.localizedDescription)")
+            }
+            self.finalizing.remove(taskId)
+        }
+    }
+
+    private func setWorkspace(_ workspace: TaskWorkspace, note: String?, for taskId: UUID) {
+        guard var task = tasks[taskId] else { return }
+        task.workspace = workspace
+        if let note { task.transcript.append(TranscriptEntry(at: now(), role: .system, text: note)) }
+        update(task)
+    }
+
+    /// True while a worktree of the task is being committed or removed.
+    func isFinalizingWorkspace(_ taskId: UUID) -> Bool { finalizing.contains(taskId) }
 
     private func handle(_ event: AgentEvent, taskId: UUID) {
         guard var task = tasks[taskId] else { return }
@@ -269,6 +344,7 @@ final class TaskOrchestrator {
         update(task)
         pendingApprovals[taskId] = nil
         queuedRefinements[taskId] = nil
+        finalizeWorkspace(taskId)
         if wasActive {
             switch status {
             case .completed: onBlobEvent(task.projectId, .taskCompleted)

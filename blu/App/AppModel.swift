@@ -50,17 +50,22 @@ final class AppModel {
     @ObservationIgnored var settleDelay: Duration = .seconds(2.5)
     /// The voice request (delegation id) that last addressed each project: its results are reported under it.
     @ObservationIgnored private var voiceRequests: [UUID: String] = [:]
+    /// Where the blobs are on screen right now (centers, points, y down), for "левый верхний, …" (D30).
+    /// Floating windows take precedence over the main window's canvas.
+    @ObservationIgnored var floatingPositions: (() -> [UUID: CGPoint])?
+    @ObservationIgnored var canvasPositions: (() -> [UUID: CGPoint])?
     /// Set while a command asked the voice to be quiet: the answer is then not spoken.
     @ObservationIgnored private var silenced = false
 
     init(projectStore: ProjectStore, taskStore: TaskStore, registry: AgentRegistry,
+         workspaces: (any TaskWorkspaces)? = nil,
          voice: VoiceSession = UnavailableVoiceSession(), defaults: UserDefaults = .standard) {
         self.projectStore = projectStore
         self.voice = voice
         self.defaults = defaults
         self.reduceMotion = defaults.bool(forKey: "reduceMotion")
         self.soundsEnabled = defaults.object(forKey: "soundsEnabled") as? Bool ?? true
-        self.orchestrator = TaskOrchestrator(store: taskStore, registry: registry)
+        self.orchestrator = TaskOrchestrator(store: taskStore, registry: registry, workspaces: workspaces)
         orchestrator.projectLookup = { [weak self] id in self?.projects.first { $0.id == id } }
         orchestrator.onBlobEvent = { [weak self] id, event in self?.apply(event, to: id) }
         orchestrator.onError = { [weak self] message in self?.storageError = message }
@@ -76,7 +81,8 @@ final class AppModel {
         do {
             let database = try AppDatabase.open()
             let store = DatabaseStore(database: database)
-            let model = AppModel(projectStore: store, taskStore: store, registry: registry, voice: voice)
+            let model = AppModel(projectStore: store, taskStore: store, registry: registry,
+                                 workspaces: GitWorktrees(), voice: voice)
             let (engine, status) = CloudSync.makeEngine(for: database)
             model.syncEngine = engine
             model.syncStatus = status
@@ -84,7 +90,8 @@ final class AppModel {
             return model
         } catch {
             let store = try! DatabaseStore.inMemory()
-            let model = AppModel(projectStore: store, taskStore: store, registry: registry, voice: voice)
+            let model = AppModel(projectStore: store, taskStore: store, registry: registry,
+                                 workspaces: GitWorktrees(), voice: voice)
             model.storageError = "База недоступна, данные не сохранятся: \(error.localizedDescription)"
             model.load(seedIfEmpty: true)
             return model
@@ -182,7 +189,7 @@ final class AppModel {
         // An answer to a clarification question: "синий" or the project's name.
         if let pending = clarification {
             let candidates = projects.filter { pending.candidates.contains($0.id) }
-            switch router.route(text, projects: candidates) {
+            switch router.route(text, projects: candidates, positions: blobPositions()) {
             case .routed(let id, let rest, _):
                 clarification = nil
                 execute(projectId: id, command: rest.isEmpty ? pending.command : rest, utteranceId: utteranceId)
@@ -199,18 +206,18 @@ final class AppModel {
 
         // "Замолчи" / "стоп" on its own is for the voice, whoever is talking. It never cancels a task.
         if case .stopSpeaking = CommandInterpreter.interpret(text), clarification == nil,
-           case .unaddressed = router.route(text, projects: projects) {
+           case .unaddressed = router.route(text, projects: projects, positions: blobPositions()) {
             voice.stopSpeaking()
             silenced = true
             say(.system, "Молчу. Работа продолжается")
             return
         }
 
-        switch router.route(text, projects: projects, context: context) {
+        switch router.route(text, projects: projects, context: context, positions: blobPositions()) {
         case .empty:
             return
         case .unaddressed:
-            say(.system, "Не понял, к какому проекту это. Начните с имени или цвета: «Синий, …»")
+            say(.system, "Не понял, к какому проекту это. Начните с имени, цвета или места: «Синий, …», «Левый верхний, …»")
         case .ambiguous(let candidates, let command, let term):
             clarification = PendingClarification(candidates: candidates, command: command, term: term)
             let names = candidates.compactMap { project($0)?.name }.joined(separator: " или ")
@@ -219,6 +226,10 @@ final class AppModel {
             clarification = nil
             execute(projectId: id, command: command, utteranceId: utteranceId)
         }
+    }
+
+    func blobPositions() -> [UUID: CGPoint] {
+        (floatingPositions ?? canvasPositions)?() ?? [:]
     }
 
     func resolveClarification(with projectId: UUID) {

@@ -23,9 +23,12 @@ nonisolated enum AppDatabase {
         return database
     }
 
-    static func migrate(_ database: any DatabaseWriter) throws {
+    static let v1 = "v1 projects, tasks, artifacts"
+
+    /// `upTo` stops at an older migration (tests of the migrations themselves).
+    static func migrate(_ database: any DatabaseWriter, upTo target: String? = nil) throws {
         var migrator = DatabaseMigrator()
-        migrator.registerMigration("v1 projects, tasks, artifacts") { db in
+        migrator.registerMigration(v1) { db in
             try #sql("""
                 CREATE TABLE "projects" (
                   "id" TEXT PRIMARY KEY NOT NULL ON CONFLICT REPLACE,
@@ -80,7 +83,29 @@ nonisolated enum AppDatabase {
                 CREATE INDEX "artifacts_by_task" ON "artifacts"("taskID")
                 """).execute(db)
         }
-        try migrator.migrate(database)
+        migrator.registerMigration("v2 project folders, task workspaces") { db in
+            try #sql("""
+                CREATE TABLE "project_folders" (
+                  "id" TEXT PRIMARY KEY NOT NULL ON CONFLICT REPLACE,
+                  "projectID" TEXT NOT NULL,
+                  "path" TEXT NOT NULL,
+                  "sortIndex" INTEGER NOT NULL DEFAULT 0
+                ) STRICT
+                """).execute(db)
+            try #sql("""
+                CREATE INDEX "project_folders_by_project" ON "project_folders"("projectID", "sortIndex")
+                """).execute(db)
+            // The single folder of v1 becomes the main folder; its row reuses the project id (unique per project).
+            try #sql("""
+                INSERT INTO "project_folders" ("id", "projectID", "path", "sortIndex")
+                SELECT "id", "id", "rootPath", 0
+                FROM "project_locations" WHERE "rootPath" IS NOT NULL AND "rootPath" != ''
+                """).execute(db)
+            try #sql("""
+                ALTER TABLE "tasks" ADD COLUMN "workspace" TEXT
+                """).execute(db)
+        }
+        if let target { try migrator.migrate(database, upTo: target) } else { try migrator.migrate(database) }
     }
 }
 

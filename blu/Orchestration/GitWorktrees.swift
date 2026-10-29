@@ -1,0 +1,224 @@
+import Foundation
+
+/// Where a task runs: right in the project folder, or in a fresh worktree.
+nonisolated enum WorkspacePreparation: Sendable, Equatable {
+    /// Work in the main folder. `note` explains why there is no worktree, when one was asked for.
+    case direct(note: String?)
+    case worktree(TaskWorkspace, note: String?)
+}
+
+/// Gives each task its own working copy and tidies it up when the task ends (D29).
+nonisolated protocol TaskWorkspaces: Sendable {
+    func prepare(project: Project, taskId: UUID, instruction: String) async throws -> WorkspacePreparation
+    /// Called once when the task ends. Returns the updated workspace and a line for the task's history.
+    func finish(_ workspace: TaskWorkspace, status: TaskStatus, instruction: String, taskId: UUID) async
+        -> (TaskWorkspace, String?)
+    /// Deletes the worktree. The branch stays when it holds commits.
+    func remove(_ workspace: TaskWorkspace) async throws -> TaskWorkspace
+}
+
+nonisolated struct GitError: Error, LocalizedError {
+    var message: String
+    var errorDescription: String? { message }
+}
+
+/// `git worktree` per task: branch `blu/<project>-<task words>-<id>` from the current HEAD of the main folder,
+/// checked out under `~/Library/Application Support/VoiceBlobs/Worktrees`. A finished task's changes are
+/// committed on that branch; a task that changed nothing leaves nothing behind.
+nonisolated struct GitWorktrees: TaskWorkspaces {
+    var root: URL
+    var git: GitRunner
+
+    init(root: URL = GitWorktrees.defaultRoot, git: GitRunner = GitRunner()) {
+        self.root = root
+        self.git = git
+    }
+
+    static var defaultRoot: URL {
+        AppDatabase.url.deletingLastPathComponent().appendingPathComponent("Worktrees", isDirectory: true)
+    }
+
+    // MARK: Prepare
+
+    func prepare(project: Project, taskId: UUID, instruction: String) async throws -> WorkspacePreparation {
+        guard project.settings.worktreePerTask, let main = project.rootURL,
+              FileManager.default.fileExists(atPath: main.path) // a missing folder is reported by the adapter
+        else { return .direct(note: nil) }
+        guard let top = try? await git.output(["rev-parse", "--show-toplevel"], in: main) else {
+            return .direct(note: "Папка не git-репозиторий, поэтому worktree не создан: агент работает прямо в ней")
+        }
+        let repository = URL(fileURLWithPath: top, isDirectory: true)
+        guard let base = try? await git.output(["rev-parse", "--verify", "HEAD"], in: repository) else {
+            return .direct(note: "В репозитории ещё нет коммитов, поэтому worktree не создан: агент работает прямо в папке")
+        }
+
+        let id = String(taskId.uuidString.prefix(6)).lowercased()
+        let projectSlug = Self.slug(project.name, maxLength: 24).nonEmpty ?? "project"
+        let taskSlug = Self.slug(instruction, maxLength: 32)
+        let leaf = [projectSlug, taskSlug, id].filter { !$0.isEmpty }.joined(separator: "-")
+        let branch = "blu/" + leaf
+        let worktree = root.appendingPathComponent(leaf, isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        do {
+            _ = try await git.output(["worktree", "add", "-b", branch, worktree.path, base], in: repository)
+        } catch {
+            throw GitError(message: "Не удалось создать git worktree: \(error.localizedDescription)")
+        }
+
+        // The main folder may be a subfolder of the repository (monorepo): keep the agent in the same place.
+        let resolvedTop = repository.resolvingSymlinksInPath().path
+        let resolvedMain = main.resolvingSymlinksInPath().path
+        var working = worktree
+        if resolvedMain.hasPrefix(resolvedTop + "/") {
+            working = worktree.appendingPathComponent(String(resolvedMain.dropFirst(resolvedTop.count + 1)),
+                                                      isDirectory: true)
+        }
+
+        var note = "Работаю в отдельной рабочей копии: ветка \(branch)"
+        if let dirty = try? await git.output(["status", "--porcelain"], in: repository), !dirty.isEmpty {
+            note += ". Незакоммиченные изменения из основной папки в неё не попали"
+        }
+        let workspace = TaskWorkspace(repositoryPath: repository.path, worktreePath: worktree.path,
+                                      workingPath: working.path, branch: branch, baseCommit: base)
+        return .worktree(workspace, note: note)
+    }
+
+    // MARK: Finish
+
+    func finish(_ workspace: TaskWorkspace, status: TaskStatus, instruction: String, taskId: UUID) async
+        -> (TaskWorkspace, String?) {
+        var workspace = workspace
+        let worktree = workspace.worktreeURL
+        guard FileManager.default.fileExists(atPath: worktree.path) else {
+            workspace.state = .removed
+            return (workspace, "Рабочая копия уже удалена: \(worktree.path)")
+        }
+        let dirty = ((try? await git.output(["status", "--porcelain"], in: worktree)) ?? "").isEmpty == false
+        let commits = await commitCount(workspace)
+
+        if !dirty, commits == 0 {
+            do {
+                workspace = try await remove(workspace)
+                return (workspace, "Изменений нет, рабочая копия и ветка \(workspace.branch) удалены")
+            } catch {
+                return (workspace, "Изменений нет, но рабочую копию удалить не удалось: \(error.localizedDescription)")
+            }
+        }
+        guard status == .completed else {
+            return (workspace, "Рабочая копия оставлена как есть: \(worktree.path) (ветка \(workspace.branch))")
+        }
+        if dirty {
+            do {
+                try await commit(workspace, message: Self.commitMessage(instruction, taskId: taskId))
+            } catch {
+                return (workspace, "Не удалось закоммитить изменения (\(error.localizedDescription)). Они остались в \(worktree.path)")
+            }
+        }
+        workspace.commit = try? await git.output(["rev-parse", "HEAD"], in: worktree)
+        workspace.state = .committed
+        return (workspace, "Изменения закоммичены в ветку \(workspace.branch)")
+    }
+
+    func remove(_ workspace: TaskWorkspace) async throws -> TaskWorkspace {
+        var workspace = workspace
+        let repository = URL(fileURLWithPath: workspace.repositoryPath, isDirectory: true)
+        if FileManager.default.fileExists(atPath: workspace.worktreePath) {
+            let commits = await commitCount(workspace)
+            _ = try await git.output(["worktree", "remove", "--force", workspace.worktreePath], in: repository)
+            if commits == 0 {
+                _ = try? await git.output(["branch", "-D", workspace.branch], in: repository)
+            }
+        }
+        _ = try? await git.output(["worktree", "prune"], in: repository)
+        workspace.state = .removed
+        return workspace
+    }
+
+    // MARK: Helpers
+
+    private func commitCount(_ workspace: TaskWorkspace) async -> Int {
+        let output = try? await git.output(["rev-list", "--count", "\(workspace.baseCommit)..HEAD"], in: workspace.worktreeURL)
+        return output.flatMap { Int($0) } ?? 0
+    }
+
+    /// Commits with the user's git identity; without one configured, as "Voice Blobs".
+    private func commit(_ workspace: TaskWorkspace, message: String) async throws {
+        let worktree = workspace.worktreeURL
+        _ = try await git.output(["add", "-A"], in: worktree)
+        do {
+            _ = try await git.output(["commit", "-q", "-m", message], in: worktree)
+        } catch {
+            let hasIdentity = (try? await git.output(["config", "user.email"], in: worktree))?.isEmpty == false
+            guard !hasIdentity else { throw error }
+            _ = try await git.output(["-c", "user.name=Voice Blobs", "-c", "user.email=voice-blobs@localhost",
+                                      "commit", "-q", "-m", message], in: worktree)
+        }
+    }
+
+    static func commitMessage(_ instruction: String, taskId: UUID) -> String {
+        let firstLine = instruction.split(separator: "\n").first.map(String.init) ?? instruction
+        let subject = VoicePrompt.clip(firstLine, 72)
+        let body = subject == instruction ? "" : instruction + "\n\n"
+        return subject + "\n\n" + body + "Voice Blobs task \(taskId.uuidString)"
+    }
+
+    /// "Сделай меню!" → "sdelaj-menu": Latin letters, digits and dashes, safe for branch names and paths.
+    static func slug(_ text: String, maxLength: Int) -> String {
+        let latin = text.applyingTransform(.toLatin, reverse: false)?
+            .applyingTransform(.stripDiacritics, reverse: false) ?? text
+        var result = ""
+        for scalar in latin.lowercased().unicodeScalars {
+            if ("a"..."z").contains(scalar) || ("0"..."9").contains(scalar) {
+                result.unicodeScalars.append(scalar)
+            } else if scalar == "ʹ" || scalar == "ʺ" || scalar == "'" {
+                continue // soft and hard signs
+            } else if !result.isEmpty, result.last != "-" {
+                result += "-"
+            }
+        }
+        var clipped = String(result.prefix(maxLength))
+        while clipped.hasSuffix("-") { clipped.removeLast() }
+        return clipped
+    }
+}
+
+nonisolated private extension String {
+    var nonEmpty: String? { isEmpty ? nil : self }
+}
+
+/// Runs `git` with the user's login-shell environment, so hooks find their tools (node, etc.).
+nonisolated struct GitRunner: Sendable {
+    var executable = URL(fileURLWithPath: "/usr/bin/git")
+    var environment: @Sendable () async -> [String: String] = { await LoginShell.environment() }
+
+    /// Trimmed stdout. Throws with stderr when git fails.
+    func output(_ arguments: [String], in directory: URL) async throws -> String {
+        var env = await environment()
+        env["GIT_TERMINAL_PROMPT"] = "0"
+        env["GIT_OPTIONAL_LOCKS"] = "0"
+        let executable = executable
+        return try await Task.detached {
+            let process = Process()
+            process.executableURL = executable
+            process.arguments = ["-C", directory.path] + arguments
+            process.environment = env
+            process.standardInput = FileHandle.nullDevice
+            let out = Pipe()
+            let err = Pipe()
+            process.standardOutput = out
+            process.standardError = err
+            try process.run()
+            // Read both pipes concurrently so a chatty stderr can't block the process.
+            let errorData = Task.detached { err.fileHandleForReading.readDataToEndOfFile() }
+            let outputData = out.fileHandleForReading.readDataToEndOfFile()
+            process.waitUntilExit()
+            let stderr = String(decoding: await errorData.value, as: UTF8.self)
+            let stdout = String(decoding: outputData, as: UTF8.self)
+            guard process.terminationStatus == 0 else {
+                let message = stderr.trimmingCharacters(in: .whitespacesAndNewlines)
+                throw GitError(message: message.isEmpty ? "git \(arguments.first ?? "") завершился с кодом \(process.terminationStatus)" : message)
+            }
+            return stdout.trimmingCharacters(in: .whitespacesAndNewlines)
+        }.value
+    }
+}
