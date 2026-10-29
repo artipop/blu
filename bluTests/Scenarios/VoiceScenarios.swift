@@ -31,11 +31,11 @@ nonisolated enum VoiceScenarios {
         steps: [
             .say("Логарифм, создай новую задачу в новой сессии и обнови версии вайт",
                  Expect(project: "логарифм", intent: .instruct, conversation: .new, runs: .now,
-                        instructionHas: ["vite"], instructionLacks: ["сесси", "новую задачу"]))
+                        instructionHas: ["vite"], instructionLacks: ["сесси", "новую задачу"])),
             .say("Как там наши задачи двигаются?", Expect(project: "логарифм", intent: .status)),
             .say("А пока посмотри, какие карточки есть на доске 2026",
                  Expect(project: "логарифм", intent: .instruct, conversation: .new, runs: .now,
-                        instructionHas: ["2026"], instructionLacks: ["а пока"]))
+                        instructionHas: ["2026"], instructionLacks: ["а пока"])),
             .say("Это идёт в соседней сессии, параллельно?", Expect(project: "логарифм", intent: .status)),
         ])
 
