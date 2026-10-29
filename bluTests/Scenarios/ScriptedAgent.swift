@@ -1,0 +1,60 @@
+import Foundation
+@testable import blu
+
+/// An agent the scenario drives by hand: a turn starts and then stays at work until the test finishes it, so
+/// "runs in parallel" and "waits in the queue" can be checked. It counts as a real agent (not a mock), so the
+/// orchestrator gives it worktrees and parallel conversations like Claude.
+actor ScriptedAgent: AgentAdapter {
+    nonisolated let kind: AgentKind
+    nonisolated let capabilities = AgentCapabilities(supportsSteering: false, supportsApprovals: true, isMock: false)
+
+    struct Received: Sendable {
+        var taskId: UUID
+        var instruction: String
+        var sessionId: String
+        var workingDirectory: URL?
+    }
+
+    private var turns: [UUID: (turnId: String, continuation: AsyncStream<AgentEvent>.Continuation)] = [:]
+    private(set) var received: [Received] = []
+    private var sessions = 0
+
+    init(_ kind: AgentKind = .claude) { self.kind = kind }
+
+    nonisolated func run(_ request: AgentTurnRequest) -> AsyncStream<AgentEvent> {
+        let (stream, continuation) = AsyncStream.makeStream(of: AgentEvent.self)
+        Task { await self.begin(request, continuation) }
+        return stream
+    }
+
+    private func begin(_ request: AgentTurnRequest, _ continuation: AsyncStream<AgentEvent>.Continuation) {
+        let session = request.sessionId ?? { sessions += 1; return "scripted-\(sessions)" }()
+        let turnId = "scripted-turn-" + UUID().uuidString.prefix(6).lowercased()
+        turns[request.taskId] = (turnId, continuation)
+        received.append(Received(taskId: request.taskId, instruction: request.instruction, sessionId: session,
+                                 workingDirectory: request.workingDirectory))
+        continuation.yield(.sessionReady(sessionId: session))
+        continuation.yield(.turnStarted(turnId: turnId))
+        continuation.yield(.progress("работаю над: \(request.instruction)"))
+    }
+
+    /// Ends the task's turn with an answer (which may end with a question to the user).
+    func finish(_ taskId: UUID, summary: String) {
+        guard let turn = turns.removeValue(forKey: taskId) else { return }
+        turn.continuation.yield(.completed(summary: summary, artifacts: []))
+        turn.continuation.finish()
+    }
+
+    func isWorking(on taskId: UUID) -> Bool { turns[taskId] != nil }
+
+    func steer(turnId: String, revision: Int, instruction: String) async throws { throw AgentError.steeringUnsupported }
+
+    func interrupt(turnId: String) async {
+        guard let (taskId, turn) = turns.first(where: { $0.value.turnId == turnId }) else { return }
+        turns[taskId] = nil
+        turn.continuation.yield(.cancelled)
+        turn.continuation.finish()
+    }
+
+    func respond(turnId: String, approvalId: String, decision: ApprovalDecision) async {}
+}
