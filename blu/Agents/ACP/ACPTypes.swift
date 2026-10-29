@@ -37,9 +37,16 @@ nonisolated enum ACP {
         var additionalDirectories: ACPJSON?
     }
 
+    struct McpCapabilities: Codable, Sendable {
+        var http: Bool?
+        var sse: Bool?
+    }
+
     struct AgentCapabilities: Codable, Sendable {
         var loadSession: Bool?
         var sessionCapabilities: SessionCapabilities?
+        /// Transports besides stdio the agent can connect MCP servers over.
+        var mcpCapabilities: McpCapabilities?
 
         var supportsAdditionalDirectories: Bool {
             guard let value = sessionCapabilities?.additionalDirectories else { return false }
@@ -179,6 +186,8 @@ nonisolated enum ACP {
         var status: String?
         var content: [ToolCallContent]?
         var locations: [ToolCallLocation]?
+        /// The agent's own tool name when it sends one (`_meta.claudeCode.toolName`, e.g. `mcp__kaiten__list_cards`).
+        var toolName: String?
 
         init(toolCallId: String, title: String? = nil, kind: String? = nil, status: String? = nil,
              content: [ToolCallContent]? = nil, locations: [ToolCallLocation]? = nil) {
@@ -198,6 +207,7 @@ nonisolated enum ACP {
             status = json["status"]?.stringValue
             content = json["content"]?.arrayValue?.compactMap(ToolCallContent.init(json:))
             locations = json["locations"]?.arrayValue?.compactMap { try? $0.decode(ToolCallLocation.self) }
+            toolName = json["_meta"]?["claudeCode"]?["toolName"]?.stringValue
         }
     }
 

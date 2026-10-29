@@ -30,12 +30,16 @@ actor ACPAgentAdapter: AgentAdapter {
     private struct SessionScope: Equatable {
         var cwd: String
         var additional: [String]
+        /// MCP servers the session was opened with: a changed list reopens it (`session/load`).
+        var mcpServers: [MCPServerDefinition]
     }
 
     private var client: ACPClient?
     private var starting: Task<ACPClient, Error>?
     private var loadSessionSupported = false
     private var additionalDirectoriesSupported = false
+    private var httpMCPSupported = false
+    private let mcpSecrets: any MCPSecrets
     /// Sessions open in the current agent process, with their cwd and linked folders.
     private var liveSessions: [String: SessionScope] = [:]
     /// Sessions with a `session/prompt` still in flight (e.g. right after an interrupt).
@@ -44,12 +48,13 @@ actor ACPAgentAdapter: AgentAdapter {
     private var turns: [String: Turn] = [:]
 
     /// `definition` overrides the launch command (tests point it at a fake agent).
-    init(_ kind: AgentKind, definition: ACPAgentDefinition? = nil) {
+    init(_ kind: AgentKind, definition: ACPAgentDefinition? = nil, mcpSecrets: any MCPSecrets = KeychainMCPSecrets.shared) {
         guard let resolved = definition ?? ACPAgentDefinition.builtIn(kind) else {
             preconditionFailure("No ACP agent for \(kind)")
         }
         self.kind = kind
         self.definition = resolved
+        self.mcpSecrets = mcpSecrets
     }
 
     // MARK: AgentAdapter
@@ -128,7 +133,8 @@ actor ACPAgentAdapter: AgentAdapter {
 
         let sessionId: String
         do {
-            sessionId = try await openSession(client, requested: request.sessionId, cwd: cwd, additional: additional)
+            sessionId = try await openSession(client, requested: request.sessionId, cwd: cwd, additional: additional,
+                                              mcp: mcpServers(request, turnId: turnId))
         } catch {
             finish(turnId, .failed(await failureMessage(error, client: client)))
             return
@@ -208,7 +214,9 @@ actor ACPAgentAdapter: AgentAdapter {
         guard let turnId = sessionTurns[request.sessionId], turns[turnId] != nil else { return .cancelled }
         flushProgress(turnId)
         let approval = ApprovalRequest(id: "acp-approval-" + UUID().uuidString.prefix(8).lowercased(),
-                                       summary: ACPMapping.permissionSummary(request))
+                                       summary: ACPMapping.permissionSummary(request),
+                                       subject: ACPMapping.approvalSubject(request),
+                                       canAlwaysAllow: request.options.contains { $0.kind == "allow_always" })
         return await withCheckedContinuation { continuation in
             guard turns[turnId] != nil else {
                 continuation.resume(returning: .cancelled)
@@ -255,6 +263,7 @@ actor ACPAgentAdapter: AgentAdapter {
             let info = try await client.initialize()
             loadSessionSupported = info.agentCapabilities?.loadSession == true
             additionalDirectoriesSupported = info.agentCapabilities?.supportsAdditionalDirectories == true
+            httpMCPSupported = info.agentCapabilities?.mcpCapabilities?.http == true
         } catch {
             let message = await failureMessage(error, client: client)
             await client.shutdown()
@@ -288,14 +297,16 @@ actor ACPAgentAdapter: AgentAdapter {
     /// Reuses the session if it is open in this process with the same folders, otherwise `session/load`
     /// (when supported, also when only the linked folders changed: ACP allows that for the same cwd),
     /// else `session/new`.
-    private func openSession(_ client: ACPClient, requested: String?, cwd: URL, additional: [URL]) async throws -> String {
-        let scope = SessionScope(cwd: cwd.path, additional: additional.map(\.path))
+    private func openSession(_ client: ACPClient, requested: String?, cwd: URL, additional: [URL],
+                             mcp: (servers: [MCPServerDefinition], json: [ACPJSON])) async throws -> String {
+        let scope = SessionScope(cwd: cwd.path, additional: additional.map(\.path), mcpServers: mcp.servers)
         if let requested {
             let live = liveSessions[requested]
             if live == scope { return requested }
             if loadSessionSupported, live == nil || live?.cwd == scope.cwd {
                 do {
-                    try await client.loadSession(id: requested, cwd: cwd, additionalDirectories: additional)
+                    try await client.loadSession(id: requested, cwd: cwd, additionalDirectories: additional,
+                                                 mcpServers: mcp.json)
                     liveSessions[requested] = scope
                     return requested
                 } catch {
@@ -304,8 +315,31 @@ actor ACPAgentAdapter: AgentAdapter {
                 }
             }
         }
-        let sessionId = try await client.newSession(cwd: cwd, additionalDirectories: additional)
+        let sessionId = try await client.newSession(cwd: cwd, additionalDirectories: additional, mcpServers: mcp.json)
         liveSessions[sessionId] = scope
         return sessionId
+    }
+
+    /// The project's MCP servers as ACP wants them, with Keychain values filled in. A remote server goes only to
+    /// an agent that speaks HTTP MCP; one it cannot take is reported in the transcript instead of failing the turn.
+    private func mcpServers(_ request: AgentTurnRequest, turnId: String) -> (servers: [MCPServerDefinition], json: [ACPJSON]) {
+        var servers: [MCPServerDefinition] = []
+        var json: [ACPJSON] = []
+        for server in request.mcpServers {
+            if server.isRemote, !httpMCPSupported {
+                emit(turnId, .progress("MCP «\(server.name)»: агент не подключает удалённые MCP-серверы"))
+                continue
+            }
+            let missing = server.secrets.filter {
+                mcpSecrets.value(project: request.projectId, server: server.id, name: $0) == nil
+            }
+            if !missing.isEmpty {
+                emit(turnId, .progress("MCP «\(server.name)»: нет значения в связке ключей для "
+                                       + missing.joined(separator: ", ")))
+            }
+            servers.append(server)
+            json.append(server.acpJSON { self.mcpSecrets.value(project: request.projectId, server: server.id, name: $0) })
+        }
+        return (servers, json)
     }
 }

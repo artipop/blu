@@ -16,16 +16,25 @@ nonisolated struct AgentTurnRequest: Sendable {
     var workingDirectory: URL?
     /// Linked project folders the agent may also use (D28).
     var additionalDirectories: [URL] = []
+    /// The project's enabled MCP servers (D35); their Keychain values are read by the adapter.
+    var mcpServers: [MCPServerDefinition] = []
     var instruction: String
 }
 
 nonisolated struct ApprovalRequest: Sendable, Hashable, Codable {
     var id: String
     var summary: String
+    /// What is asked, for "always allow requests like this" (D36). Nil from agents that don't say.
+    var subject: ApprovalSubject?
+    /// The agent itself offers "always allow" for this request.
+    var canAlwaysAllow = false
 }
 
 nonisolated enum ApprovalDecision: String, Sendable {
-    case approve, deny
+    case approve
+    /// Allow, and tell the agent to stop asking about this kind of request (ACP `allow_always`).
+    case approveAlways
+    case deny
 }
 
 nonisolated struct ArtifactDraft: Sendable, Hashable {

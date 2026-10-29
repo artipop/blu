@@ -263,6 +263,23 @@ final class TaskOrchestrator {
         return nil
     }
 
+    /// Why a project rule allows the request, or nil when the user decides. File edits count only inside the
+    /// task's working copy and the project's folders.
+    private func autoApproval(_ request: ApprovalRequest, task: AgentTask) -> String? {
+        guard let subject = request.subject, let project = projectLookup(task.projectId) else { return nil }
+        let folders = (task.workspace.map { [$0.workingURL] } ?? []) + project.folders
+        return project.settings.approvals.allows(subject, folders: folders)
+    }
+
+    /// After the rules changed: answers the waiting requests of the project that they now cover.
+    func applyApprovalRules(projectId: UUID) {
+        for (taskId, request) in pendingApprovals {
+            guard let task = tasks[taskId], task.projectId == projectId, autoApproval(request, task: task) != nil
+            else { continue }
+            respondToApproval(taskId: taskId, decision: .approve)
+        }
+    }
+
     func respondToApproval(taskId: UUID, decision: ApprovalDecision) {
         guard let request = pendingApprovals.removeValue(forKey: taskId),
               var task = tasks[taskId], task.status == .needsApproval,
@@ -270,7 +287,7 @@ final class TaskOrchestrator {
         else { return }
         task.status = .running
         task.transcript.append(TranscriptEntry(at: now(), role: .user,
-                                               text: decision == .approve ? "Разрешено" : "Отклонено"))
+                                               text: decision == .deny ? "Отклонено" : "Разрешено"))
         update(task)
         onBlobEvent(task.projectId, .approvalResolved)
         Task { await adapter.respond(turnId: turnId, approvalId: request.id, decision: decision) }
@@ -326,6 +343,7 @@ final class TaskOrchestrator {
             let request = AgentTurnRequest(taskId: taskId, projectId: task.projectId, sessionId: task.agentSessionId,
                                            workingDirectory: workingDirectory,
                                            additionalDirectories: project?.linkedFolders ?? [],
+                                           mcpServers: project?.settings.mcpServers.filter(\.isEnabled) ?? [],
                                            instruction: instruction)
             for await event in adapter.run(request) {
                 self?.handle(event, taskId: taskId)
@@ -438,6 +456,16 @@ final class TaskOrchestrator {
         case .steered:
             break
         case .approvalRequested(let request):
+            if let reason = autoApproval(request, task: task), let adapter = adapter(for: task),
+               let turnId = task.agentTurnId {
+                // A project rule covers it: answer without bothering anyone (D36).
+                let what = request.subject.map { ToolNames.display($0.tool ?? $0.title ?? $0.kind ?? "") } ?? ""
+                task.transcript.append(TranscriptEntry(at: now(), role: .system,
+                                                       text: "Разрешено автоматически (\(reason)): \(what)"))
+                update(task)
+                Task { await adapter.respond(turnId: turnId, approvalId: request.id, decision: .approve) }
+                return
+            }
             task.status = .needsApproval
             task.transcript.append(TranscriptEntry(at: now(), role: .agent, text: request.summary))
             update(task)

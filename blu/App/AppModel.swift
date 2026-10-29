@@ -64,6 +64,10 @@ final class AppModel {
     @ObservationIgnored var onBlobCreated: ((UUID) -> Void)?
     /// Set while a command asked the voice to be quiet: the answer is then not spoken.
     @ObservationIgnored private var silenced = false
+    /// Task updates that came while the voice was off: told when it is on again.
+    @ObservationIgnored private(set) var unspokenUpdates: [String] = []
+    /// Keychain values of the projects' MCP servers (D35).
+    @ObservationIgnored var mcpSecrets: any MCPSecrets = KeychainMCPSecrets.shared
 
     init(projectStore: ProjectStore, taskStore: TaskStore, registry: AgentRegistry, parser: any CommandParser,
          workspaces: (any TaskWorkspaces)? = nil,
@@ -156,7 +160,45 @@ final class AppModel {
         voice.note(projectListNote(), delegationId: nil)
     }
 
+    /// "Always allow" on an approval card: the rule goes into the project, the request is answered, and other
+    /// waiting requests of the project that the rule now covers are answered too (D36).
+    func allowAlways(taskId: UUID, scope: ApprovalRules.Scope) {
+        guard let task = orchestrator.tasks[taskId], var project = project(task.projectId) else { return }
+        project.settings.approvals.add(scope)
+        save(project)
+        let agentRemembers = orchestrator.pendingApprovals[taskId]?.canAlwaysAllow == true
+        orchestrator.respondToApproval(taskId: taskId, decision: agentRemembers ? .approveAlways : .approve)
+        orchestrator.applyApprovalRules(projectId: project.id)
+    }
+
+    /// Writes the MCP values typed in the project editor (`typed[server][name]`) and removes the Keychain items of
+    /// servers and secret names the project no longer has.
+    func updateMCPSecrets(project: Project, previous: [MCPServerDefinition], typed: [String: [String: String]]) {
+        let kept = Set(project.settings.mcpServers.flatMap { server in server.secrets.map { "\(server.id)/\($0)" } })
+        do {
+            for server in previous {
+                for name in server.secrets where !kept.contains("\(server.id)/\(name)") {
+                    try mcpSecrets.setValue(nil, project: project.id, server: server.id, name: name)
+                }
+            }
+            for server in project.settings.mcpServers {
+                for name in server.secrets {
+                    if let value = typed[server.id]?[name], !value.isEmpty {
+                        try mcpSecrets.setValue(value, project: project.id, server: server.id, name: name)
+                    }
+                }
+            }
+        } catch {
+            storageError = "Не удалось сохранить ключ MCP: \(error.localizedDescription)"
+        }
+    }
+
     func delete(_ projectId: UUID) {
+        if let project = projects.first(where: { $0.id == projectId }) {
+            var emptied = project
+            emptied.settings.mcpServers = []
+            updateMCPSecrets(project: emptied, previous: project.settings.mcpServers, typed: [:])
+        }
         orchestrator.cancel(projectId: projectId)
         projects.removeAll { $0.id == projectId }
         blobStates[projectId] = nil
@@ -524,14 +566,18 @@ final class AppModel {
             speakTaskUpdate(projectId, "ошибка")
         case .approvalRequested:
             say(.project(projectId), "Нужно ваше разрешение")
-            speakTaskUpdate(projectId, "нужно разрешение пользователя, кнопка «Разрешить» в панели проекта")
+            let asked = orchestrator.tasks(for: projectId).last { $0.status == .needsApproval }
+                .flatMap { orchestrator.pendingApprovals[$0.id] }
+                .map { VoicePrompt.clip($0.summary.components(separatedBy: "\n").first ?? $0.summary, 100) }
+            speakTaskUpdate(projectId, "нужно разрешение пользователя, кнопки в панели проекта"
+                            + (asked.map { ". Агент просит: \($0)" } ?? ""))
         default: break
         }
     }
 
     /// Tells the voice model about a finished task or a needed approval: short, verified, no code.
     private func speakTaskUpdate(_ projectId: UUID, _ status: String) {
-        guard voice.state.isActive, let project = project(projectId) else { return }
+        guard let project = project(projectId) else { return }
         // With parallel conversations the task this is about isn't necessarily the latest one.
         let all = orchestrator.tasks(for: projectId)
         let task: AgentTask? = switch status {
@@ -551,6 +597,10 @@ final class AppModel {
             text += ". Итог: \(summary)"
         } else if status == "ошибка", let error = task?.error {
             text += ". Причина: \(VoicePrompt.clip(error, 160))"
+        }
+        guard voice.state.isActive else {
+            unspokenUpdates = Array((unspokenUpdates + [text]).suffix(5))
+            return
         }
         voice.say(text, delegationId: voiceRequests[projectId])
     }
@@ -606,6 +656,13 @@ extension AppModel: VoiceSessionDelegate {
         let reply = answers.isEmpty ? "Команда получена, но действий не нужно" : answers.joined(separator: ". ")
         voiceLog.notice("routed «\(text, privacy: .public)» → \(reply, privacy: .public)")
         voice.say(reply, delegationId: delegationId)
+    }
+
+    func voiceSessionDidStart() {
+        guard !unspokenUpdates.isEmpty else { return }
+        let updates = unspokenUpdates
+        unspokenUpdates = []
+        voice.say("Пока голос был выключен, произошло: " + updates.joined(separator: " | "), delegationId: nil)
     }
 
     func voiceSessionInstructions() -> String {

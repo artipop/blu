@@ -205,6 +205,21 @@ struct AppModelTests {
         #expect(model.blobState(ledfit.id) == .resultReady)
     }
 
+    @Test func updatesWhileVoiceIsOffAreToldWhenItStarts() async throws {
+        let voice = SpyVoiceSession() // off
+        let model = try makeModel(voice: voice)
+        await model.handleCommand("Синий, сделай меню")
+        let id = try #require(model.orchestrator.latestTask(for: ledfit.id)?.id)
+        #expect(await waitUntil { model.orchestrator.tasks[id]?.status == .completed })
+        #expect(voice.said.isEmpty)
+        #expect(model.unspokenUpdates.count == 1)
+
+        await voice.start()
+        model.voiceSessionDidStart()
+        #expect(voice.said.last?.text.contains("готово") == true)
+        #expect(model.unspokenUpdates.isEmpty)
+    }
+
     @Test func silenceRightAfterStartKeepsTaskRunning() async throws {
         let model = try makeModel()
         await model.handleCommand("Синий, сделай меню")

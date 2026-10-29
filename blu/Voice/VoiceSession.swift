@@ -22,6 +22,12 @@ protocol VoiceSessionDelegate: AnyObject {
     func voiceSession(didDelegate delegationId: String, transcript: String)
     /// Instructions for a new voice session: who the projects are and how to behave. Rebuilt on every (re)connect.
     func voiceSessionInstructions() -> String
+    /// The session is up and can speak: a good moment for updates that came while it was off.
+    func voiceSessionDidStart()
+}
+
+extension VoiceSessionDelegate {
+    func voiceSessionDidStart() {}
 }
 
 /// One shared voice session per app (GPT-Live with client delegation).

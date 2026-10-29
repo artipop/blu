@@ -26,6 +26,7 @@ nonisolated enum ACPMapping {
     static func permissionOutcome(options: [ACP.PermissionOption], decision: ApprovalDecision) -> ACP.RequestPermissionOutcome {
         let preference: [String] = switch decision {
         case .approve: ["allow_once", "allow_always"]
+        case .approveAlways: ["allow_always", "allow_once"]
         case .deny: ["reject_once", "reject_always"]
         }
         for kind in preference {
@@ -34,9 +35,18 @@ nonisolated enum ACPMapping {
         return .cancelled
     }
 
+    static func approvalSubject(_ request: ACP.RequestPermissionRequest) -> ApprovalSubject {
+        let call = request.toolCall
+        let paths = (call.locations ?? []).map(\.path) + (call.content ?? []).compactMap {
+            if case .diff(let path, _, _) = $0 { return path } else { return nil }
+        }
+        return ApprovalSubject(tool: call.toolName, kind: call.kind, title: call.title,
+                               paths: paths.reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } })
+    }
+
     static func permissionSummary(_ request: ACP.RequestPermissionRequest) -> String {
         let call = request.toolCall
-        var text = "Разрешить: " + (call.title ?? call.kind ?? "действие агента")
+        var text = "Разрешить: " + (call.title.map(ToolNames.display) ?? call.kind ?? "действие агента")
         let paths = (call.locations ?? []).map(\.path) + (call.content ?? []).compactMap {
             if case .diff(let path, _, _) = $0 { return path } else { return nil }
         }

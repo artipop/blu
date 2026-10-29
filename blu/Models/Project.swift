@@ -36,14 +36,21 @@ nonisolated struct ProjectSettings: Codable, Sendable, Hashable {
     var previewURL: String?
     /// Every task of a real agent runs in its own git worktree on a `blu/…` branch (D29).
     var worktreePerTask: Bool
+    /// MCP servers the agent gets in this project's sessions (D35). Secret values are in the Keychain.
+    var mcpServers: [MCPServerDefinition]
+    /// What the agent may do without asking (D36).
+    var approvals: ApprovalRules
 
-    init(previewCommand: String? = nil, previewURL: String? = nil, worktreePerTask: Bool = false) {
+    init(previewCommand: String? = nil, previewURL: String? = nil, worktreePerTask: Bool = false,
+         mcpServers: [MCPServerDefinition] = [], approvals: ApprovalRules = ApprovalRules()) {
         self.previewCommand = previewCommand
         self.previewURL = previewURL
         self.worktreePerTask = worktreePerTask
+        self.mcpServers = mcpServers
+        self.approvals = approvals
     }
 
-    private enum CodingKeys: String, CodingKey { case previewCommand, previewURL, worktreePerTask }
+    private enum CodingKeys: String, CodingKey { case previewCommand, previewURL, worktreePerTask, mcpServers, approvals }
 
     /// Settings are synced JSON: keys missing in older rows get their defaults.
     init(from decoder: Decoder) throws {
@@ -51,6 +58,8 @@ nonisolated struct ProjectSettings: Codable, Sendable, Hashable {
         previewCommand = try c.decodeIfPresent(String.self, forKey: .previewCommand)
         previewURL = try c.decodeIfPresent(String.self, forKey: .previewURL)
         worktreePerTask = try c.decodeIfPresent(Bool.self, forKey: .worktreePerTask) ?? false
+        mcpServers = try c.decodeIfPresent([MCPServerDefinition].self, forKey: .mcpServers) ?? []
+        approvals = try c.decodeIfPresent(ApprovalRules.self, forKey: .approvals) ?? ApprovalRules()
     }
 }
 

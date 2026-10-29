@@ -12,6 +12,8 @@ struct ProjectEditor: View {
     @State private var draft: Project
     @State private var aliasesText: String
     @State private var previewCommand: String
+    @State private var typedSecrets: [String: [String: String]] = [:]
+    private let originalMCPServers: [MCPServerDefinition]
 
     init(target: EditorTarget, onDone: (() -> Void)? = nil) {
         self.target = target
@@ -24,6 +26,7 @@ struct ProjectEditor: View {
         _draft = State(initialValue: project)
         _aliasesText = State(initialValue: project.aliases.joined(separator: ", "))
         _previewCommand = State(initialValue: project.settings.previewCommand ?? "")
+        originalMCPServers = project.settings.mcpServers
     }
 
     private var isNew: Bool { if case .create = target { true } else { false } }
@@ -126,6 +129,12 @@ struct ProjectEditor: View {
                     }
                 }
 
+                if draft.agentKind.isRealAgent {
+                    ApprovalRulesSection(rules: $draft.settings.approvals)
+                    MCPServersSection(servers: $draft.settings.mcpServers,
+                                      typedSecrets: $typedSecrets)
+                }
+
                 TextField("Команда превью", text: $previewCommand, prompt: Text("npm run dev"))
             }
             .formStyle(.grouped)
@@ -146,7 +155,9 @@ struct ProjectEditor: View {
                 Button("Отмена", role: .cancel) { close() }
                     .keyboardShortcut(.cancelAction)
                 Button(isNew ? "Создать" : "Сохранить") {
-                    model.save(assembled)
+                    let project = assembled
+                    model.save(project)
+                    model.updateMCPSecrets(project: project, previous: originalMCPServers, typed: typedSecrets)
                     close()
                 }
                 .keyboardShortcut(.defaultAction)

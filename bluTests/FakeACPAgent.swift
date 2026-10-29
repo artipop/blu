@@ -2,10 +2,11 @@ import Foundation
 @testable import blu
 
 /// A fake ACP agent (python3 over stdio) for adapter integration tests. Behaviour depends on words in the prompt:
-/// - `permission` → asks `session/request_permission` for an edit, answers with the chosen option kind;
+/// - `permission` → asks `session/request_permission` for an edit (with `kaitencall`: for an MCP tool), answers with
+///   the chosen option kind;
 /// - `wait` → streams a line and waits until `session/cancel`, then stops with `cancelled`;
 /// - `refuse` → stopReason `refusal`; `auth` → JSON-RPC error -32000; `crash` → prints to stderr and exits;
-/// - `cwd` → answers with the session's cwd; `dirs` → with the session's additional directories and the prompt;
+/// - `cwd` → answers with the session's cwd; `mcp` → with the session's `mcpServers` as JSON; `dirs` → with the session's additional directories and the prompt;
 ///   anything else → plan, a tool call and a two-line answer.
 /// Sessions are persisted to `sessions.json` next to the script so `session/load` works across processes.
 /// `--no-dirs` makes the agent not advertise `additionalDirectories`.
@@ -50,6 +51,10 @@ def prompt(mid, params):
     sid = params["sessionId"]
     text = " ".join(b.get("text", "") for b in params["prompt"])
     cwd = sessions.get(sid, {}).get("cwd", "?")
+    if text.endswith("mcp"):
+        chunk(sid, json.dumps(sessions.get(sid, {}).get("mcp", []), sort_keys=True))
+        send({"jsonrpc": "2.0", "id": mid, "result": {"stopReason": "end_turn"}})
+        return
     if text.endswith("dirs"):
         chunk(sid, "dirs=" + ",".join(sessions.get(sid, {}).get("dirs", [])) + ";prompt=" + text.replace("\n", " "))
         send({"jsonrpc": "2.0", "id": mid, "result": {"stopReason": "end_turn"}})
@@ -78,14 +83,18 @@ def prompt(mid, params):
         path = os.path.join(cwd, "a.txt")
         update(sid, {"sessionUpdate": "tool_call", "toolCallId": "t1", "title": "Edit a.txt", "kind": "edit",
                      "status": "pending", "locations": [{"path": path}]})
+        call = {"toolCallId": "t1", "title": "Edit a.txt", "kind": "edit", "locations": [{"path": path}]}
+        if "kaitencall" in text:
+            call = {"toolCallId": "t1", "title": "mcp__kaiten__kaiten_list_spaces", "kind": "other",
+                    "_meta": {"claudeCode": {"toolName": "mcp__kaiten__kaiten_list_spaces"}}}
         res = request("session/request_permission", {"sessionId": sid,
-            "toolCall": {"toolCallId": "t1", "title": "Edit a.txt", "kind": "edit"},
+            "toolCall": call,
             "options": [{"optionId": "always", "name": "Always allow", "kind": "allow_always"},
                         {"optionId": "once", "name": "Allow", "kind": "allow_once"},
                         {"optionId": "no", "name": "Reject", "kind": "reject_once"}]})
         outcome = (res or {}).get("outcome", {})
         chosen = outcome.get("optionId") if outcome.get("outcome") == "selected" else "cancelled"
-        if chosen == "once":
+        if chosen in ("once", "always"):
             update(sid, {"sessionUpdate": "tool_call_update", "toolCallId": "t1", "status": "completed",
                          "content": [{"type": "diff", "path": path, "oldText": "a", "newText": "b"}]})
             chunk(sid, "Файл изменён: chosen=" + chosen)
@@ -127,7 +136,8 @@ for line in sys.stdin:
               "authMethods": []}})
     elif method == "session/new":
         sid = "fake-" + os.urandom(4).hex()
-        sessions[sid] = {"cwd": params["cwd"], "dirs": params.get("additionalDirectories") or []}
+        sessions[sid] = {"cwd": params["cwd"], "dirs": params.get("additionalDirectories") or [],
+                         "mcp": params.get("mcpServers") or []}
         save()
         send({"jsonrpc": "2.0", "id": mid, "result": {"sessionId": sid}})
     elif method == "session/load":
@@ -137,6 +147,7 @@ for line in sys.stdin:
         else:
             sessions[sid]["cwd"] = params["cwd"]
             sessions[sid]["dirs"] = params.get("additionalDirectories") or []
+            sessions[sid]["mcp"] = params.get("mcpServers") or []
             chunk(sid, "REPLAYED HISTORY\n")
             send({"jsonrpc": "2.0", "id": mid, "result": {}})
     elif method == "session/prompt":

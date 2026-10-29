@@ -42,6 +42,8 @@ final class GPTLiveVoiceSession: VoiceSession {
     /// Read once per start: reconnects must not ask for the Keychain again.
     @ObservationIgnored private var apiKey: String?
     @ObservationIgnored private var sessionReady = false
+    /// What `say` got while (re)connecting: spoken once the session is up instead of being dropped.
+    @ObservationIgnored private var pendingSays: [String] = []
     @ObservationIgnored private var assembler = LiveTranscriptAssembler()
     @ObservationIgnored private var knownDelegations: Set<String> = []
     @ObservationIgnored private var reconnectAttempt = 0
@@ -131,6 +133,7 @@ final class GPTLiveVoiceSession: VoiceSession {
         audioTask = nil
         audio.stop()
         knownDelegations = []
+        pendingSays = []
         assembler.reset()
         caption = ""
         state = .off
@@ -260,6 +263,10 @@ final class GPTLiveVoiceSession: VoiceSession {
             knownDelegations = []
             assembler.reset()
             state = audio.isPlaying ? .speaking : .listening
+            let pending = pendingSays
+            pendingSays = []
+            for text in pending { send(.commentary, text, delegationId: nil) }
+            delegate?.voiceSessionDidStart()
 
         case .inputTranscript(let fragment):
             voiceLog.notice("heard: \(fragment.text, privacy: .public)")
@@ -343,6 +350,10 @@ final class GPTLiveVoiceSession: VoiceSession {
     func say(_ text: String, delegationId: String?) {
         mutedUntil = nil
         voiceLog.notice("say: \(text, privacy: .public)")
+        guard sessionReady else {
+            if wantsRunning { pendingSays = Array((pendingSays + [text]).suffix(5)) }
+            return
+        }
         send(.commentary, text, delegationId: delegationId)
     }
 

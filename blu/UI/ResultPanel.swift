@@ -93,7 +93,8 @@ struct ResultPanel: View {
     }
 }
 
-/// One agent conversation: its latest task in full, earlier tasks as history.
+/// One agent conversation: its current task in full — the one running or waiting for an approval, else the
+/// latest — then what is queued after it, then earlier tasks as history.
 private struct ConversationSection: View {
     let conversation: Conversation
     let project: Project
@@ -101,7 +102,10 @@ private struct ConversationSection: View {
     @State var expanded: Bool
 
     var body: some View {
-        let earlier = conversation.tasks.dropLast().reversed()
+        let current = conversation.active ?? conversation.latest
+        let others = conversation.tasks.filter { $0.id != current?.id }
+        let queued = others.filter { $0.status == .queued }
+        let earlier = others.filter { $0.status != .queued }.reversed()
         VStack(alignment: .leading, spacing: 12) {
             if showsTitle {
                 Button { withAnimation(.easeInOut(duration: 0.2)) { expanded.toggle() } } label: {
@@ -113,14 +117,20 @@ private struct ConversationSection: View {
                         if let branch = conversation.workspace?.branch {
                             Text(branch).font(.caption.monospaced()).foregroundStyle(.white.opacity(0.4)).lineLimit(1)
                         }
-                        if let latest = conversation.latest { StatusBadge(status: latest.status) }
+                        if let current { StatusBadge(status: current.status) }
                     }
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
             }
-            if expanded || !showsTitle, let latest = conversation.latest {
-                TaskSection(task: latest, project: project, isCurrent: true)
+            if expanded || !showsTitle, let current {
+                TaskSection(task: current, project: project, isCurrent: true)
+                if !queued.isEmpty {
+                    VStack(alignment: .leading, spacing: 10) {
+                        SectionTitle("Дальше в очереди")
+                        ForEach(queued) { HistoryRow(task: $0) }
+                    }
+                }
                 if !earlier.isEmpty {
                     VStack(alignment: .leading, spacing: 10) {
                         SectionTitle("Раньше в этом разговоре")
@@ -185,12 +195,32 @@ private struct TaskSection: View {
                     Label("Нужно разрешение", systemImage: "hand.raised.fill")
                         .font(.headline).foregroundStyle(Color(red: 1, green: 0.78, blue: 0.3))
                     Text(approval.summary)
-                    HStack {
+                    HStack(spacing: 8) {
                         Button("Разрешить") { orchestrator.respondToApproval(taskId: task.id, decision: .approve) }
-                            .buttonStyle(.borderedProminent).tint(.green)
+                            .buttonStyle(ApprovalButtonStyle(kind: .primary))
                         Button("Отклонить") { orchestrator.respondToApproval(taskId: task.id, decision: .deny) }
-                            .buttonStyle(.bordered)
+                            .buttonStyle(ApprovalButtonStyle(kind: .secondary))
                     }
+                    HStack(spacing: 8) {
+                        if let subject = approval.subject {
+                            let key = subject.similarKey
+                            Button("Всегда: \(ApprovalSubject.describe(similarKey: key))") {
+                                model.allowAlways(taskId: task.id, scope: .similar(key))
+                            }
+                            .buttonStyle(ApprovalButtonStyle(kind: .always))
+                            .help("Разрешить и больше не спрашивать о похожих запросах в этом проекте")
+                            if let server = subject.mcpServer {
+                                Button("Всё от \(server)") { model.allowAlways(taskId: task.id, scope: .mcpServer(server)) }
+                                    .buttonStyle(ApprovalButtonStyle(kind: .always))
+                                    .help("Разрешать любые инструменты MCP-сервера \(server) в этом проекте")
+                            }
+                        }
+                        Button("Разрешать всё в проекте") { model.allowAlways(taskId: task.id, scope: .everything) }
+                            .buttonStyle(ApprovalButtonStyle(kind: .secondary))
+                            .help("Агент больше ни о чём не спрашивает в этом проекте")
+                    }
+                    Text("Правила можно убрать в настройках проекта ▸ «Разрешения без вопроса»")
+                        .font(.caption).foregroundStyle(.white.opacity(0.45))
                 }
                 .padding(14)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -399,5 +429,27 @@ private struct HistoryRow: View {
                     .font(.caption).foregroundStyle(.white.opacity(0.4))
             }
         }
+    }
+}
+
+/// Approval card buttons: solid fills with white text, readable on the dark panel.
+private struct ApprovalButtonStyle: ButtonStyle {
+    enum Kind { case primary, always, secondary }
+    var kind: Kind
+
+    func makeBody(configuration: Configuration) -> some View {
+        let fill: Color = switch kind {
+        case .primary: Color(red: 0.16, green: 0.62, blue: 0.32)
+        case .always: Color(red: 0.12, green: 0.42, blue: 0.24)
+        case .secondary: Color.white.opacity(0.16)
+        }
+        configuration.label
+            .font(.callout.weight(.semibold))
+            .foregroundStyle(.white)
+            .lineLimit(1)
+            .padding(.horizontal, 12).padding(.vertical, 6)
+            .background(fill.opacity(configuration.isPressed ? 0.7 : 1), in: RoundedRectangle(cornerRadius: 8))
+            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(.white.opacity(0.18)))
+            .contentShape(RoundedRectangle(cornerRadius: 8))
     }
 }

@@ -14,6 +14,7 @@ nonisolated protocol SecretStore: Sendable {
 nonisolated struct KeychainSecretStore: SecretStore {
     var service = "org.deffun.blu.openai"
     var account = "api-key"
+    var label = "Voice Blobs — OpenAI API key"
 
     private var query: [String: Any] {
         [kSecClass as String: kSecClassGenericPassword,
@@ -46,7 +47,7 @@ nonisolated struct KeychainSecretStore: SecretStore {
         if status == errSecItemNotFound {
             var item = query
             item[kSecValueData as String] = data
-            item[kSecAttrLabel as String] = "Voice Blobs — OpenAI API key"
+            item[kSecAttrLabel as String] = label
             let added = SecItemAdd(item as CFDictionary, nil)
             guard added == errSecSuccess else { throw KeychainError(status: added) }
         } else if status != errSecSuccess {

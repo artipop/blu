@@ -313,3 +313,54 @@ extension ACPAgentAdapterTests {
         })
     }
 }
+
+/// MCP servers of a project through the real ACP adapter (D35).
+extension ACPAgentAdapterTests {
+    @Test func mcpServersGoToTheSessionWithKeychainValues() async throws {
+        let (definition, dir) = try FakeACPAgent.definition()
+        let project = UUID()
+        let secrets = InMemoryMCPSecrets()
+        try secrets.setValue("secret-token", project: project, server: "kaiten", name: "KAITEN_TOKEN")
+        let adapter = ACPAgentAdapter(.claude, definition: definition, mcpSecrets: secrets)
+        defer { Task { await adapter.shutdown() } }
+        let kaiten = MCPServerDefinition(id: "kaiten", name: "Kaiten", command: "npx",
+                                         arguments: ["-y", "@theyahia/kaiten-mcp@1.0.0"],
+                                         environment: ["KAITEN_DOMAIN": "vinokurov"], secrets: ["KAITEN_TOKEN"])
+
+        func run(_ servers: [MCPServerDefinition], session: String? = nil) async throws -> (ACPJSON, String?) {
+            let request = AgentTurnRequest(taskId: UUID(), projectId: project, sessionId: session, workingDirectory: dir,
+                                           mcpServers: servers, instruction: "mcp")
+            let events = EventCollector.start(adapter.run(request))
+            #expect(await events.waitFinished())
+            guard case .completed(let summary, _) = await events.last else { Issue.record("expected completed"); return (.null, nil) }
+            return (try JSONDecoder().decode(ACPJSON.self, from: Data(summary.utf8)), await events.sessionId)
+        }
+
+        let (first, session) = try await run([kaiten])
+        let server = first.arrayValue?.first
+        #expect(server?["name"]?.stringValue == "kaiten")
+        #expect(server?["command"]?.stringValue == "npx")
+        #expect(server?["args"]?.arrayValue?.compactMap(\.stringValue) == ["-y", "@theyahia/kaiten-mcp@1.0.0"])
+        let env = server?["env"]?.arrayValue?.compactMap { pair -> (String, String)? in
+            guard let name = pair["name"]?.stringValue, let value = pair["value"]?.stringValue else { return nil }
+            return (name, value)
+        }
+        #expect(env?.map(\.0) == ["KAITEN_DOMAIN", "KAITEN_TOKEN"])
+        #expect(env?.map(\.1) == ["vinokurov", "secret-token"])
+
+        // The list changed: the same session is loaded again without the server.
+        let (second, same) = try await run([], session: session)
+        #expect(second.arrayValue?.isEmpty == true)
+        #expect(same == session)
+    }
+
+    @Test func mcpDefinitionsDecodeOldAndPartialRows() throws {
+        let settings = try JSONDecoder().decode(ProjectSettings.self, from: Data(#"{"worktreePerTask":true}"#.utf8))
+        #expect(settings.mcpServers.isEmpty)
+        let server = try JSONDecoder().decode(MCPServerDefinition.self, from: Data(#"{"id":"kaiten","command":"kaiten-mcp"}"#.utf8))
+        #expect(server.name == "kaiten" && server.isEnabled && server.secrets.isEmpty)
+        #expect(ShellWords.split(#"npx -y "a b" 'c'"#) == ["npx", "-y", "a b", "c"])
+        #expect(ShellWords.join(["npx", "-y", "a b"]) == #"npx -y "a b""#)
+        #expect(MCPServerDefinition.identifier(from: "Kaiten MCP!") == "kaiten-mcp")
+    }
+}
