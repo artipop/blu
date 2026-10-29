@@ -216,7 +216,9 @@ struct AppModelTests {
 
         await voice.start()
         model.voiceSessionDidStart()
-        #expect(voice.said.last?.text.contains("готово") == true)
+        let told = try #require(voice.said.last?.text)
+        #expect(told.contains(#""event":"missed_while_voice_off""#))
+        #expect(told.contains(#""event":"task_completed""#))
         #expect(model.unspokenUpdates.isEmpty)
     }
 

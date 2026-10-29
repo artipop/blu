@@ -205,6 +205,8 @@ final class ScenarioHarness {
                 guard let taskId = stepTasks[step], let scripted else { continue }
                 await scripted.finish(taskId, summary: summary)
                 _ = await waitUntil(timeout: .seconds(5)) { self.model.orchestrator.tasks[taskId]?.status.isTerminal == true }
+                // Conversations are ordered by their last activity: keep that order the same on every run.
+                try? await Task.sleep(for: .milliseconds(300))
             }
         }
     }

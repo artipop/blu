@@ -14,7 +14,7 @@ nonisolated protocol SecretStore: Sendable {
 nonisolated struct KeychainSecretStore: SecretStore {
     var service = "org.deffun.blu.openai"
     var account = "api-key"
-    var label = "Voice Blobs — OpenAI API key"
+    var label = "blu — OpenAI API key"
 
     private var query: [String: Any] {
         [kSecClass as String: kSecClassGenericPassword,

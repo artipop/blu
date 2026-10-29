@@ -1,7 +1,7 @@
 import SwiftUI
 
 @main
-struct VoiceBlobsApp: App {
+struct BluApp: App {
     @State private var model: AppModel
     @State private var voice: GPTLiveVoiceSession
     @State private var voiceControls: VoiceControls
@@ -12,8 +12,10 @@ struct VoiceBlobsApp: App {
         let secrets = CachingSecretStore(KeychainSecretStore())
         let voice = GPTLiveVoiceSession(secrets: secrets)
         let commandModel = UserDefaults.standard.string(forKey: "commandModel") ?? OpenAIResponsesModel.defaultModel
-        let parser = ModelCommandParser(model: OpenAIResponsesModel(model: commandModel, secrets: secrets))
-        let model = AppModel.live(voice: voice, parser: parser)
+        let prompts = PromptLibrary()
+        let parser = ModelCommandParser(model: OpenAIResponsesModel(model: commandModel, secrets: secrets),
+                                        rules: { prompts.rules(.commands) })
+        let model = AppModel.live(voice: voice, parser: parser, prompts: prompts)
         let controls = VoiceControls(voice: voice)
         _model = State(initialValue: model)
         _voice = State(initialValue: voice)
@@ -26,7 +28,7 @@ struct VoiceBlobsApp: App {
     }
 
     var body: some Scene {
-        WindowGroup("Voice Blobs", id: "main") {
+        WindowGroup("blu", id: "main") {
             SpaceView()
                 .environment(model)
                 .environment(floating)
@@ -81,8 +83,10 @@ struct AppSettingsView: View {
                 .tabItem { Label("Голос", systemImage: "waveform") }
             SettingsPopover()
                 .tabItem { Label("Общие", systemImage: "gearshape") }
+            PromptsSettingsView()
+                .tabItem { Label("Промпты", systemImage: "text.alignleft") }
         }
-        .frame(width: 480)
+        .frame(minWidth: 480)
         .padding(.vertical, 8)
     }
 }

@@ -66,6 +66,18 @@ nonisolated struct TaskRecord: Hashable, Identifiable, Sendable {
     var workspace: TaskWorkspace?
 }
 
+/// A person's version of a prompt (D38): the same on every Mac, synced. The id is fixed per kind.
+@Table("prompts")
+nonisolated struct PromptRecord: Hashable, Identifiable, Sendable {
+    let id: UUID
+    var kind: String
+    var text: String
+    /// The built-in text the edit was made from (for the three-way merge after an update).
+    var baseText: String
+    var needsReview: Bool
+    var updatedAt: Date
+}
+
 @Table("artifacts")
 nonisolated struct ArtifactRecord: Hashable, Identifiable, Sendable {
     let id: UUID

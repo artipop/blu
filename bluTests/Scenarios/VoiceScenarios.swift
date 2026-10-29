@@ -38,8 +38,7 @@ nonisolated enum VoiceScenarios {
                  Expect(project: "логарифм", intent: .instruct, conversation: .new, runs: .now,
                         instructionHas: ["2026"], instructionLacks: ["а пока"],
                         known: "«а пока …» без «отдельно» продолжает текущий разговор и встаёт в очередь")),
-            .say("Это идёт в соседней сессии, параллельно?",
-                 Expect(project: "логарифм", intent: .status, known: "вопрос о разговорах проекта иногда не понят (unclear)")),
+            .say("Это идёт в соседней сессии, параллельно?", Expect(project: "логарифм", intent: .status)),
         ])
 
     /// 29.10, 18:45: back to the Kaiten sprints after both conversations ended; must continue the Kaiten one.

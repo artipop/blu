@@ -1,0 +1,124 @@
+# AGENTS.md — blu
+
+Guide for coding agents working in this repository. The app is called **blu** everywhere — in the UI, code, docs and paths. Keep it current when a rule or a structure changes.
+
+## What this is
+
+A native macOS app (Swift 6, SwiftUI, macOS 27, Xcode 27). Every project is a living colored blob floating on the
+screen; the user talks to blobs by voice or text — by name, alias, color or place on the screen ("blue, fix the
+menu", "the top one, what's up?"). Coding agents (Claude, Codex) do the work in the projects over ACP; the app
+parses commands with an LLM, routes them, runs the agents and reports back by voice (GPT-Live).
+
+The app and its agents are **general-purpose** (for now skewed towards software development and git). Nothing in
+code or prompts may assume a particular project, phrase, service or stack.
+
+## Language
+
+- **English is the default language of everything**: code, identifiers, comments, docs, commit messages from now
+  on, prompts, and the app's default UI language. Russian (and any other language) is a localization.
+- Much of the UI text, `README.md`, `docs/DECISIONS.md` and `docs/ROADMAP.md` is still in Russian; translating
+  them is part of the localization task (see the roadmap). Write new docs and comments in English.
+- **Talk to the user (Artem) in Russian** on this machine, whatever language the repository is in.
+
+## Build and test
+
+```sh
+open blu.xcodeproj                       # first time: ⌘B → "Trust & Enable" for the pointfree package macros
+xcodebuild build -scheme blu -destination 'platform=macOS'
+scripts/test.sh [profile]                # test profiles, see below
+```
+
+The project uses the new JSON project format (`blu.xcodeproj/project.xcproj`); `blu/` and `bluTests/` are
+synchronized folders — a new file joins its target without editing the project.
+
+Test profiles (`scripts/test.sh`). Live profiles spend OpenAI or Claude quota and are **never** part of the default run:
+
+| profile | runs |
+|---|---|
+| `fast` (default) | all unit tests + voice scenarios replayed from cassettes — offline, ~30 s with the build |
+| `scenarios` | only the voice scenarios, replayed |
+| `parser` | scenarios and parser checks against the real OpenAI model |
+| `record` | like `parser`, and the model's answers rewrite `bluTests/Scenarios/Cassettes/*.json` |
+| `claude` | `realAgent` scenarios with the real Claude over ACP in a throwaway git repository |
+| `live` | everything live: parser, voice, agents |
+
+The OpenAI key for live profiles comes from `OPENAI_API_KEY` or `.env` (`API_KEY=` / `OPENAI_API_KEY=`; `.env` is
+git-ignored). Older live tests use `TEST_RUNNER_BLU_LIVE_AGENTS/CLAUDE/VOICE/PARSER=1` directly.
+
+### Voice scenarios (`bluTests/Scenarios`)
+
+Phrases from real GPT-Live sessions (lightly cleaned) go into `AppModel` exactly as the voice hands them over, through
+the real parsing prompt, into the orchestrator and a `ScriptedAgent` the test drives itself. Each step checks the
+addressee, intent, the task text the agent gets, new vs. same conversation, and parallel start vs. queue. The model's
+answers are stored in cassettes, so the default run is fast and deterministic. After changing a prompt or the
+parsing context: `scripts/test.sh record`, then `scripts/test.sh scenarios`.
+
+A step marked `known` is a known issue: the run stays green and reports it; when it gets fixed, the replay fails with
+"Known issue was not recorded" — drop the mark. Real phrases for new scenarios come from the app log
+(`log show --predicate 'subsystem == "org.deffun.blu"' --info`, lines `delegated words:` / `parsed «…» → …`; skip
+processes of test runs).
+
+## Rules
+
+- **Never fit code or prompts to tests.** Every change must be a general rule valid for any project and phrase. No
+  words, names or examples from scenarios in prompts; an example in a prompt comes from another domain and only
+  illustrates the rule. If a general rule doesn't pass a scenario, the step stays `known` — the prompt doesn't grow
+  special cases.
+- **Model choice by evals, not by habit.** `gpt-4.1-mini` is the current hardcoded parser model and is old. Once
+  the model list comes from the providers (roadmap item 9), don't use it in the app or in tests if newer models
+  are available; tests and cassettes run on the model chosen by evals.
+- **Several agent sessions may edit this working tree at once.** Commit only your own changes: check `git status`,
+  stage your files or hunks (`git apply --cached` with a filtered diff), never commit or revert other edits.
+  Commit only when the user asks; the working branch is not `main`.
+- **Restarting the app interrupts running tasks** (they become "interrupted by restart"). Before restarting the
+  dev build, check `sqlite3 ~/Library/Application\ Support/blu/blobs.sqlite "select status from tasks where
+  status in ('running','needsApproval','queued')"` and ask the user if anything runs.
+- Record decisions in `docs/DECISIONS.md` (next free `D` number — check, numbers are shared between sessions) and
+  plans in `docs/ROADMAP.md`.
+
+## Architecture
+
+| path | what |
+|---|---|
+| `blu/App` | `AppModel` (projects, blob states, command handling, voice delegate), app entry and settings |
+| `blu/Commands` | LLM command parsing: `CommandPrompt` (rules + JSON situation + JSON schema), `ModelCommandParser`, `OpenAIResponsesModel` |
+| `blu/Prompts` | built-in prompt rules `commands.md`, `voice.md` (English); `PromptLibrary` — the user's versions in the DB, three-way merge on updates |
+| `blu/Orchestration` | `TaskOrchestrator` (one for the app): per project — conversations (each an agent session, optionally a git worktree) and queues; `GitWorktrees` |
+| `blu/Agents` | `AgentAdapter`, `ACPAgentAdapter` (Claude/Codex over ACP), `MockAgentAdapter`, approvals mapping |
+| `blu/Agents/ACP` | ACP client (adapted from Savoia, `../six`): JSON-RPC over stdio, protocol types, process launch |
+| `blu/Models` | `Project` (+ settings: worktrees, MCP servers, approval rules), `AgentTask`, `BlobColor`, states |
+| `blu/Persistence` | SQLiteData (GRDB), schema by CloudKit rules, `DatabaseStore`, `CloudSync` |
+| `blu/Voice` | `GPTLiveVoiceSession` (WebSocket, client delegation, interruption, reconnect), audio, `VoicePrompt`, `VoiceEvent`, Keychain |
+| `blu/Floating`, `blu/UI`, `blu/Shaders` | floating blob windows, result panel, project editor, settings, Metal blob shader |
+| `bluTests` | unit tests, a fake ACP agent in python, voice scenarios, live tests (off by default) |
+
+Key facts:
+- **One orchestrator, one agent process per agent kind**, one ACP session per conversation. Conversations of a
+  project run in parallel only when its main folder is a git repository with "worktree per task" on; otherwise one
+  task per project at a time.
+- **The parser picks the project and the conversation** (`continue` / `new` / an older `cN`) and rewrites the
+  utterance into a clean task for the agent.
+- **Prompts (D38):** exactly two rule texts reach models — `commands.md` and `voice.md`, in English; models answer in
+  the user's language. Context and mid-session messages are JSON data (`CommandPrompt.contextJSON`, `VoiceEvent`);
+  no natural-language instructions to a model live in code. User edits live in the `prompts` table (synced);
+  `BLU_PROMPTS_DIR` points the built-in texts at a folder on disk for development and evals.
+- **MCP per project (D35):** `ProjectSettings.mcpServers` go to the agent in `session/new`/`session/load`; secret
+  values are in the Keychain (`org.deffun.blu.mcp`, account `<project>/<server>/<NAME>`), never in synced settings.
+- **Approval rules (D36):** "always allow similar" / a whole MCP server / everything, stored per project; covered
+  requests are approved by the orchestrator without asking.
+- **Storage:** `~/Library/Application Support/blu/` (`blobs.sqlite`, `Worktrees/`; moved from the old `VoiceBlobs` folder on first launch, worktrees re-linked); projects and prompts sync through CloudKit
+  when the app is signed with a container; folders, tasks and paths are local. The OpenAI key is in the Keychain
+  (`org.deffun.blu.openai`).
+- **Logs:** subsystem `org.deffun.blu`, categories `voice`, `commands`, `prompts`.
+
+## Related repositories
+
+- `../six` (Savoia, a browser) — origin of the ACP client, the MCP server definition shape and many conventions.
+- `../kaiten` — the user's own Kaiten MCP app (an MCP App with a window, used by Savoia).
+
+## Where things stand
+
+Stages 0–3 are done: storage, floating blobs, text and voice addressing (GPT-Live), project folders and worktrees,
+parallel conversations, Codex and Claude over ACP, MCP per project, approval rules, voice scenarios with test
+profiles, editable prompts. Next: localization (English by default), the model list from providers, evals,
+other voice providers — see `docs/ROADMAP.md`.

@@ -60,6 +60,7 @@ nonisolated struct CommandScene: Sendable, Equatable {
         /// Position on screen, 0...1 from the left and from the top; nil when unknown.
         var position: CGPoint?
         var lastTask: String?
+        /// `TaskStatus` raw value.
         var lastTaskStatus: String?
         /// The project's agent conversations, oldest first; the last one is where the user was last.
         var conversations: [ConversationInfo] = []
@@ -70,6 +71,7 @@ nonisolated struct CommandScene: Sendable, Equatable {
     nonisolated struct ConversationInfo: Sendable, Equatable {
         var id: UUID
         var title: String
+        /// `TaskStatus` raw value.
         var status: String
         var running: Bool
         var agentQuestion: String?
@@ -80,14 +82,25 @@ nonisolated struct CommandScene: Sendable, Equatable {
     var lastAddressed: (id: UUID, secondsAgo: Int)?
     /// The app asked "X или Y?" and is waiting for the answer.
     var clarification: (candidates: [UUID], command: String)?
-    /// Last lines of the conversation, oldest first ("Вы: …", "LEDFIT: …").
-    var recent: [String]
+    /// Last lines of the conversation, oldest first.
+    var recent: [Line]
+    /// The language the user prefers (BCP 47), for questions when the utterance doesn't show it.
+    var userLanguage: String = CommandScene.preferredLanguage
+
+    nonisolated struct Line: Sendable, Equatable {
+        /// "user", "app", or the project's name.
+        var speaker: String
+        var text: String
+    }
+
+    static var preferredLanguage: String { Locale.preferredLanguages.first ?? "en" }
 
     static func == (a: CommandScene, b: CommandScene) -> Bool {
         a.blobs == b.blobs && a.lastAddressed?.id == b.lastAddressed?.id
             && a.lastAddressed?.secondsAgo == b.lastAddressed?.secondsAgo
             && a.clarification?.candidates == b.clarification?.candidates
             && a.clarification?.command == b.clarification?.command && a.recent == b.recent
+            && a.userLanguage == b.userLanguage
     }
 }
 
@@ -111,9 +124,11 @@ nonisolated struct CommandParseError: Error, LocalizedError {
 /// `CommandParser` over any `LanguageModel`: builds the prompt, asks for JSON by schema, maps it back.
 nonisolated struct ModelCommandParser: CommandParser {
     var model: any LanguageModel
+    /// The rules in effect (a person's version or the built-in one), read for every utterance.
+    var rules: @Sendable () -> String = { BuiltInPrompts.text(.commands) }
 
     func parse(_ utterance: String, scene: CommandScene) async throws -> ParsedCommand {
-        let prompt = CommandPrompt(scene: scene)
+        let prompt = CommandPrompt(scene: scene, rules: rules())
         let json = try await model.respond(instructions: prompt.instructions, input: utterance,
                                            schemaName: "blob_command", schema: CommandPrompt.schema)
         return try prompt.decode(json)
@@ -123,11 +138,13 @@ nonisolated struct ModelCommandParser: CommandParser {
 /// The prompt, the schema and the decoding shared by every model backend. Projects get short ids (p1, p2…).
 nonisolated struct CommandPrompt: Sendable {
     let scene: CommandScene
+    let rules: String
     private let ids: [String: UUID]
     private let conversationIds: [String: UUID]
 
-    init(scene: CommandScene) {
+    init(scene: CommandScene, rules: String = BuiltInPrompts.text(.commands)) {
         self.scene = scene
+        self.rules = rules
         var ids: [String: UUID] = [:]
         for (index, blob) in scene.blobs.enumerated() { ids["p\(index + 1)"] = blob.id }
         self.ids = ids
@@ -158,76 +175,71 @@ nonisolated struct CommandPrompt: Sendable {
             """
     }
 
+    /// The rules, then the situation as JSON. No natural language comes from code: the rules are the only text.
     var instructions: String {
-        var lines = [
-            "Ты разбираешь реплику пользователя приложения Voice Blobs. Проекты показаны цветными пятнами на экране, к ним обращаются голосом или текстом: по имени (в любом падеже, с оговорками), псевдониму, цвету или месту на экране («левый верхний», «тот, что справа»).",
-            "Реплика — часто расшифровка речи: в ней бывают обрывки, повторы, слова-паразиты и ошибки распознавания. Не выдумывай того, чего не было сказано.",
-            "",
-            "Проекты:",
-        ]
-        if scene.blobs.isEmpty { lines.append("- нет ни одного проекта") }
-        for blob in scene.blobs {
-            var line = "- id \(shortId(blob.id) ?? "?"): «\(blob.name)», цвет \(blob.color.displayName.lowercased())"
-            if !blob.aliases.isEmpty { line += ", ещё зовут: " + blob.aliases.joined(separator: ", ") }
-            if let place = placeDescription(blob.id) { line += ". Место: \(place)" }
-            if let task = blob.lastTask {
-                line += ". Последняя задача: «\(task)»" + (blob.lastTaskStatus.map { " — \($0)" } ?? "")
-            }
-            if let question = blob.agentQuestion, blob.conversations.isEmpty { line += ". Агент ждёт ответа: «\(question)»" }
-            if !blob.conversations.isEmpty {
-                line += ". Разговоры с агентом (последний — текущий):"
-                for c in blob.conversations {
-                    var item = "\n    - \(conversationIds.first { $0.value == c.id }?.key ?? "?"): «\(c.title)» — \(c.status)"
-                    if c.running { item += ", идёт сейчас" }
-                    if let q = c.agentQuestion { item += ". Агент ждёт ответа: «\(q)»" }
-                    line += item
-                }
-            }
-            lines.append(line)
-        }
-        lines.append("")
-        if let last = scene.lastAddressed, let id = shortId(last.id) {
-            lines.append("Последнее обращение: \(id), \(last.secondsAgo) с назад.")
-        }
-        if let pending = scene.clarification {
-            let ids = pending.candidates.compactMap(shortId).joined(separator: ", ")
-            lines.append("Приложение переспросило, кого имели в виду: \(ids). Команда ждёт: «\(pending.command)». Реплика, скорее всего, ответ на этот вопрос; если выбран проект, верни отложенную команду.")
-        }
-        if !scene.recent.isEmpty {
-            lines.append("Недавний разговор:")
-            lines += scene.recent.map { "  \($0)" }
-        }
-        lines += [
-            "",
-            "Ответ:",
-            "- project_ids: один id, если адресат ясен; несколько, если подходят несколько и выбрать нельзя; пусто, если адресат не ясен. Без явного адресата бери последнее обращение, если оно было не больше 90 с назад. Сам не выбирай наугад.",
-            "- Место на экране: у каждого пятна указано, где оно и какое оно среди остальных («выше всех», «правее всех»). «Верхний», «тот, что сверху» — пятно выше всех; «правый» — правее всех и так далее. Если подходит ровно одно пятно, это адресат.",
-            "- intent: instruct — новая работа для агента; refine — уточнение или исправление текущей задачи («нет, …»); cancel_task — только явная отмена задачи («останови задачу», «отмени»); stop_speaking — «замолчи», «стоп», «тихо» (это не отмена задачи); show_result; collapse — «сверни», «закрой»; status — вопрос пользователя о состоянии работы самого агента в проекте: идёт ли, готово ли, чем занят, как идут его задачи и разговоры («что у тебя», «как дела»). Просьба к агенту что-то посмотреть, найти, показать или выяснить — это instruct, даже если она звучит как вопрос («посмотри, какие ветки есть в репозитории» — instruct); attention — проект только позвали; new_blob — создать новое пятно или проект (имя, если сказано, в new_blob_name); unclear — непонятно, что делать.",
-            "- Ответ на вопрос агента («первое», «да, давай») — instruct тому проекту, формулировка понятная агенту без контекста разговора (например «Вариант 1: поставить тег 0.7.64»).",
-            "- conversation (для instruct, refine, cancel_task, status): к какому разговору с агентом относится реплика. continue — к текущему (последнему): отвечает на вопрос агента («первое», «да», «тег»), уточняет или продолжает ту же работу («ещё», «и тесты к этому», «теперь то же для…»). id разговора (c1, c2…) — если реплика продолжает или касается другого, более старого разговора («вернись к версии», «что с README?», «отмени README»). new — новая работа про другое: другая часть проекта, другая цель, не отвечает ни на один вопрос агента (например, разговор про версию, а просят README — это new). Если у проекта ещё не было задач — new. Явная просьба вести работу отдельно или параллельно с текущей — new, даже если другая работа ещё идёт. Пример: агент чинит вход в приложение, а пользователь говорит «а пока, отдельно, проверь, какие зависимости устарели» — new. Не путай «тот же проект» с «той же работой»: новая просьба к тому же проекту на другую тему — это new, а не continue. Для остальных intent — continue.",
-            "- command: задача для агента — так, как её написал бы аккуратный человек: ясная, законченная, понятная без контекста голосового разговора. Повелительное наклонение («Обнови…», «Покажи…»); вопрос к агенту — понятным вопросом. Убери обращение, слова-паразиты, оговорки, повторы и обрывки. Убери слова о том, как запускать работу (новая задача, сессия, разговор, «отдельно», «параллельно»): это решает conversation, а не агент. Пример: «создай новую задачу в новой сессии и почини форму входа» → command «Почини форму входа». Исправь очевидные ошибки распознавания, в том числе названия инструментов и технологий, записанные по-русски на слух. Если из недавнего разговора или задач проекта ясно, о чём речь (сервис, доска, файл), добавь это. Сохрани все уточнения из сказанного: чьё, где, какое, сколько, за какой срок — убирать можно только шум. Не упоминай проект: агент уже работает в его папке. Ничего не выдумывай сверх сказанного. Для intent без текста — пустая строка.",
-            "- question: короткий вопрос пользователю по-русски, если project_ids пусто или их несколько, или intent unclear; иначе null.",
-        ]
-        return lines.joined(separator: "\n")
+        rules.trimmingCharacters(in: .whitespacesAndNewlines) + "\n\nSituation:\n" + contextJSON
     }
 
-    /// "справа вверху экрана; выше всех, правее всех" — the place in words, relative to the screen and the other
-    /// blobs. Neighbours closer than `margin` along an axis are a tie, so neither is "выше всех".
-    func placeDescription(_ id: UUID, margin: CGFloat = 0.06) -> String? {
+    var contextJSON: String {
+        let projects: [[String: Any]] = scene.blobs.map { blob in
+            var item: [String: Any] = ["id": shortId(blob.id) ?? "?", "name": blob.name,
+                                       "color": blob.color.rawValue,
+                                       "color_in_user_language": blob.color.displayName.lowercased()]
+            if !blob.aliases.isEmpty { item["aliases"] = blob.aliases }
+            if let place = place(blob.id) { item["place"] = place }
+            if let task = blob.lastTask {
+                item["last_task"] = ["text": task, "status": blob.lastTaskStatus ?? ""] as [String: Any]
+            }
+            if blob.conversations.isEmpty, let question = blob.agentQuestion { item["agent_question"] = question }
+            if !blob.conversations.isEmpty {
+                item["conversations"] = blob.conversations.map { c -> [String: Any] in
+                    var conversation: [String: Any] = ["id": conversationIds.first { $0.value == c.id }?.key ?? "?",
+                                                       "title": c.title, "status": c.status, "running": c.running]
+                    if let q = c.agentQuestion { conversation["agent_question"] = q }
+                    return conversation
+                }
+            }
+            return item
+        }
+        var context: [String: Any] = ["projects": projects, "user_language": scene.userLanguage]
+        if let last = scene.lastAddressed, let id = shortId(last.id) {
+            context["last_addressed"] = ["id": id, "seconds_ago": last.secondsAgo] as [String: Any]
+        }
+        if let pending = scene.clarification {
+            context["clarification"] = ["candidates": pending.candidates.compactMap(shortId),
+                                        "pending_command": pending.command] as [String: Any]
+        }
+        if !scene.recent.isEmpty {
+            context["recent"] = scene.recent.map { ["speaker": $0.speaker, "text": $0.text] }
+        }
+        return Self.json(context)
+    }
+
+    static func json(_ value: Any) -> String {
+        guard let data = try? JSONSerialization.data(withJSONObject: value,
+                                                     options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
+        else { return "{}" }
+        return String(decoding: data, as: UTF8.self)
+    }
+
+    /// Where the blob is: coordinates, the side and height in words, and whether it is the outermost one.
+    /// Neighbours closer than `margin` along an axis are a tie, so neither is "topmost".
+    func place(_ id: UUID, margin: CGFloat = 0.06) -> [String: Any]? {
         guard let p = scene.blobs.first(where: { $0.id == id })?.position else { return nil }
-        let horizontal = p.x < 1.0 / 3 ? "слева" : p.x > 2.0 / 3 ? "справа" : "по центру"
-        let vertical = p.y < 1.0 / 3 ? "вверху" : p.y > 2.0 / 3 ? "внизу" : "посередине по высоте"
-        var parts = ["\(horizontal) \(vertical) экрана"]
+        let horizontal = p.x < 1.0 / 3 ? "left" : p.x > 2.0 / 3 ? "right" : "center"
+        let vertical = p.y < 1.0 / 3 ? "top" : p.y > 2.0 / 3 ? "bottom" : "middle"
+        var place: [String: Any] = ["x": (p.x * 100).rounded() / 100, "y": (p.y * 100).rounded() / 100,
+                                    "side": horizontal, "height": vertical]
         let others = scene.blobs.filter { $0.id != id }.compactMap(\.position)
         if !others.isEmpty {
             var extremes: [String] = []
-            if others.allSatisfy({ $0.y - p.y > margin }) { extremes.append("выше всех") }
-            if others.allSatisfy({ p.y - $0.y > margin }) { extremes.append("ниже всех") }
-            if others.allSatisfy({ $0.x - p.x > margin }) { extremes.append("левее всех") }
-            if others.allSatisfy({ p.x - $0.x > margin }) { extremes.append("правее всех") }
-            if !extremes.isEmpty { parts.append(extremes.joined(separator: ", ")) }
+            if others.allSatisfy({ $0.y - p.y > margin }) { extremes.append("topmost") }
+            if others.allSatisfy({ p.y - $0.y > margin }) { extremes.append("bottommost") }
+            if others.allSatisfy({ $0.x - p.x > margin }) { extremes.append("leftmost") }
+            if others.allSatisfy({ p.x - $0.x > margin }) { extremes.append("rightmost") }
+            if !extremes.isEmpty { place["outermost"] = extremes }
         }
-        return parts.joined(separator: "; ")
+        return place
     }
 
     private func conversationTarget(_ value: String?) -> ConversationTarget {

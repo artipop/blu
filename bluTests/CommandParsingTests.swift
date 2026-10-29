@@ -16,7 +16,7 @@ struct CommandParsingTests {
                   conversations: [.init(id: versionConversation, title: "обнови версию", status: "готово", running: false,
                                         agentQuestion: "Что имелось в виду? 1. тег")],
                   agentQuestion: "Что имелось в виду? 1. тег"),
-        ], lastAddressed: (loga, 40), clarification: nil, recent: ["Вы: логарифм, обнови версию"])
+        ], lastAddressed: (loga, 40), clarification: nil, recent: [.init(speaker: "user", text: "логарифм, обнови версию")], userLanguage: "ru-RU")
     }
 
     /// A model that always answers the same JSON and records what it was asked.
@@ -33,14 +33,33 @@ struct CommandParsingTests {
         }
     }
 
-    @Test func promptDescribesTheScene() {
-        let text = CommandPrompt(scene: scene).instructions
-        #expect(text.contains("id p1: «LEDFIT», цвет синий, ещё зовут: ледфит. Место: справа вверху экрана; выше всех"))
-        #expect(text.contains("Место: справа внизу экрана; ниже всех"))
-        #expect(text.contains("id p2: «логарифм», цвет голубой"))
-        #expect(text.contains("- c1: «обнови версию» — готово. Агент ждёт ответа: «Что имелось в виду? 1. тег»"))
-        #expect(text.contains("Последнее обращение: p2, 40 с назад."))
-        #expect(text.contains("Вы: логарифм, обнови версию"))
+    /// The rules come first, then the situation as JSON: nothing in natural language from code (D38).
+    @Test func promptDescribesTheScene() throws {
+        let prompt = CommandPrompt(scene: scene, rules: "RULES")
+        #expect(prompt.instructions.hasPrefix("RULES\n\nSituation:\n{"))
+        let context = try #require(try JSONSerialization.jsonObject(with: Data(prompt.contextJSON.utf8)) as? [String: Any])
+        #expect(context["user_language"] as? String == "ru-RU")
+        let projects = try #require(context["projects"] as? [[String: Any]])
+        #expect(projects[0]["id"] as? String == "p1")
+        #expect(projects[0]["name"] as? String == "LEDFIT")
+        #expect(projects[0]["color"] as? String == "blue")
+        #expect(projects[0]["color_in_user_language"] as? String == "синий")
+        #expect(projects[0]["aliases"] as? [String] == ["ледфит"])
+        let place = try #require(projects[0]["place"] as? [String: Any])
+        #expect(place["side"] as? String == "right" && place["height"] as? String == "top")
+        #expect(place["outermost"] as? [String] == ["topmost"])
+        #expect((projects[1]["place"] as? [String: Any])?["outermost"] as? [String] == ["bottommost"])
+        let conversation = try #require((projects[1]["conversations"] as? [[String: Any]])?.first)
+        #expect(conversation["id"] as? String == "c1")
+        #expect(conversation["agent_question"] as? String == "Что имелось в виду? 1. тег")
+        #expect((context["last_addressed"] as? [String: Any])?["seconds_ago"] as? Int == 40)
+        #expect((context["recent"] as? [[String: String]])?.first?["text"] == "логарифм, обнови версию")
+    }
+
+    @Test func builtInRulesAreInTheBundle() {
+        #expect(BuiltInPrompts.text(.commands).contains("project_ids"))
+        #expect(BuiltInPrompts.text(.voice).contains("task_completed"))
+        #expect(CommandPrompt(scene: scene).instructions.contains("project_ids"))
     }
 
     @Test func schemaIsValidJSON() throws {

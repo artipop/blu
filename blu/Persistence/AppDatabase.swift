@@ -1,19 +1,69 @@
 import Foundation
 import SQLiteData
 
-/// The one SQLite file: `~/Library/Application Support/VoiceBlobs/blobs.sqlite`.
+/// The one SQLite file: `~/Library/Application Support/blu/blobs.sqlite`.
 /// Migrated forward only. Schema follows SQLiteData's CloudKit rules so sync is configuration, not a migration.
 nonisolated enum AppDatabase {
-    static var url: URL {
-        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        return base.appendingPathComponent("VoiceBlobs", isDirectory: true).appendingPathComponent("blobs.sqlite")
+    private static var applicationSupport: URL {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
     }
 
+    /// The app's data folder: the database and the task worktrees.
+    static var directory: URL { applicationSupport.appendingPathComponent("blu", isDirectory: true) }
+    /// Where the data lived before the app was called blu everywhere.
+    static var legacyDirectory: URL { applicationSupport.appendingPathComponent("VoiceBlobs", isDirectory: true) }
+    static var url: URL { directory.appendingPathComponent("blobs.sqlite") }
+
     static func open(at url: URL = url) throws -> any DatabaseWriter {
+        let moved = url == Self.url ? moveLegacyFolder(from: legacyDirectory, to: directory) : false
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         let database = try DatabaseQueue(path: url.path)
         try migrate(database)
+        if moved { try relinkWorktrees(in: database, from: legacyDirectory, to: directory) }
         return database
+    }
+
+    /// Moves the old data folder to the new one, once: only when the new one doesn't exist yet.
+    static func moveLegacyFolder(from old: URL, to new: URL) -> Bool {
+        let files = FileManager.default
+        guard files.fileExists(atPath: old.path), !files.fileExists(atPath: new.path) else { return false }
+        do {
+            try files.moveItem(at: old, to: new)
+            return true
+        } catch {
+            return false
+        }
+    }
+
+    /// After the move: task workspaces point to the new folder, and every repository is told where its worktrees
+    /// are now (`git worktree repair`), so commits and cleanup keep working.
+    static func relinkWorktrees(in database: any DatabaseWriter, from old: URL, to new: URL) throws {
+        let oldPath = old.standardizedFileURL.path, newPath = new.standardizedFileURL.path
+        let escaped = { (path: String) in path.replacingOccurrences(of: "/", with: "\\/") }
+        let workspaces: [String] = try database.write { db in
+            for (from, to) in [(escaped(oldPath) + "\\/", escaped(newPath) + "\\/"), (oldPath + "/", newPath + "/")] {
+                try #sql("""
+                    UPDATE "tasks" SET "workspace" = replace("workspace", \(bind: from), \(bind: to))
+                    WHERE "workspace" IS NOT NULL
+                    """).execute(db)
+            }
+            return try #sql("""
+                SELECT "workspace" FROM "tasks" WHERE "workspace" IS NOT NULL
+                """, as: String.self).fetchAll(db)
+        }
+        var repaired = Set<String>()
+        for text in workspaces {
+            guard let workspace = try? JSONDecoder().decode(TaskWorkspace.self, from: Data(text.utf8)),
+                  workspace.state != .removed, FileManager.default.fileExists(atPath: workspace.worktreePath),
+                  repaired.insert(workspace.worktreePath).inserted else { continue }
+            let git = Process()
+            git.executableURL = URL(fileURLWithPath: "/usr/bin/git")
+            git.arguments = ["-C", workspace.repositoryPath, "worktree", "repair", workspace.worktreePath]
+            git.standardOutput = FileHandle.nullDevice
+            git.standardError = FileHandle.nullDevice
+            try? git.run()
+            git.waitUntilExit()
+        }
     }
 
     /// For tests and previews.
@@ -120,6 +170,18 @@ nonisolated enum AppDatabase {
                 UPDATE "tasks" SET "conversationID" = "id" WHERE "conversationID" IS NULL
                 """).execute(db)
         }
+        migrator.registerMigration("v4 prompts") { db in
+            try #sql("""
+                CREATE TABLE "prompts" (
+                  "id" TEXT PRIMARY KEY NOT NULL ON CONFLICT REPLACE,
+                  "kind" TEXT NOT NULL DEFAULT '',
+                  "text" TEXT NOT NULL DEFAULT '',
+                  "baseText" TEXT NOT NULL DEFAULT '',
+                  "needsReview" INTEGER NOT NULL DEFAULT 0,
+                  "updatedAt" TEXT NOT NULL
+                ) STRICT
+                """).execute(db)
+        }
         if let target { try migrator.migrate(database, upTo: target) } else { try migrator.migrate(database) }
     }
 }
@@ -140,7 +202,7 @@ nonisolated enum CloudSync {
         do {
             let engine = try SyncEngine(
                 for: database,
-                tables: ProjectRecord.self,
+                tables: ProjectRecord.self, PromptRecord.self,
                 containerIdentifier: container)
             return (engine, .running)
         } catch {

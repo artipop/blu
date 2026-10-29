@@ -65,14 +65,20 @@ final class AppModel {
     /// Set while a command asked the voice to be quiet: the answer is then not spoken.
     @ObservationIgnored private var silenced = false
     /// Task updates that came while the voice was off: told when it is on again.
-    @ObservationIgnored private(set) var unspokenUpdates: [String] = []
+    @ObservationIgnored private(set) var unspokenUpdates: [VoiceEvent] = []
+    /// The editable prompts (D38): a person's version from the database, else the built-in text.
+    @ObservationIgnored let prompts: PromptLibrary
+    /// What happened to edited prompts when the built-in texts changed with an update (shown in settings).
+    var promptUpdates: [PromptKind: PromptLibrary.UpdateOutcome] = [:]
     /// Keychain values of the projects' MCP servers (D35).
     @ObservationIgnored var mcpSecrets: any MCPSecrets = KeychainMCPSecrets.shared
 
     init(projectStore: ProjectStore, taskStore: TaskStore, registry: AgentRegistry, parser: any CommandParser,
          workspaces: (any TaskWorkspaces)? = nil,
-         voice: VoiceSession = UnavailableVoiceSession(), defaults: UserDefaults = .standard) {
+         voice: VoiceSession = UnavailableVoiceSession(), defaults: UserDefaults = .standard,
+         prompts: PromptLibrary = PromptLibrary()) {
         self.projectStore = projectStore
+        self.prompts = prompts
         self.parser = parser
         self.voice = voice
         self.defaults = defaults
@@ -86,7 +92,7 @@ final class AppModel {
     }
 
     /// Opens the database on disk, starts sync when iCloud is configured, restores state.
-    static func live(voice: VoiceSession, parser: any CommandParser) -> AppModel {
+    static func live(voice: VoiceSession, parser: any CommandParser, prompts: PromptLibrary) -> AppModel {
         let registry = AgentRegistry([MockAgentAdapter(), ACPAgentAdapter(.codex), ACPAgentAdapter(.claude)])
         // Agent processes are children of the app: stop them on quit so none is left behind.
         NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil,
@@ -94,8 +100,10 @@ final class AppModel {
         do {
             let database = try AppDatabase.open()
             let store = DatabaseStore(database: database)
+            prompts.attach(store)
             let model = AppModel(projectStore: store, taskStore: store, registry: registry, parser: parser,
-                                 workspaces: GitWorktrees(), voice: voice)
+                                 workspaces: GitWorktrees(), voice: voice, prompts: prompts)
+            model.promptUpdates = prompts.applyBuiltInUpdates()
             let (engine, status) = CloudSync.makeEngine(for: database)
             model.syncEngine = engine
             model.syncStatus = status
@@ -103,8 +111,9 @@ final class AppModel {
             return model
         } catch {
             let store = try! DatabaseStore.inMemory()
+            prompts.attach(store)
             let model = AppModel(projectStore: store, taskStore: store, registry: registry, parser: parser,
-                                 workspaces: GitWorktrees(), voice: voice)
+                                 workspaces: GitWorktrees(), voice: voice, prompts: prompts)
             model.storageError = "База недоступна, данные не сохранятся: \(error.localizedDescription)"
             model.load(seedIfEmpty: true)
             return model
@@ -268,9 +277,10 @@ final class AppModel {
         }
     }
 
-    private func projectListNote() -> String {
-        "Список проектов изменился: " + projects.map { "\($0.name) (\($0.color.displayName.lowercased()))" }
-            .joined(separator: ", ")
+    private func projectListNote() -> VoiceEvent {
+        var event = VoiceEvent(.projectsChanged)
+        event.projects = projects.map { .init(name: $0.name, color: $0.color.displayName.lowercased()) }
+        return event
     }
 
     /// Names, aliases and colors that would make addressing ambiguous.
@@ -376,11 +386,11 @@ final class AppModel {
             return CommandScene.Blob(id: project.id, name: project.name, aliases: project.aliases, color: project.color,
                                      position: positions[project.id],
                                      lastTask: task.map { VoicePrompt.clip($0.instruction, 100) },
-                                     lastTaskStatus: task?.status.displayName,
+                                     lastTaskStatus: task?.status.rawValue,
                                      conversations: orchestrator.conversations(for: project.id).suffix(6).map {
                                          CommandScene.ConversationInfo(
                                              id: $0.id, title: $0.title,
-                                             status: $0.latest?.status.displayName ?? "",
+                                             status: $0.latest?.status.rawValue ?? "",
                                              running: $0.active != nil,
                                              agentQuestion: $0.latest.flatMap(Self.agentQuestion))
                                      },
@@ -390,11 +400,11 @@ final class AppModel {
             let ago = Int(now.timeIntervalSince(ctx.at))
             return ago <= 600 ? (ctx.projectId, ago) : nil
         }
-        let recent = conversation.suffix(6).map { line -> String in
+        let recent = conversation.suffix(6).map { line -> CommandScene.Line in
             switch line.speaker {
-            case .user: "Вы: \(line.text)"
-            case .system: "Приложение: \(line.text)"
-            case .project(let id): "\(project(id)?.name ?? "Проект"): \(line.text)"
+            case .user: CommandScene.Line(speaker: "user", text: line.text)
+            case .system: CommandScene.Line(speaker: "app", text: line.text)
+            case .project(let id): CommandScene.Line(speaker: project(id)?.name ?? "project", text: line.text)
             }
         }
         return CommandScene(blobs: blobs, lastAddressed: last,
@@ -560,49 +570,56 @@ final class AppModel {
         switch event {
         case .taskCompleted:
             say(.project(projectId), "Готово. Скажите «покажи результат»")
-            speakTaskUpdate(projectId, "готово")
+            speakTaskUpdate(projectId, .taskCompleted)
         case .taskFailed:
             say(.project(projectId), "Задача завершилась ошибкой")
-            speakTaskUpdate(projectId, "ошибка")
+            speakTaskUpdate(projectId, .taskFailed)
         case .approvalRequested:
             say(.project(projectId), "Нужно ваше разрешение")
-            let asked = orchestrator.tasks(for: projectId).last { $0.status == .needsApproval }
-                .flatMap { orchestrator.pendingApprovals[$0.id] }
-                .map { VoicePrompt.clip($0.summary.components(separatedBy: "\n").first ?? $0.summary, 100) }
-            speakTaskUpdate(projectId, "нужно разрешение пользователя, кнопки в панели проекта"
-                            + (asked.map { ". Агент просит: \($0)" } ?? ""))
+            speakTaskUpdate(projectId, .approvalNeeded)
         default: break
         }
     }
 
-    /// Tells the voice model about a finished task or a needed approval: short, verified, no code.
-    private func speakTaskUpdate(_ projectId: UUID, _ status: String) {
+    /// Tells the voice model about a finished task or a needed approval, as an event: short, verified, no code.
+    private func speakTaskUpdate(_ projectId: UUID, _ kind: VoiceEvent.Kind) {
         guard let project = project(projectId) else { return }
         // With parallel conversations the task this is about isn't necessarily the latest one.
         let all = orchestrator.tasks(for: projectId)
-        let task: AgentTask? = switch status {
-        case "готово": all.filter { $0.status == .completed }.max { ($0.finishedAt ?? .distantPast) < ($1.finishedAt ?? .distantPast) }
-        case "ошибка": all.filter { $0.status == .failed }.max { ($0.finishedAt ?? .distantPast) < ($1.finishedAt ?? .distantPast) }
+        func lastFinished(_ status: TaskStatus) -> AgentTask? {
+            all.filter { $0.status == status }.max { ($0.finishedAt ?? .distantPast) < ($1.finishedAt ?? .distantPast) }
+        }
+        let task: AgentTask? = switch kind {
+        case .taskCompleted: lastFinished(.completed)
+        case .taskFailed: lastFinished(.failed)
         default: all.last { $0.status == .needsApproval } ?? all.last
         }
-        var text = "Проект \(project.name) (\(project.color.displayName.lowercased())): \(status)"
-        if let task, orchestrator.conversations(for: projectId).count > 1,
-           let title = orchestrator.conversation(task.conversationId)?.title {
-            text += ", разговор «\(title)»"
-        }
-        if let task { text += ". Задача: «\(VoicePrompt.clip(task.instruction, 80))»" }
-        if status == "готово", let task, let question = Self.agentQuestion(task) {
-            text += ". Агент задал вопрос, перескажи его целиком: \(question)"
-        } else if status == "готово", let summary = task?.resultSummary.map({ VoicePrompt.speakable($0) }), !summary.isEmpty {
-            text += ". Итог: \(summary)"
-        } else if status == "ошибка", let error = task?.error {
-            text += ". Причина: \(VoicePrompt.clip(error, 160))"
+        var event = VoiceEvent(kind, project: project)
+        if let task {
+            event.task = VoicePrompt.clip(task.instruction, 80)
+            if orchestrator.conversations(for: projectId).count > 1 {
+                event.conversation = orchestrator.conversation(task.conversationId)?.title
+            }
+            switch kind {
+            case .taskCompleted:
+                if let question = Self.agentQuestion(task) {
+                    event.agentQuestion = question
+                } else if let summary = task.resultSummary.map({ VoicePrompt.speakable($0) }), !summary.isEmpty {
+                    event.summary = summary
+                }
+            case .taskFailed:
+                event.error = task.error.map { VoicePrompt.clip($0, 160) }
+            case .approvalNeeded:
+                event.asks = orchestrator.pendingApprovals[task.id]
+                    .map { VoicePrompt.clip($0.summary.components(separatedBy: "\n").first ?? $0.summary, 100) }
+            default: break
+            }
         }
         guard voice.state.isActive else {
-            unspokenUpdates = Array((unspokenUpdates + [text]).suffix(5))
+            unspokenUpdates = Array((unspokenUpdates + [event]).suffix(5))
             return
         }
-        voice.say(text, delegationId: voiceRequests[projectId])
+        voice.say(event, delegationId: voiceRequests[projectId])
     }
 
     private func restoredState(for projectId: UUID) -> BlobState {
@@ -630,7 +647,7 @@ extension AppModel: VoiceSessionDelegate {
     func voiceSession(didDelegate delegationId: String, transcript: String) {
         let text = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else {
-            voice.say("Не расслышал команду. Повторите, пожалуйста", delegationId: delegationId)
+            voice.say(VoiceEvent(.emptyCommand), delegationId: delegationId)
             return
         }
         Task { await self.answerVoice(text, delegationId: delegationId) }
@@ -643,7 +660,7 @@ extension AppModel: VoiceSessionDelegate {
         await handleCommand(text, utteranceId: Self.voicePrefix + delegationId)
         if silenced {
             silenced = false
-            voice.note("Пользователь попросил замолчать. Работа проектов продолжается.", delegationId: delegationId)
+            voice.note(VoiceEvent(.userSilenced), delegationId: delegationId)
             return
         }
         let answers = conversation.suffix(from: min(before, conversation.count)).compactMap { line -> String? in
@@ -653,21 +670,23 @@ extension AppModel: VoiceSessionDelegate {
             case .project(let id): "\(project(id)?.name ?? "Проект"): \(line.text)"
             }
         }
-        let reply = answers.isEmpty ? "Команда получена, но действий не нужно" : answers.joined(separator: ". ")
-        voiceLog.notice("routed «\(text, privacy: .public)» → \(reply, privacy: .public)")
-        voice.say(reply, delegationId: delegationId)
+        var event = VoiceEvent(.appReply)
+        event.reply = answers.isEmpty ? nil : answers.joined(separator: ". ")
+        voiceLog.notice("routed «\(text, privacy: .public)» → \(event.reply ?? "-", privacy: .public)")
+        voice.say(event, delegationId: delegationId)
     }
 
     func voiceSessionDidStart() {
         guard !unspokenUpdates.isEmpty else { return }
-        let updates = unspokenUpdates
+        var event = VoiceEvent(.missedWhileVoiceOff)
+        event.events = unspokenUpdates
         unspokenUpdates = []
-        voice.say("Пока голос был выключен, произошло: " + updates.joined(separator: " | "), delegationId: nil)
+        voice.say(event)
     }
 
     func voiceSessionInstructions() -> String {
         var latest: [UUID: AgentTask] = [:]
         for project in projects { latest[project.id] = orchestrator.latestTask(for: project.id) }
-        return VoicePrompt.instructions(projects: projects, tasks: latest)
+        return VoicePrompt.instructions(projects: projects, tasks: latest, rules: prompts.rules(.voice))
     }
 }

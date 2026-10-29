@@ -27,7 +27,7 @@ enum AgentLogin {
     static func openTerminal(for kind: AgentKind) -> Bool {
         guard let definition = ACPAgentDefinition.builtIn(kind), let command = definition.loginCommand else { return false }
         var script = "#!/bin/zsh -il\n"
-        script += "echo 'Voice Blobs: вход в \(definition.name)'\n"
+        script += "echo 'blu: вход в \(definition.name)'\n"
         if let hint = definition.loginHint { script += "echo 'После запуска: \(hint)'\n" }
         script += "\(command)\n"
         let url = FileManager.default.temporaryDirectory

@@ -136,8 +136,9 @@ struct ConversationStorageTests {
                                                 .init(id: readme, title: "README", status: "выполняется", running: true)])],
                                  lastAddressed: nil, clarification: nil, recent: [])
         let prompt = CommandPrompt(scene: scene)
-        #expect(prompt.instructions.contains("- c1: «обнови версию» — готово. Агент ждёт ответа"))
-        #expect(prompt.instructions.contains("- c2: «README» — выполняется, идёт сейчас"))
+        #expect(prompt.contextJSON.contains(#""id" : "c1""#))
+        #expect(prompt.contextJSON.contains(#""agent_question" : "Что имелось в виду? 1. тег""#))
+        #expect(prompt.contextJSON.contains(#""running" : true"#))
         func target(_ value: String) throws -> ConversationTarget {
             try prompt.decode(#"{"intent":"instruct","project_ids":["p1"],"command":"x","conversation":"\#(value)","new_blob_name":null,"question":null}"#).conversation
         }

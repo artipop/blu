@@ -154,7 +154,7 @@ struct LiveProtocolTests {
         #expect(text.contains("ледфит"))
         #expect(text.contains("сделай меню"))
         #expect(!text.contains("let x"))
-        #expect(text.contains("делегируй"))
+        #expect(text.contains("Delegate"))
     }
 }
 
@@ -381,7 +381,7 @@ struct AppModelVoiceTests {
         #expect(model.conversation.contains { $0.speaker == .user && $0.text == "Синий, сделай меню" })
 
         // The finished result is reported back under the same request.
-        #expect(await waitUntil { voice.said.contains { $0.text.contains("готово") } })
+        #expect(await waitUntil { voice.said.contains { $0.text.contains(#""event":"task_completed""#) } })
         let done = try #require(voice.said.last)
         #expect(done.delegationId == "item_1")
         #expect(done.text.contains("LEDFIT"))
@@ -429,7 +429,7 @@ struct AppModelVoiceTests {
         let voice = SpyVoiceSession()
         let model = try makeModel(voice)
         model.voiceSession(didDelegate: "item_1", transcript: "  ")
-        #expect(voice.said.last?.text.contains("Не расслышал") == true)
+        #expect(voice.said.last?.text == #"{"event":"empty_command"}"#)
         #expect(model.orchestrator.tasks.isEmpty)
     }
 

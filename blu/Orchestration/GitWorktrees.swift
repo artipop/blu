@@ -25,7 +25,7 @@ nonisolated struct GitError: Error, LocalizedError {
 }
 
 /// `git worktree` per task: branch `blu/<project>-<task words>-<id>` from the current HEAD of the main folder,
-/// checked out under `~/Library/Application Support/VoiceBlobs/Worktrees`. A finished task's changes are
+/// checked out under `~/Library/Application Support/blu/Worktrees`. A finished task's changes are
 /// committed on that branch. Later tasks of the project continue in the same worktree and agent session until
 /// the user removes it (D29).
 nonisolated struct GitWorktrees: TaskWorkspaces {
@@ -154,7 +154,7 @@ nonisolated struct GitWorktrees: TaskWorkspaces {
         return output.flatMap { Int($0) } ?? 0
     }
 
-    /// Commits with the user's git identity; without one configured, as "Voice Blobs".
+    /// Commits with the user's git identity; without one configured, as "blu".
     private func commit(_ workspace: TaskWorkspace, message: String) async throws {
         let worktree = workspace.worktreeURL
         _ = try await git.output(["add", "-A"], in: worktree)
@@ -163,7 +163,7 @@ nonisolated struct GitWorktrees: TaskWorkspaces {
         } catch {
             let hasIdentity = (try? await git.output(["config", "user.email"], in: worktree))?.isEmpty == false
             guard !hasIdentity else { throw error }
-            _ = try await git.output(["-c", "user.name=Voice Blobs", "-c", "user.email=voice-blobs@localhost",
+            _ = try await git.output(["-c", "user.name=blu", "-c", "user.email=blu@localhost",
                                       "commit", "-q", "-m", message], in: worktree)
         }
     }
@@ -172,7 +172,7 @@ nonisolated struct GitWorktrees: TaskWorkspaces {
         let firstLine = instruction.split(separator: "\n").first.map(String.init) ?? instruction
         let subject = VoicePrompt.clip(firstLine, 72)
         let body = subject == instruction ? "" : instruction + "\n\n"
-        return subject + "\n\n" + body + "Voice Blobs task \(taskId.uuidString)"
+        return subject + "\n\n" + body + "blu task \(taskId.uuidString)"
     }
 
     /// "Сделай меню!" → "sdelaj-menu": Latin letters, digits and dashes, safe for branch names and paths.

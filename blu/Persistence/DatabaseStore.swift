@@ -73,3 +73,26 @@ nonisolated final class DatabaseStore: ProjectStore, TaskStore, @unchecked Senda
         }
     }
 }
+
+nonisolated extension DatabaseStore: PromptStore {
+    func loadPrompt(_ kind: PromptKind) throws -> StoredPrompt? {
+        try database.read { db in
+            try PromptRecord.where { $0.id.eq(kind.recordId) }.fetchOne(db)
+        }.map { StoredPrompt(kind: kind, text: $0.text, baseText: $0.baseText, needsReview: $0.needsReview,
+                             updatedAt: $0.updatedAt) }
+    }
+
+    func savePrompt(_ prompt: StoredPrompt) throws {
+        let record = PromptRecord(id: prompt.kind.recordId, kind: prompt.kind.rawValue, text: prompt.text,
+                                  baseText: prompt.baseText, needsReview: prompt.needsReview, updatedAt: prompt.updatedAt)
+        try database.write { db in
+            try PromptRecord.upsert { PromptRecord.Draft(record) }.execute(db)
+        }
+    }
+
+    func deletePrompt(_ kind: PromptKind) throws {
+        try database.write { db in
+            try PromptRecord.where { $0.id.eq(kind.recordId) }.delete().execute(db)
+        }
+    }
+}

@@ -37,7 +37,7 @@ actor ACPClient {
     // MARK: Lifecycle
 
     /// The handshake. Must be called once before anything else.
-    func initialize(clientInfo: ACP.Implementation = .init(name: "blu", title: "Voice Blobs", version: "1.0")) async throws -> ACP.InitializeResponse {
+    func initialize(clientInfo: ACP.Implementation = .init(name: "blu", title: "blu", version: "1.0")) async throws -> ACP.InitializeResponse {
         let onUpdate = onUpdate
         let onPermission = onPermission
         await connection.setHandlers(

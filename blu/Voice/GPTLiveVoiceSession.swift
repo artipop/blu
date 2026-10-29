@@ -344,7 +344,7 @@ final class GPTLiveVoiceSession: VoiceSession {
         caption = ""
         mutedUntil = Date().addingTimeInterval(1.5)
         if state == .speaking || state == .interrupted { state = .listening }
-        send(.instructions, "Пользователь попросил замолчать. Прекрати текущую реплику и молчи, пока к тебе снова не обратятся. Работа проектов продолжается.", delegationId: nil)
+        send(.instructions, VoiceEvent(.userSilenced).json, delegationId: nil)
     }
 
     func say(_ text: String, delegationId: String?) {
