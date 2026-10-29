@@ -21,13 +21,11 @@ The user's list as of 2026-10-29. The order is not final; the decisions on each 
 8. **Locks for folders without git** (to think about). In a plain folder a project runs one task at a time now
    (D34). Parallel conversations could be allowed with a lock: per file, per subfolder or "everyone reads, writes
    take turns".
-9. **The list of models from the server, not in code.** The command parsing model is hardcoded now: `gpt-4.1-mini`
-   (`OpenAIResponsesModel.defaultModel`, overridden with `defaults write org.deffun.blu commandModel …`). The
-   available models should be fetched (`GET /v1/models`; Apple Intelligence and other `LanguageModel` backends have
-   their own way), shown in the settings, and the choice remembered. By default, the first available one from a
-   short list of preferences, and the hardcoded one if the list didn't load. The same for the voice model
-   (`gpt-live-1`). If `gpt-4.1-mini` turns out to be among the old ones in a fresh list, don't use it in the app or
-   in tests: tests and cassettes run on the model chosen by evals.
+9. ~~**The list of models from the server, not in code.**~~ Done (D40): models come from `GET /v1/models`
+   (cached, refreshed in the background), Settings ▸ Models picks the parsing and the voice model, the default is
+   the first fresh model from a short list chosen by evals (`gpt-6.1-terra` now), and tests and cassettes take
+   the picked model. Next: the on-device model's provider together with item 7; the prices of new models for the
+   evals.
 10. **Other voice providers (next up).** The voice is only GPT-Live now (`GPTLiveVoiceSession`). Try Grok (the
    xAI voice realtime API), Gemini Live, the Qwen realtime model (Omni) and ElevenLabs (their realtime agents).
    Check what exactly is available and under which names at the time of the work. Each is its own `VoiceSession`

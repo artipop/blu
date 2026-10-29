@@ -1,23 +1,23 @@
 {
   "entries" : [
     {
-      "response" : "{\"command\":\"Обнови версии вайт\",\"conversation\":\"new\",\"new_blob_name\":null,\"question\":null,\"intent\":\"instruct\",\"project_ids\":[\"p2\"]}",
+      "response" : "{\"command\":\"Обнови версии Vite.\",\"conversation\":\"new\",\"new_blob_name\":null,\"question\":null,\"intent\":\"instruct\",\"project_ids\":[\"p2\"]}",
       "utterance" : "Логарифм, создай новую задачу в новой сессии и обнови версии вайт"
     },
     {
-      "response" : "{\"command\":\"Расскажи, пожалуйста, о текущем состоянии задач и прогрессе работы.\",\"conversation\":\"continue\",\"new_blob_name\":null,\"question\":null,\"intent\":\"status\",\"project_ids\":[\"p2\"]}",
+      "response" : "{\"command\":\"Как продвигаются наши задачи?\",\"conversation\":\"continue\",\"new_blob_name\":null,\"question\":null,\"intent\":\"status\",\"project_ids\":[\"p2\"]}",
       "utterance" : "Как там наши задачи двигаются?"
     },
     {
-      "response" : "{\"command\":\"Посмотри, какие карточки есть на доске 2026\",\"conversation\":\"continue\",\"new_blob_name\":null,\"question\":null,\"intent\":\"instruct\",\"project_ids\":[\"p2\"]}",
+      "response" : "{\"command\":\"Посмотри, какие карточки есть на доске 2026.\",\"conversation\":\"new\",\"new_blob_name\":null,\"question\":null,\"intent\":\"instruct\",\"project_ids\":[\"p2\"]}",
       "utterance" : "А пока посмотри, какие карточки есть на доске 2026"
     },
     {
-      "response" : "{\"command\":\"Это идёт в соседней сессии, параллельно?\",\"conversation\":\"c1\",\"new_blob_name\":null,\"question\":null,\"intent\":\"status\",\"project_ids\":[\"p2\"]}",
+      "response" : "{\"command\":\"Карточки на доске 2026 проверяются в отдельной сессии параллельно с обновлением версий Vite?\",\"conversation\":\"continue\",\"new_blob_name\":null,\"question\":null,\"intent\":\"status\",\"project_ids\":[\"p2\"]}",
       "utterance" : "Это идёт в соседней сессии, параллельно?"
     }
   ],
-  "model" : "gpt-4.1-mini",
-  "recordedAt" : "2026-10-29T16:41:37Z",
+  "model" : "gpt-6.1-terra",
+  "recordedAt" : "2026-10-29T17:11:51Z",
   "scenario" : "vite-and-board-in-parallel"
 }

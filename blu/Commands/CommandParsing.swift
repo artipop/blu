@@ -112,6 +112,29 @@ nonisolated protocol LanguageModel: Sendable {
     var displayName: String { get }
     /// `schema` is a JSON Schema document (strict: every property required, no extra properties).
     func respond(instructions: String, input: String, schemaName: String, schema: String) async throws -> String
+    /// The same answer with what it cost, when the backend reports it (evals measure tokens and price).
+    func respondWithUsage(instructions: String, input: String, schemaName: String, schema: String) async throws -> LanguageModelReply
+}
+
+extension LanguageModel {
+    func respondWithUsage(instructions: String, input: String, schemaName: String, schema: String) async throws -> LanguageModelReply {
+        LanguageModelReply(text: try await respond(instructions: instructions, input: input, schemaName: schemaName, schema: schema))
+    }
+}
+
+/// Tokens of one model call, as the provider counts them.
+nonisolated struct ModelUsage: Sendable, Equatable, Codable {
+    var inputTokens = 0
+    /// Part of `inputTokens` served from the provider's prompt cache (cheaper).
+    var cachedInputTokens = 0
+    var outputTokens = 0
+    /// Part of `outputTokens` spent on reasoning.
+    var reasoningTokens = 0
+}
+
+nonisolated struct LanguageModelReply: Sendable {
+    var text: String
+    var usage: ModelUsage?
 }
 
 nonisolated struct CommandParseError: Error, LocalizedError {

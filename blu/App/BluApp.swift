@@ -6,18 +6,33 @@ struct BluApp: App {
     @State private var voice: GPTLiveVoiceSession
     @State private var voiceControls: VoiceControls
     @State private var floating: FloatingBlobsController
+    @State private var catalog: ModelCatalog
 
     init() {
         // One cached key for the voice and for command parsing: the Keychain is asked once.
         let secrets = CachingSecretStore(KeychainSecretStore())
         let voice = GPTLiveVoiceSession(secrets: secrets)
-        let commandModel = UserDefaults.standard.string(forKey: "commandModel") ?? OpenAIResponsesModel.defaultModel
+        // Models come from the providers' lists, cached on disk (D40). A stale list is refreshed in the background
+        // when the key is read anyway (a command, the voice connecting, Settings), not at launch: reading the
+        // key may ask for the Keychain password.
+        let catalog = ModelCatalog(providers: [OpenAIModelProvider(secrets: secrets)],
+                                   cacheURL: ModelCatalog.defaultCacheURL)
+        voice.model = {
+            catalog.refreshIfStale()
+            return catalog.resolved(.voice) ?? LiveProtocol.defaultModel
+        }
+        let commandModel = SelectedOpenAIModel(secrets: secrets) {
+            await MainActor.run {
+                catalog.refreshIfStale()
+                return catalog.resolved(.commands) ?? OpenAIModelProvider.fallbackCommandModel
+            }
+        }
         let prompts = PromptLibrary()
-        let parser = ModelCommandParser(model: OpenAIResponsesModel(model: commandModel, secrets: secrets),
-                                        rules: { prompts.rules(.commands) })
+        let parser = ModelCommandParser(model: commandModel, rules: { prompts.rules(.commands) })
         let model = AppModel.live(voice: voice, parser: parser, prompts: prompts)
         let controls = VoiceControls(voice: voice)
         _model = State(initialValue: model)
+        _catalog = State(initialValue: catalog)
         _voice = State(initialValue: voice)
         _voiceControls = State(initialValue: controls)
         _floating = State(initialValue: FloatingBlobsController(model: model, voiceControls: controls))
@@ -53,6 +68,7 @@ struct BluApp: App {
         Settings {
             AppSettingsView()
                 .environment(model)
+                .environment(catalog)
                 .environment(floating)
                 .environment(voice)
                 .environment(voiceControls)
@@ -81,6 +97,8 @@ struct AppSettingsView: View {
                 .tabItem { Label("Voice", systemImage: "waveform") }
             SettingsPopover()
                 .tabItem { Label("General", systemImage: "gearshape") }
+            ModelsSettingsView()
+                .tabItem { Label("Models", systemImage: "cpu") }
             PromptsSettingsView()
                 .tabItem { Label("Prompts", systemImage: "text.alignleft") }
         }

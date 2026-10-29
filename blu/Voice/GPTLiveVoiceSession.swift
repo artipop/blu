@@ -28,6 +28,8 @@ final class GPTLiveVoiceSession: VoiceSession {
     var isTalkHeld = false
 
     @ObservationIgnored weak var delegate: VoiceSessionDelegate?
+    /// The session model, read on every connect (Settings ▸ Models, D40): a new pick applies on the next connect.
+    @ObservationIgnored var model: () -> String = { LiveProtocol.defaultModel }
 
     @ObservationIgnored private let secrets: SecretStore
     @ObservationIgnored private let makeTransport: (String) -> LiveTransport
@@ -201,7 +203,7 @@ final class GPTLiveVoiceSession: VoiceSession {
         let instructions = delegate?.voiceSessionInstructions() ?? VoicePrompt.instructions(projects: [], tasks: [:])
         do {
             try await transport.connect()
-            try await transport.send(LiveProtocol.sessionStart(instructions: instructions))
+            try await transport.send(LiveProtocol.sessionStart(instructions: instructions, model: model()))
         } catch {
             guard current == connection else { return }
             connectionLost(error.localizedDescription)

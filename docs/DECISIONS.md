@@ -461,3 +461,54 @@ where the words swap places.
   synthetic English scenario (`english-basics`) checks the rules and the context outside Russian; the cassettes were
   re-recorded with the new context, and the Russian scenarios kept the same 3 known issues. It should be replaced
   with real English phrases once there are sessions.
+
+### D40. Models come from the providers' lists; the default is chosen by evals
+The command parsing model (`gpt-4.1-mini`) and the voice model (`gpt-live-1`) were hardcoded. `GET /v1/models`
+now gives `shutdown_date`, and `gpt-4.1-mini` has one (2027-01-14): it is old.
+- `ModelProvider` is the way a backend lists its models: `fetchModels`, `supports(model, capability)`, a short
+  list of preferences and a fallback. `OpenAIModelProvider` asks `GET /v1/models` with the user's key; an on-device
+  backend (Apple Intelligence, roadmap item 7) will report whether its model is available. Only OpenAI is
+  implemented: without a Foundation Models `LanguageModel` there is nothing to pick on the device yet.
+- `/v1/models` lists no capabilities. Command parsing needs strict JSON-schema output: text models of the GPT-4o
+  generation and later, without audio, image, search, embedding and the other special-purpose models. The voice
+  needs a model of the GPT-Live session protocol (`gpt-live-*`, not transcription or translation); `gpt-realtime-*`
+  speak the Realtime API, which `GPTLiveVoiceSession` doesn't. Checked live: `gpt-live-1` refuses a JSON schema,
+  `gpt-realtime-*` aren't served by the Responses API. A wrong guess shows as the model's own error on first use.
+- `ModelCatalog` keeps every provider's list in `models.json` in the data folder and refreshes it in the background
+  when it is older than 6 h. It refreshes only when the key is being read anyway (a command, the voice
+  connecting, Settings ▸ Models), never at launch, because reading the key may ask for the Keychain password.
+  A failed refresh keeps the old list and isn't retried for 10 minutes; with no list at all the fallback is used.
+- Settings ▸ Models: a picker for command parsing and one for the voice, "Automatic (…)" first, models with a
+  `shutdown_date` marked old. The pick is in `UserDefaults` (`commandModel`, `voiceModel`, the old key kept).
+  The parser looks the model up for every command; the voice reads it on every connect.
+- Automatic is the first preference that is listed and has no `shutdown_date`; else the newest listed model
+  without one; else the fallback. An explicit pick holds while the provider serves it, even an old one (Settings
+  warns); a model that's switched off or gone falls back to automatic.
+- The preferences come from `scripts/test.sh eval` (D41), 3 runs of every scenario, reasoning effort `low`:
+
+  | model | steps passed | p50 / p90 |
+  |---|---|---|
+  | gpt-6.1-terra | 98% | 2.0 / 2.5 s |
+  | gpt-5.6-luna | 96% | 2.0 / 2.9 s |
+  | gpt-6-astra | 93% | 2.1 / 2.5 s |
+  | gpt-6-luna | 91% | 2.3 / 3.1 s |
+  | gpt-5.4-mini | 82% | 1.8 / 3.3 s |
+  | gpt-4.1-mini | 78% | 1.3 / 1.6 s |
+
+  So: `gpt-6.1-terra`, `gpt-5.6-luna`, `gpt-6-astra`; the fallback is `gpt-6.1-terra`. Prices of the gpt-6
+  models aren't in `evals/prices.json` yet, so cost wasn't compared. Three runs is a small sample: rerun with more
+  when choosing again.
+- Request parameters (`OpenAISampling`): models differ in what they take, and names don't tell. The gpt-6 and
+  gpt-5.6 models refuse `temperature`; the allowed `reasoning.effort` values differ per model (`none` for some,
+  `low` and up for others, only `medium` for `chat-latest`); gpt-4.1 takes no reasoning. The old rule (prefix
+  `gpt-5` or `o` → reasoning) was wrong for both the new models and any `o`-named model. Now the first guess is
+  `temperature: 0` for gpt-3/gpt-4 names and the wanted effort (`low`) for the rest. A 400 names the parameter
+  and lists the allowed values, so the request is corrected from it: the nearest allowed effort at or above the
+  wanted one, or temperature, or neither. What worked is remembered per model in `UserDefaults` (`modelSampling`),
+  so only the first request ever pays for the correction.
+- Tests never name a model: live tests, recordings and evals take `TestModels.command()` / `TestModels.voice()`:
+  `BLU_COMMAND_MODEL` / `BLU_VOICE_MODEL` (passed through by `scripts/test.sh`), else the app's pick, else
+  automatic over the app's cached list, else the fallback. A cassette's `model` field names the model that recorded
+  it. The cassettes were re-recorded on `gpt-6.1-terra`; two `known` steps of `vite-and-board-in-parallel` pass on
+  it and lost the mark. The live check of "the one at the top, what's up?" no longer compares the conversation:
+  for a status question it doesn't change what is reported.

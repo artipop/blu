@@ -110,7 +110,7 @@ struct LiveCommandParsingTests {
     @Test(.enabled(if: enabled), .timeLimit(.minutes(2)))
     func realTranscripts() async throws {
         let key = try #require(LiveVoice.apiKey(), "No key: OPENAI_API_KEY or .env")
-        let parser = ModelCommandParser(model: OpenAIResponsesModel(model: OpenAIResponsesModel.defaultModel,
+        let parser = ModelCommandParser(model: OpenAIResponsesModel(model: TestModels.command(),
                                                                     secrets: InMemorySecretStore(key)))
         let s = CommandParsingTests()
         let scene = s.scene
@@ -126,7 +126,9 @@ struct LiveCommandParsingTests {
         #expect(other.startsNewConversation)
         guard case .instruct = answer.intent else { Issue.record("expected instruct, got \(answer.intent)"); return }
         let place = try await parse("тот, что сверху, что у тебя?")
-        #expect(place == ParsedCommand(.status, projectIds: [s.ledfit], question: place.question))
+        // The conversation of a status question doesn't change what is reported, so it isn't checked.
+        #expect(place.intent == .status)
+        #expect(place.projectIds == [s.ledfit])
         let hush = try await parse("замолчи")
         #expect(hush.intent == .stopSpeaking)
         let new = try await parse("создай новое пятно магазин")

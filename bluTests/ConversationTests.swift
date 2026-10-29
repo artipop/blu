@@ -154,7 +154,7 @@ extension LiveCommandParsingTests {
     @Test(.enabled(if: LiveCommandParsingTests.enabled), .timeLimit(.minutes(2)))
     func returnsToAnOlderConversation() async throws {
         let key = try #require(LiveVoice.apiKey(), "No key: OPENAI_API_KEY or .env")
-        let parser = ModelCommandParser(model: OpenAIResponsesModel(model: OpenAIResponsesModel.defaultModel,
+        let parser = ModelCommandParser(model: OpenAIResponsesModel(model: TestModels.command(),
                                                                     secrets: InMemorySecretStore(key)))
         let p = UUID(), version = UUID(), readme = UUID()
         let scene = CommandScene(blobs: [.init(id: p, name: "логарифм", aliases: [], color: .cyan, position: nil,

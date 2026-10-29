@@ -1,19 +1,19 @@
 {
   "entries" : [
     {
-      "response" : "{\"command\":\"Обнови версии white\",\"conversation\":\"continue\",\"new_blob_name\":null,\"question\":null,\"intent\":\"instruct\",\"project_ids\":[\"p2\"]}",
+      "response" : "{\"command\":\"Обнови версии вайт.\",\"conversation\":\"new\",\"new_blob_name\":null,\"question\":null,\"intent\":\"instruct\",\"project_ids\":[\"p2\"]}",
       "utterance" : "Логарифм, обнови версии вайт"
     },
     {
-      "response" : "{\"command\":\"Покажи карточки на доске спринты 2026\",\"conversation\":\"new\",\"new_blob_name\":null,\"question\":null,\"intent\":\"instruct\",\"project_ids\":[\"p2\"]}",
+      "response" : "{\"command\":\"Покажи карточки на доске «Спринты 2026».\",\"conversation\":\"new\",\"new_blob_name\":null,\"question\":null,\"intent\":\"instruct\",\"project_ids\":[\"p2\"]}",
       "utterance" : "Логарифм, отдельно: покажи карточки на доске спринты 2026"
     },
     {
-      "response" : "{\"command\":\"Покажи карточки на доске спринты 2026\",\"conversation\":\"c2\",\"new_blob_name\":null,\"question\":null,\"intent\":\"instruct\",\"project_ids\":[\"p2\"]}",
+      "response" : "{\"command\":\"Покажи карточки по спринтам 2026 года.\",\"conversation\":\"continue\",\"new_blob_name\":null,\"question\":null,\"intent\":\"instruct\",\"project_ids\":[\"p2\"]}",
       "utterance" : "Голубой, покажи карточки по спринтам 2026 года"
     }
   ],
-  "model" : "gpt-4.1-mini",
-  "recordedAt" : "2026-10-29T16:41:42Z",
+  "model" : "gpt-6.1-terra",
+  "recordedAt" : "2026-10-29T17:11:59Z",
   "scenario" : "later-about-sprints"
 }

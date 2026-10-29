@@ -45,6 +45,7 @@ struct LiveVoiceTests {
         let voice = GPTLiveVoiceSession(secrets: InMemorySecretStore(key), audio: audio,
                                         defaults: UserDefaults(suiteName: UUID().uuidString)!,
                                         requestMicrophone: { true })
+        voice.model = { TestModels.voice() }
         let store = try DatabaseStore.inMemory()
         let blue = Project(name: "LEDFIT", color: .blue, sortIndex: 0)
         let red = Project(name: "Портфолио", color: .red, sortIndex: 1)
@@ -52,7 +53,7 @@ struct LiveVoiceTests {
         let model = AppModel(projectStore: store, taskStore: store,
                              registry: AgentRegistry([MockAgentAdapter(step: .milliseconds(200))]),
                              parser: ModelCommandParser(model: OpenAIResponsesModel(
-                                model: OpenAIResponsesModel.defaultModel, secrets: InMemorySecretStore(key))),
+                                model: TestModels.command(), secrets: InMemorySecretStore(key))),
                              voice: voice, defaults: UserDefaults(suiteName: UUID().uuidString)!)
         model.soundsEnabled = false
         model.load(seedIfEmpty: false)

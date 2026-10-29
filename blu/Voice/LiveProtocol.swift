@@ -29,7 +29,8 @@ nonisolated struct LiveError: Equatable, Sendable {
 
 nonisolated enum LiveProtocol {
     static let url = URL(string: "wss://api.openai.com/v1/live/sessions")!
-    static let model = "gpt-live-1"
+    /// The model is picked in Settings ▸ Models (D40); this one is used when nothing else is known.
+    static let defaultModel = OpenAIModelProvider.fallbackVoiceModel
     static let sampleRate = 24_000.0
     /// One context append is limited to 500 tokens; keep text well below that.
     static let maxAppendCharacters = 1_200
@@ -81,7 +82,8 @@ nonisolated enum LiveProtocol {
 
     // MARK: Encode
 
-    static func sessionStart(instructions: String, voice: String = "marin", eventId: String = "start") -> String {
+    static func sessionStart(instructions: String, model: String = defaultModel, voice: String = "marin",
+                             eventId: String = "start") -> String {
         encode([
             "type": "session.start",
             "event_id": eventId,

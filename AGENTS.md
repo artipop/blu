@@ -70,9 +70,12 @@ processes of test runs).
   words, names or examples from scenarios in prompts; an example in a prompt comes from another domain and only
   illustrates the rule. If a general rule doesn't pass a scenario, the step stays `known` — the prompt doesn't grow
   special cases.
-- **Model choice by evals, not by habit.** `gpt-4.1-mini` is the current hardcoded parser model and is old. Once
-  the model list comes from the providers (roadmap item 9), don't use it in the app or in tests if newer models
-  are available; tests and cassettes run on the model chosen by evals.
+- **Model choice by evals, not by habit (D40).** Models come from the providers' lists (`ModelCatalog`), the user
+  picks them in Settings ▸ Models; "automatic" is the first fresh model of `OpenAIModelProvider.preferredCommandModels`,
+  a short list chosen by evals. A model the provider has given a `shutdown_date` is old: never a default, never
+  hardcoded. No model name in tests: live tests, cassettes and evals take `TestModels.command()` /
+  `TestModels.voice()` (`BLU_COMMAND_MODEL` / `BLU_VOICE_MODEL`, else the app's pick, else automatic over the
+  app's cached list); a cassette's `model` field says which model recorded it.
 - **Several agent sessions may edit this working tree at once.** Commit only your own changes: check `git status`,
   stage your files or hunks (`git apply --cached` with a filtered diff), never commit or revert other edits.
   Commit only when the user asks; the working branch is not `main`.
@@ -87,7 +90,7 @@ processes of test runs).
 | path | what |
 |---|---|
 | `blu/App` | `AppModel` (projects, blob states, command handling, voice delegate), app entry and settings |
-| `blu/Commands` | LLM command parsing: `CommandPrompt` (rules + JSON situation + JSON schema), `ModelCommandParser`, `OpenAIResponsesModel` |
+| `blu/Commands` | LLM command parsing: `CommandPrompt` (rules + JSON situation + JSON schema), `ModelCommandParser`, `OpenAIResponsesModel` (request parameters learned from the API's errors, `OpenAISampling`); `ModelCatalog` + `ModelProvider` (model lists, cached in `models.json`) |
 | `blu/Prompts` | built-in prompt rules `commands.md`, `voice.md` (English); `PromptLibrary` — the user's versions in the DB, three-way merge on updates |
 | `blu/Orchestration` | `TaskOrchestrator` (one for the app): per project — conversations (each an agent session, optionally a git worktree) and queues; `GitWorktrees` |
 | `blu/Agents` | `AgentAdapter`, `ACPAgentAdapter` (Claude/Codex over ACP), `MockAgentAdapter`, approvals mapping |
@@ -115,7 +118,7 @@ Key facts:
 - **Storage:** `~/Library/Application Support/blu/` (`blobs.sqlite`, `Worktrees/`; moved from the old `VoiceBlobs` folder on first launch, worktrees re-linked); projects and prompts sync through CloudKit
   when the app is signed with a container; folders, tasks and paths are local. The OpenAI key is in the Keychain
   (`org.deffun.blu.openai`).
-- **Logs:** subsystem `org.deffun.blu`, categories `voice`, `commands`, `prompts`.
+- **Logs:** subsystem `org.deffun.blu`, categories `voice`, `commands`, `prompts`, `models`.
 
 ## Related repositories
 

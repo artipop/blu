@@ -8,6 +8,8 @@
 #   scripts/test.sh claude     the realAgent scenarios with the real Claude over ACP (needs claude-agent-acp + login)
 #   scripts/test.sh live       everything live: parser, voice, agents
 #
+#   BLU_COMMAND_MODEL=gpt-… scripts/test.sh record   the live runs and cassettes on another model
+#
 # Extra arguments go to xcodebuild, e.g. scripts/test.sh scenarios -quiet
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -29,6 +31,12 @@ case "$profile" in
               TEST_RUNNER_BLU_LIVE_VOICE=1) ;;
   *) echo "Profiles: fast scenarios parser record claude live" >&2; exit 2 ;;
 esac
+
+# The models of live runs and recordings: BLU_COMMAND_MODEL / BLU_VOICE_MODEL, else the ones picked in the app's
+# Settings ▸ Models, else "automatic" over the app's cached model list (bluTests/TestModels.swift, D40).
+for name in BLU_COMMAND_MODEL BLU_VOICE_MODEL; do
+  if [[ -n "${(P)name:-}" ]]; then envs+=("TEST_RUNNER_$name=${(P)name}"); fi
+done
 
 # The OpenAI key for live profiles: OPENAI_API_KEY, else API_KEY / OPENAI_API_KEY from .env.
 if [[ "$profile" != fast && "$profile" != scenarios && -z "${OPENAI_API_KEY:-}" && -f .env ]]; then

@@ -31,13 +31,11 @@ nonisolated enum VoiceScenarios {
         steps: [
             .say("Логарифм, создай новую задачу в новой сессии и обнови версии вайт",
                  Expect(project: "логарифм", intent: .instruct, conversation: .new, runs: .now,
-                        instructionHas: ["vite"], instructionLacks: ["сесси", "новую задачу"],
-                        known: "“вайт” is not recognized as Vite: the parsing model doesn't know the project's stack")),
+                        instructionHas: ["vite"], instructionLacks: ["сесси", "новую задачу"]))
             .say("Как там наши задачи двигаются?", Expect(project: "логарифм", intent: .status)),
             .say("А пока посмотри, какие карточки есть на доске 2026",
                  Expect(project: "логарифм", intent: .instruct, conversation: .new, runs: .now,
-                        instructionHas: ["2026"], instructionLacks: ["а пока"],
-                        known: "“а пока …” without “отдельно” continues the current conversation and gets queued")),
+                        instructionHas: ["2026"], instructionLacks: ["а пока"]))
             .say("Это идёт в соседней сессии, параллельно?", Expect(project: "логарифм", intent: .status)),
         ])
 
@@ -98,7 +96,7 @@ struct VoiceScenarioTests {
         let languageModel: CassetteModel
         if live {
             let key = try #require(LiveVoice.apiKey(), "No key: OPENAI_API_KEY or .env")
-            languageModel = CassetteModel(live: OpenAIResponsesModel(model: OpenAIResponsesModel.defaultModel,
+            languageModel = CassetteModel(live: OpenAIResponsesModel(model: TestModels.command(),
                                                                     secrets: InMemorySecretStore(key)))
         } else {
             let cassette = try #require(Cassette.load(scenario.name),
@@ -110,7 +108,7 @@ struct VoiceScenarioTests {
 
         if ScenarioProfile.record {
             let stamp = ISO8601DateFormatter().string(from: Date())
-            try Cassette(scenario: scenario.name, model: OpenAIResponsesModel.defaultModel, recordedAt: stamp,
+            try Cassette(scenario: scenario.name, model: TestModels.command(), recordedAt: stamp,
                          entries: languageModel.recorded).save()
         }
     }
@@ -121,7 +119,7 @@ struct VoiceScenarioTests {
     func scenarioWithClaude(_ scenario: VoiceScenario) async throws {
         let languageModel: CassetteModel
         if ScenarioProfile.liveParser, let key = LiveVoice.apiKey() {
-            languageModel = CassetteModel(live: OpenAIResponsesModel(model: OpenAIResponsesModel.defaultModel,
+            languageModel = CassetteModel(live: OpenAIResponsesModel(model: TestModels.command(),
                                                                     secrets: InMemorySecretStore(key)))
         } else {
             languageModel = CassetteModel(replaying: try #require(Cassette.load(scenario.name)))
