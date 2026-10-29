@@ -1,6 +1,29 @@
 import Foundation
 import Observation
 
+/// Which agent conversation of a project a command is for (D34).
+nonisolated enum ConversationTarget: Sendable, Equatable, Hashable {
+    /// The one the user was last working in.
+    case latest
+    /// A fresh conversation: new agent session, and a new worktree when worktrees are on.
+    case new
+    case existing(UUID)
+}
+
+/// Tasks of one agent conversation, oldest first.
+nonisolated struct Conversation: Identifiable, Sendable, Equatable {
+    var id: UUID
+    var projectId: UUID
+    var tasks: [AgentTask]
+
+    var title: String { tasks.first.map { VoicePrompt.clip($0.instruction.components(separatedBy: "\n")[0], 60) } ?? "" }
+    var latest: AgentTask? { tasks.last }
+    var active: AgentTask? { tasks.last { $0.status.isActive } }
+    var hasWork: Bool { tasks.contains { !$0.status.isTerminal } }
+    var lastActivity: Date { tasks.map { $0.finishedAt ?? $0.startedAt ?? $0.createdAt }.max() ?? .distantPast }
+    var workspace: TaskWorkspace? { tasks.last { $0.workspace != nil }?.workspace }
+}
+
 nonisolated enum SubmitOutcome: Sendable, Equatable {
     case started(UUID)
     case queued(UUID)
@@ -10,7 +33,10 @@ nonisolated enum SubmitOutcome: Sendable, Equatable {
 }
 
 /// Creates, runs, refines, cancels and restores tasks. Owns no UI and no audio.
-/// At most one file-editing task per project runs at a time; others wait in the queue.
+///
+/// Tasks belong to agent conversations (D34). A conversation runs one task at a time. With a worktree per
+/// conversation, several conversations of a project run in parallel; without one they would edit the same
+/// folder, so the project then runs one task at a time and the rest wait in the queue (D10).
 @MainActor
 @Observable
 final class TaskOrchestrator {
@@ -51,8 +77,39 @@ final class TaskOrchestrator {
         tasks.values.filter { $0.projectId == projectId }.sorted { $0.createdAt < $1.createdAt }
     }
 
+    /// The most recently started running task of the project.
     func activeTask(for projectId: UUID) -> AgentTask? {
-        tasks(for: projectId).last { $0.status.isActive }
+        activeTasks(for: projectId).last
+    }
+
+    func activeTasks(for projectId: UUID) -> [AgentTask] {
+        tasks(for: projectId).filter(\.status.isActive).sorted { ($0.startedAt ?? $0.createdAt) < ($1.startedAt ?? $1.createdAt) }
+    }
+
+    /// The project's conversations, most recently active last.
+    func conversations(for projectId: UUID) -> [Conversation] {
+        Dictionary(grouping: tasks(for: projectId), by: \.conversationId)
+            .map { Conversation(id: $0.key, projectId: projectId, tasks: $0.value.sorted { $0.createdAt < $1.createdAt }) }
+            .sorted { $0.lastActivity < $1.lastActivity }
+    }
+
+    func conversation(_ id: UUID) -> Conversation? {
+        let list = tasks.values.filter { $0.conversationId == id }.sorted { $0.createdAt < $1.createdAt }
+        guard let first = list.first else { return nil }
+        return Conversation(id: id, projectId: first.projectId, tasks: list)
+    }
+
+    /// The conversation the user was last working in: the latest task's.
+    func latestConversationId(for projectId: UUID) -> UUID? {
+        tasks(for: projectId).last?.conversationId
+    }
+
+    private func resolve(_ target: ConversationTarget, in projectId: UUID) -> UUID? {
+        switch target {
+        case .new: nil
+        case .latest: latestConversationId(for: projectId)
+        case .existing(let id): conversation(id)?.projectId == projectId ? id : latestConversationId(for: projectId)
+        }
     }
 
     func latestTask(for projectId: UUID) -> AgentTask? {
@@ -79,13 +136,16 @@ final class TaskOrchestrator {
             onError("Не удалось загрузить задачи: \(error.localizedDescription)")
         }
         let projectsWithQueue = Set(tasks.values.filter { $0.status == .queued }.map(\.projectId))
-        for projectId in projectsWithQueue { startNextIfIdle(projectId) }
+        for projectId in projectsWithQueue { startQueued(projectId) }
     }
 
     // MARK: Commands
 
+    /// `conversation`: `.latest` continues the conversation the user was last in, `.new` starts a fresh agent
+    /// session (and worktree), `.existing` returns to an older one (D33, D34).
     @discardableResult
-    func submit(projectId: UUID, instruction: String, utteranceId: String? = nil) -> SubmitOutcome {
+    func submit(projectId: UUID, instruction: String, utteranceId: String? = nil,
+                conversation target: ConversationTarget = .latest) -> SubmitOutcome {
         let text = instruction.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return .rejected("Пустая команда") }
         if isDuplicate(utteranceId) { return .duplicate }
@@ -104,29 +164,28 @@ final class TaskOrchestrator {
             return .duplicate
         }
 
-        var task = AgentTask(projectId: projectId, instruction: text, status: .queued, createdAt: now())
+        let conversationId = resolve(target, in: projectId)
+        var task = AgentTask(projectId: projectId, conversationId: conversationId, instruction: text, status: .queued,
+                             createdAt: now())
         task.transcript.append(TranscriptEntry(at: now(), role: .user, text: text))
         tasks[task.id] = task
         persist(task)
 
-        if activeTask(for: projectId) == nil, firstQueued(projectId)?.id == task.id {
-            start(task.id)
-            return .started(task.id)
-        }
-        return .queued(task.id)
+        startQueued(projectId)
+        return tasks[task.id]?.status == .queued ? .queued(task.id) : .started(task.id)
     }
 
     /// Applies a clarification to the current task. Steers the running turn when the adapter supports it,
     /// otherwise keeps it for the agent. Never creates a duplicate task.
     @discardableResult
-    func refine(projectId: UUID, text: String, utteranceId: String? = nil) -> SubmitOutcome {
+    func refine(projectId: UUID, text: String, utteranceId: String? = nil,
+                conversation: ConversationTarget = .latest) -> SubmitOutcome {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return .rejected("Пустое уточнение") }
         if isDuplicate(utteranceId) { return .duplicate }
 
-        let target = activeTask(for: projectId) ?? tasks(for: projectId).last { $0.status == .queued }
-        guard var task = target else {
-            return submit(projectId: projectId, instruction: text)
+        guard var task = pendingTask(projectId, conversation) else {
+            return submit(projectId: projectId, instruction: text, conversation: conversation)
         }
         if let last = task.transcript.last, last.role == .user,
            TextNormalizer.normalizePhrase(last.text) == TextNormalizer.normalizePhrase("Уточнение: " + text) {
@@ -163,10 +222,30 @@ final class TaskOrchestrator {
         return .refined(taskId, revision: revision)
     }
 
-    /// Explicit cancellation. Cancels the active task, or the oldest queued one if nothing runs.
+    /// The running task of the conversation (or the most recently started one in the project), else its queued one.
+    private func pendingTask(_ projectId: UUID, _ target: ConversationTarget) -> AgentTask? {
+        let list: [AgentTask]
+        switch target {
+        case .latest, .new:
+            if let active = activeTask(for: projectId) { return active }
+            list = tasks(for: projectId)
+        case .existing(let id):
+            list = tasks(for: projectId).filter { $0.conversationId == id }
+        }
+        return list.last { $0.status.isActive } ?? list.last { $0.status == .queued }
+    }
+
+    /// Explicit cancellation. Cancels the running task of the conversation (by default the most recently started
+    /// one of the project), or the oldest queued one if nothing runs.
     @discardableResult
-    func cancel(projectId: UUID) -> UUID? {
-        if let task = activeTask(for: projectId) {
+    func cancel(projectId: UUID, conversation target: ConversationTarget = .latest) -> UUID? {
+        let scope: [AgentTask] = if case .existing(let id) = target {
+            tasks(for: projectId).filter { $0.conversationId == id }
+        } else {
+            tasks(for: projectId)
+        }
+        let running = scope.filter(\.status.isActive).max { ($0.startedAt ?? $0.createdAt) < ($1.startedAt ?? $1.createdAt) }
+        if let task = running {
             let adapter = adapter(for: task)
             let turnId = task.agentTurnId
             finish(task.id, status: .cancelled, error: nil)
@@ -177,7 +256,7 @@ final class TaskOrchestrator {
             }
             return task.id
         }
-        if let queued = firstQueued(projectId) {
+        if let queued = scope.first(where: { $0.status == .queued }) {
             finish(queued.id, status: .cancelled, error: nil)
             return queued.id
         }
@@ -202,12 +281,20 @@ final class TaskOrchestrator {
     private func start(_ taskId: UUID) {
         guard var task = tasks[taskId], let adapter = adapter(for: task) else { return }
         let project = projectLookup(task.projectId)
-        // Worktrees are for real agents only: the mock never touches files (D8).
-        let workspaces = project?.settings.worktreePerTask == true && !adapter.capabilities.isMock ? workspaces : nil
+        let workspaces = usesWorktrees(task) ? workspaces : nil
         task.status = .running
         task.startedAt = now()
-        // A worktree is a new cwd every time, so the agent session can't be carried over (D29).
-        task.agentSessionId = workspaces == nil ? lastSessionId(for: task.projectId) : nil
+        // The conversation's agent session and worktree carry on; a new conversation starts both afresh.
+        let earlier = tasks.values.filter { $0.conversationId == task.conversationId && $0.id != taskId }
+        let current = workspaces == nil ? nil : currentWorkspace(in: task.conversationId)
+        let sessionId = earlier.filter { $0.agentSessionId != nil }.max { $0.createdAt < $1.createdAt }?.agentSessionId
+        task.agentSessionId = workspaces != nil && current == nil ? nil : sessionId
+        if earlier.isEmpty, tasks(for: task.projectId).contains(where: { $0.id != taskId && $0.agentSessionId != nil }) {
+            let parallel = activeTasks(for: task.projectId).filter { $0.id != taskId }.count
+            task.transcript.append(TranscriptEntry(at: now(), role: .system, text: parallel > 0
+                ? "Новый разговор с агентом, параллельно с другими (\(parallel))"
+                : "Новый разговор с агентом"))
+        }
         update(task)
         onBlobEvent(task.projectId, .taskStarted)
 
@@ -215,12 +302,17 @@ final class TaskOrchestrator {
             var workingDirectory = project?.rootURL
             if let workspaces, let project {
                 do {
-                    switch try await workspaces.prepare(project: project, taskId: taskId, instruction: task.instruction) {
-                    case .direct(let note):
-                        if let note { self?.appendTranscript(taskId, .system, note) }
-                    case .worktree(let workspace, let note):
-                        self?.attach(workspace, note: note, to: taskId)
-                        workingDirectory = workspace.workingURL
+                    if let current, let resumed = try? await workspaces.resume(current) {
+                        self?.attach(resumed, note: "Продолжаю в той же рабочей копии: ветка \(resumed.branch)", to: taskId)
+                        workingDirectory = resumed.workingURL
+                    } else {
+                        switch try await workspaces.prepare(project: project, taskId: taskId, instruction: task.instruction) {
+                        case .direct(let note):
+                            if let note { self?.appendTranscript(taskId, .system, note) }
+                        case .worktree(let workspace, let note):
+                            self?.attach(workspace, note: note, to: taskId)
+                            workingDirectory = workspace.workingURL
+                        }
                     }
                 } catch {
                     self?.finish(taskId, status: .failed, error: error.localizedDescription)
@@ -263,6 +355,34 @@ final class TaskOrchestrator {
         }
     }
 
+    /// Worktrees are for real agents only (the mock never touches files, D8) and only in git repositories: a plain
+    /// folder is worked in directly, one task of the project at a time — in effect a lock on the folder.
+    private func usesWorktrees(_ task: AgentTask) -> Bool {
+        guard workspaces != nil, let project = projectLookup(task.projectId), project.settings.worktreePerTask,
+              let root = project.rootURL, Self.isInsideGitRepository(root),
+              let adapter = adapter(for: task) else { return false }
+        return !adapter.capabilities.isMock
+    }
+
+    /// `.git` (a folder, or a file in worktrees and submodules) in the folder or any parent.
+    nonisolated static func isInsideGitRepository(_ url: URL) -> Bool {
+        var components = url.standardizedFileURL.pathComponents // ["/", "Users", …]
+        while !components.isEmpty {
+            let path = NSString.path(withComponents: components + [".git"])
+            if FileManager.default.fileExists(atPath: path) { return true }
+            components.removeLast()
+        }
+        return false
+    }
+
+    /// The worktree the conversation's tasks continue in: the latest one that wasn't removed.
+    private func currentWorkspace(in conversationId: UUID) -> TaskWorkspace? {
+        guard let workspace = conversation(conversationId)?.workspace,
+              workspace.state != .removed, FileManager.default.fileExists(atPath: workspace.worktreePath)
+        else { return nil }
+        return workspace
+    }
+
     /// Deletes the worktree of a finished task (the branch stays if it holds commits).
     func removeWorkspace(taskId: UUID) {
         guard let workspaces, let task = tasks[taskId], task.status.isTerminal,
@@ -272,6 +392,13 @@ final class TaskOrchestrator {
             do {
                 let updated = try await workspaces.remove(workspace)
                 self.setWorkspace(updated, note: "Рабочая копия удалена", for: taskId)
+                // Earlier tasks that ran in the same worktree show it as gone too.
+                for other in self.tasks.values where other.id != taskId
+                    && other.workspace?.worktreePath == workspace.worktreePath && other.workspace?.state != .removed {
+                    var gone = other.workspace!
+                    gone.state = .removed
+                    self.setWorkspace(gone, note: nil, for: other.id)
+                }
             } catch {
                 self.appendTranscript(taskId, .system, "Не удалось удалить рабочую копию: \(error.localizedDescription)")
             }
@@ -352,12 +479,23 @@ final class TaskOrchestrator {
             default: onBlobEvent(task.projectId, .taskCancelled)
             }
         }
-        startNextIfIdle(task.projectId)
+        startQueued(task.projectId)
     }
 
-    private func startNextIfIdle(_ projectId: UUID) {
-        guard activeTask(for: projectId) == nil, let next = firstQueued(projectId) else { return }
-        start(next.id)
+    /// Starts every queued task that may run now: one per conversation in parallel with worktrees, otherwise one
+    /// per project. Queue order is kept within each conversation.
+    private func startQueued(_ projectId: UUID) {
+        for task in tasks(for: projectId) where task.status == .queued {
+            let busy = tasks(for: projectId).filter(\.status.isActive)
+            let blocked = usesWorktrees(task)
+                ? busy.contains { $0.conversationId == task.conversationId }
+                : !busy.isEmpty
+            let earlierQueued = tasks(for: projectId).contains {
+                $0.status == .queued && $0.createdAt < task.createdAt
+                    && (!usesWorktrees(task) || $0.conversationId == task.conversationId)
+            }
+            if !blocked, !earlierQueued { start(task.id) }
+        }
     }
 
     private func flushQueuedRefinements(_ task: AgentTask) {
@@ -375,14 +513,6 @@ final class TaskOrchestrator {
     }
 
     // MARK: Helpers
-
-    private func firstQueued(_ projectId: UUID) -> AgentTask? {
-        tasks(for: projectId).first { $0.status == .queued }
-    }
-
-    private func lastSessionId(for projectId: UUID) -> String? {
-        tasks(for: projectId).last { $0.agentSessionId != nil }?.agentSessionId
-    }
 
     private func adapter(for task: AgentTask) -> (any AgentAdapter)? {
         guard let kind = projectLookup(task.projectId)?.agentKind else { return nil }

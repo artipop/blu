@@ -7,6 +7,8 @@ nonisolated struct TaskWorkspace: Codable, Sendable, Hashable {
         case active
         /// The task's changes are committed on `branch`; the worktree is still on disk.
         case committed
+        /// The task ended without changes; the worktree stays for the next task.
+        case unchanged
         /// The worktree is gone. The branch stays if it holds commits.
         case removed
     }

@@ -51,6 +51,8 @@ struct LiveVoiceTests {
         for p in [blue, red] { try store.upsert(p) }
         let model = AppModel(projectStore: store, taskStore: store,
                              registry: AgentRegistry([MockAgentAdapter(step: .milliseconds(200))]),
+                             parser: ModelCommandParser(model: OpenAIResponsesModel(
+                                model: OpenAIResponsesModel.defaultModel, secrets: InMemorySecretStore(key))),
                              voice: voice, defaults: UserDefaults(suiteName: UUID().uuidString)!)
         model.soundsEnabled = false
         model.load(seedIfEmpty: false)

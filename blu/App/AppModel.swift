@@ -4,6 +4,8 @@ import Observation
 import os
 import SQLiteData
 
+let commandLog = Logger(subsystem: "org.deffun.blu", category: "commands")
+
 /// One line of the conversation strip: what the user said and how the system answered.
 nonisolated struct ConversationLine: Identifiable, Sendable, Hashable {
     nonisolated enum Speaker: Sendable, Hashable { case user, system, project(UUID) }
@@ -16,8 +18,8 @@ nonisolated struct ConversationLine: Identifiable, Sendable, Hashable {
 /// Waiting for the user to pick one of several matching projects.
 nonisolated struct PendingClarification: Sendable, Equatable {
     var candidates: [UUID]
-    var command: String
-    var term: String
+    /// What to do once the project is known.
+    var intent: CommandIntent
 }
 
 /// Composition root and UI state. Routes text commands, keeps blob states. Agent processes live in the adapters.
@@ -40,8 +42,11 @@ final class AppModel {
     let orchestrator: TaskOrchestrator
     let voice: VoiceSession
 
+    /// Commands being parsed right now (shown as "…" in the UI).
+    private(set) var parsingCount = 0
+
     @ObservationIgnored private let projectStore: ProjectStore
-    @ObservationIgnored private let router = ProjectRouter()
+    @ObservationIgnored private let parser: any CommandParser
     @ObservationIgnored private var context: AddressContext?
     @ObservationIgnored private var settleTasks: [UUID: Task<Void, Never>] = [:]
     @ObservationIgnored private let defaults: UserDefaults
@@ -50,17 +55,21 @@ final class AppModel {
     @ObservationIgnored var settleDelay: Duration = .seconds(2.5)
     /// The voice request (delegation id) that last addressed each project: its results are reported under it.
     @ObservationIgnored private var voiceRequests: [UUID: String] = [:]
-    /// Where the blobs are on screen right now (centers, points, y down), for "левый верхний, …" (D30).
+    /// Where the blobs are on screen right now: centers as fractions of the screen (0…1 from the left and from the
+    /// top), for "левый верхний, …" (D30).
     /// Floating windows take precedence over the main window's canvas.
     @ObservationIgnored var floatingPositions: (() -> [UUID: CGPoint])?
     @ObservationIgnored var canvasPositions: (() -> [UUID: CGPoint])?
+    /// A blob was just created (menu, text or voice): the UI shows it and its quick setup (D31).
+    @ObservationIgnored var onBlobCreated: ((UUID) -> Void)?
     /// Set while a command asked the voice to be quiet: the answer is then not spoken.
     @ObservationIgnored private var silenced = false
 
-    init(projectStore: ProjectStore, taskStore: TaskStore, registry: AgentRegistry,
+    init(projectStore: ProjectStore, taskStore: TaskStore, registry: AgentRegistry, parser: any CommandParser,
          workspaces: (any TaskWorkspaces)? = nil,
          voice: VoiceSession = UnavailableVoiceSession(), defaults: UserDefaults = .standard) {
         self.projectStore = projectStore
+        self.parser = parser
         self.voice = voice
         self.defaults = defaults
         self.reduceMotion = defaults.bool(forKey: "reduceMotion")
@@ -73,7 +82,7 @@ final class AppModel {
     }
 
     /// Opens the database on disk, starts sync when iCloud is configured, restores state.
-    static func live(voice: VoiceSession) -> AppModel {
+    static func live(voice: VoiceSession, parser: any CommandParser) -> AppModel {
         let registry = AgentRegistry([MockAgentAdapter(), ACPAgentAdapter(.codex), ACPAgentAdapter(.claude)])
         // Agent processes are children of the app: stop them on quit so none is left behind.
         NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil,
@@ -81,7 +90,7 @@ final class AppModel {
         do {
             let database = try AppDatabase.open()
             let store = DatabaseStore(database: database)
-            let model = AppModel(projectStore: store, taskStore: store, registry: registry,
+            let model = AppModel(projectStore: store, taskStore: store, registry: registry, parser: parser,
                                  workspaces: GitWorktrees(), voice: voice)
             let (engine, status) = CloudSync.makeEngine(for: database)
             model.syncEngine = engine
@@ -90,7 +99,7 @@ final class AppModel {
             return model
         } catch {
             let store = try! DatabaseStore.inMemory()
-            let model = AppModel(projectStore: store, taskStore: store, registry: registry,
+            let model = AppModel(projectStore: store, taskStore: store, registry: registry, parser: parser,
                                  workspaces: GitWorktrees(), voice: voice)
             model.storageError = "База недоступна, данные не сохранятся: \(error.localizedDescription)"
             model.load(seedIfEmpty: true)
@@ -159,6 +168,64 @@ final class AppModel {
         voice.note(projectListNote(), delegationId: nil)
     }
 
+    // MARK: New blobs (D31)
+
+    /// Creates a project as a blob right away: a free color and the color as its temporary name.
+    /// The agent is the one of the latest project with a real agent, else the mock. Worktrees are on.
+    @discardableResult
+    func createBlob(named name: String? = nil) -> Project {
+        let color = Self.freshColor(used: projects.map(\.color))
+        let taken = Set(projects.map { TextNormalizer.normalizePhrase($0.name) })
+        var autoName = color.displayName
+        var n = 2
+        while taken.contains(TextNormalizer.normalizePhrase(autoName)) {
+            autoName = "\(color.displayName) \(n)"
+            n += 1
+        }
+        let agent = projects.filter(\.agentKind.isRealAgent).max { $0.createdAt < $1.createdAt }?.agentKind ?? .mock
+        let given = name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let project = Project(name: given.isEmpty ? autoName : given, color: color, agentKind: agent,
+                              settings: ProjectSettings(worktreePerTask: true))
+        save(project)
+        onBlobCreated?(project.id)
+        return project
+    }
+
+    /// The first palette color no blob has; when all are taken, the least used one.
+    static func freshColor(used: [BlobColor]) -> BlobColor {
+        let counts = Dictionary(used.map { ($0, 1) }, uniquingKeysWith: +)
+        return BlobColor.allCases.min { counts[$0, default: 0] < counts[$1, default: 0] } ?? .blue
+    }
+
+    /// Whether the name is still the one the blob got from its color ("Оранжевый", "Оранжевый 2").
+    static func hasTemporaryName(_ project: Project) -> Bool {
+        let base = project.color.displayName
+        guard project.name.hasPrefix(base) else { return false }
+        let rest = project.name.dropFirst(base.count)
+        return rest.isEmpty || (rest.first == " " && Int(rest.dropFirst()) != nil)
+    }
+
+    /// A folder dropped on a blob: the main folder if there is none yet, otherwise a linked one. A blob with
+    /// a temporary name takes the folder's name.
+    func addFolder(_ url: URL, to projectId: UUID) {
+        guard var project = project(projectId) else { return }
+        let url = url.standardizedFileURL
+        guard !project.folders.contains(where: { $0.standardizedFileURL == url }) else {
+            say(.project(projectId), "Эта папка уже в проекте")
+            return
+        }
+        if project.rootURL == nil {
+            project.rootURL = url
+            if Self.hasTemporaryName(project) { project.name = url.lastPathComponent }
+            save(project)
+            say(.project(projectId), "Работаю в папке «\(url.lastPathComponent)»")
+        } else {
+            project.folders.append(url)
+            save(project)
+            say(.project(projectId), "Связанная папка «\(url.lastPathComponent)» добавлена")
+        }
+    }
+
     private func projectListNote() -> String {
         "Список проектов изменился: " + projects.map { "\($0.name) (\($0.color.displayName.lowercased()))" }
             .joined(separator: ", ")
@@ -180,52 +247,71 @@ final class AppModel {
 
     // MARK: Commands
 
-    /// Entry point for text commands (and later, for delegated voice commands).
-    func handleCommand(_ text: String, utteranceId: String? = nil) {
+    /// Typed commands: parsed in the background, the field is free at once.
+    func submitCommand(_ text: String) {
+        Task { await handleCommand(text) }
+    }
+
+    /// Entry point for typed and delegated voice commands. The parser (an LLM, D32) decides who is addressed and
+    /// what to do; this only checks the answer against the real projects and acts on it.
+    func handleCommand(_ text: String, utteranceId: String? = nil) async {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
+        let scene = commandScene()
         say(.user, text)
-
-        // An answer to a clarification question: "синий" or the project's name.
-        if let pending = clarification {
-            let candidates = projects.filter { pending.candidates.contains($0.id) }
-            switch router.route(text, projects: candidates, positions: blobPositions()) {
-            case .routed(let id, let rest, _):
-                clarification = nil
-                execute(projectId: id, command: rest.isEmpty ? pending.command : rest, utteranceId: utteranceId)
-                return
-            case .ambiguous:
-                // The answer did not narrow it down (e.g. the same color again): keep the question and the command.
-                let names = pending.candidates.compactMap { project($0)?.name }.joined(separator: " или ")
-                say(.system, "Всё ещё не ясно: \(names)? Назовите проект по имени")
-                return
-            default:
-                break
-            }
+        parsingCount += 1
+        defer { parsingCount -= 1 }
+        let parsed: ParsedCommand
+        do {
+            parsed = try await parser.parse(text, scene: scene)
+        } catch {
+            say(.system, "Не удалось разобрать команду: \(error.localizedDescription)")
+            return
         }
+        let names = parsed.projectIds.compactMap { project($0)?.name }.joined(separator: ", ")
+        commandLog.notice("parsed «\(text, privacy: .public)» → \(String(describing: parsed.intent), privacy: .public) [\(names, privacy: .public)]")
+        perform(parsed, utteranceId: utteranceId)
+    }
 
-        // "Замолчи" / "стоп" on its own is for the voice, whoever is talking. It never cancels a task.
-        if case .stopSpeaking = CommandInterpreter.interpret(text), clarification == nil,
-           case .unaddressed = router.route(text, projects: projects, positions: blobPositions()) {
+    private func perform(_ parsed: ParsedCommand, utteranceId: String?) {
+        let ids = parsed.projectIds.filter { project($0) != nil }
+        switch parsed.intent {
+        case .newBlob(let name):
+            clarification = nil
+            let created = createBlob(named: name)
+            say(.project(created.id), Self.hasTemporaryName(created)
+                ? "Я новое пятно, «\(created.name)». Перетащите на меня папку проекта"
+                : "Я «\(created.name)». Перетащите на меня папку проекта")
+            return
+        case .stopSpeaking where ids.count != 1:
+            // "Замолчи" on its own is for the voice, whoever is talking. It never cancels a task.
             voice.stopSpeaking()
             silenced = true
             say(.system, "Молчу. Работа продолжается")
             return
+        case .unclear:
+            say(.system, parsed.question ?? "Не понял, что сделать")
+            return
+        default:
+            break
         }
 
-        switch router.route(text, projects: projects, context: context, positions: blobPositions()) {
-        case .empty:
+        if ids.count > 1 {
+            // Several projects fit: ask, never pick one. A bare answer keeps the command that waits.
+            let intent = parsed.intent == .attention ? (clarification?.intent ?? .attention) : parsed.intent
+            clarification = PendingClarification(candidates: ids, intent: intent)
+            let names = ids.compactMap { project($0)?.name }.joined(separator: " или ")
+            say(.system, parsed.question ?? "Это \(names)?")
             return
-        case .unaddressed:
-            say(.system, "Не понял, к какому проекту это. Начните с имени, цвета или места: «Синий, …», «Левый верхний, …»")
-        case .ambiguous(let candidates, let command, let term):
-            clarification = PendingClarification(candidates: candidates, command: command, term: term)
-            let names = candidates.compactMap { project($0)?.name }.joined(separator: " или ")
-            say(.system, "«\(term)» — это \(names)?")
-        case .routed(let id, let command, _):
-            clarification = nil
-            execute(projectId: id, command: command, utteranceId: utteranceId)
         }
+        guard let id = ids.first else {
+            say(.system, parsed.question ?? "Не понял, к какому проекту это. Назовите его: имя, цвет или место на экране")
+            return
+        }
+        var intent = parsed.intent
+        if intent == .attention, let pending = clarification, pending.candidates.contains(id) { intent = pending.intent }
+        clarification = nil
+        execute(projectId: id, intent: intent, utteranceId: utteranceId, conversation: parsed.conversation)
     }
 
     func blobPositions() -> [UUID: CGPoint] {
@@ -235,12 +321,69 @@ final class AppModel {
     func resolveClarification(with projectId: UUID) {
         guard let pending = clarification, pending.candidates.contains(projectId) else { return }
         clarification = nil
-        execute(projectId: projectId, command: pending.command, utteranceId: nil)
+        execute(projectId: projectId, intent: pending.intent, utteranceId: nil)
     }
 
     func dismissClarification() { clarification = nil }
 
-    private func execute(projectId: UUID, command: String, utteranceId: String?) {
+    /// What the parser is told about the screen and the conversation.
+    func commandScene(now: Date = Date()) -> CommandScene {
+        let positions = blobPositions()
+        let blobs = projects.sorted { $0.sortIndex < $1.sortIndex }.map { project -> CommandScene.Blob in
+            let task = orchestrator.latestTask(for: project.id)
+            return CommandScene.Blob(id: project.id, name: project.name, aliases: project.aliases, color: project.color,
+                                     position: positions[project.id],
+                                     lastTask: task.map { VoicePrompt.clip($0.instruction, 100) },
+                                     lastTaskStatus: task?.status.displayName,
+                                     conversations: orchestrator.conversations(for: project.id).suffix(6).map {
+                                         CommandScene.ConversationInfo(
+                                             id: $0.id, title: $0.title,
+                                             status: $0.latest?.status.displayName ?? "",
+                                             running: $0.active != nil,
+                                             agentQuestion: $0.latest.flatMap(Self.agentQuestion))
+                                     },
+                                     agentQuestion: task.flatMap(Self.agentQuestion))
+        }
+        let last = context.flatMap { ctx -> (id: UUID, secondsAgo: Int)? in
+            let ago = Int(now.timeIntervalSince(ctx.at))
+            return ago <= 600 ? (ctx.projectId, ago) : nil
+        }
+        let recent = conversation.suffix(6).map { line -> String in
+            switch line.speaker {
+            case .user: "Вы: \(line.text)"
+            case .system: "Приложение: \(line.text)"
+            case .project(let id): "\(project(id)?.name ?? "Проект"): \(line.text)"
+            }
+        }
+        return CommandScene(blobs: blobs, lastAddressed: last,
+                            clarification: clarification.map { ($0.candidates, Self.describe($0.intent)) },
+                            recent: recent)
+    }
+
+    /// The end of a finished task's answer when the agent asked the user something.
+    static func agentQuestion(_ task: AgentTask) -> String? {
+        guard task.status == .completed, let summary = task.resultSummary, summary.contains("?") else { return nil }
+        let tail = summary.count > 400 ? "…" + summary.suffix(400) : summary
+        return VoicePrompt.speakable(String(tail), limit: 400)
+    }
+
+    private static func describe(_ intent: CommandIntent) -> String {
+        switch intent {
+        case .instruct(let text): "задача: \(text)"
+        case .refine(let text): "уточнение: \(text)"
+        case .cancelTask: "отменить задачу"
+        case .stopSpeaking: "замолчать"
+        case .showResult: "показать результат"
+        case .collapse: "свернуть"
+        case .status: "статус"
+        case .attention: "просто позвали"
+        case .newBlob: "новое пятно"
+        case .unclear: "непонятно"
+        }
+    }
+
+    private func execute(projectId: UUID, intent: CommandIntent, utteranceId: String?,
+                         conversation: ConversationTarget = .latest) {
         guard let project = project(projectId) else { return }
         context = AddressContext(projectId: projectId, at: Date())
         if let utteranceId, utteranceId.hasPrefix(Self.voicePrefix) {
@@ -248,15 +391,17 @@ final class AppModel {
         }
         address(projectId)
 
-        switch CommandInterpreter.interpret(command) {
-        case .attention:
+        switch intent {
+        case .attention, .newBlob, .unclear:
             say(.project(projectId), "Слушаю")
         case .instruct(let instruction):
-            report(projectId, orchestrator.submit(projectId: projectId, instruction: instruction, utteranceId: utteranceId))
+            report(projectId, orchestrator.submit(projectId: projectId, instruction: instruction, utteranceId: utteranceId,
+                                                  conversation: conversation))
         case .refine(let refinement):
-            report(projectId, orchestrator.refine(projectId: projectId, text: refinement, utteranceId: utteranceId))
+            report(projectId, orchestrator.refine(projectId: projectId, text: refinement, utteranceId: utteranceId,
+                                                  conversation: conversation))
         case .cancelTask:
-            if orchestrator.cancel(projectId: projectId) != nil {
+            if orchestrator.cancel(projectId: projectId, conversation: conversation) != nil {
                 say(.project(projectId), "Останавливаю задачу")
             } else {
                 say(.project(projectId), "Сейчас нечего останавливать")
@@ -270,7 +415,11 @@ final class AppModel {
         case .collapse:
             if expandedProjectId == projectId { expandedProjectId = nil }
         case .status:
-            say(.project(projectId), statusText(for: project))
+            if case .existing(let id) = conversation, let c = orchestrator.conversation(id), let task = c.latest {
+                say(.project(projectId), "«\(c.title)»: " + statusText(task))
+            } else {
+                say(.project(projectId), statusText(for: project))
+            }
         }
     }
 
@@ -303,6 +452,16 @@ final class AppModel {
 
     func statusText(for project: Project) -> String {
         guard let task = orchestrator.latestTask(for: project.id) else { return "Задач пока не было" }
+        // Several conversations at work: one line each.
+        let busy = orchestrator.conversations(for: project.id).filter(\.hasWork)
+        if busy.count > 1 {
+            return "Идут разговоры: " + busy.map { "«\($0.title)» — \($0.active?.status.displayName ?? "в очереди")" }
+                .joined(separator: "; ")
+        }
+        return statusText(task)
+    }
+
+    func statusText(_ task: AgentTask) -> String {
         switch task.status {
         case .running: return "Работаю над «\(task.instruction)» (ревизия \(task.revision))"
         case .needsApproval: return "Жду разрешения для «\(task.instruction)»"
@@ -346,7 +505,16 @@ final class AppModel {
     }
 
     func apply(_ event: BlobEvent, to projectId: UUID) {
-        blobStates[projectId] = BlobStateMachine.reduce(blobState(projectId), event)
+        var next = BlobStateMachine.reduce(blobState(projectId), event)
+        // Another conversation of the project is still at work: the blob keeps showing it.
+        switch event {
+        case .taskCompleted, .taskFailed, .taskCancelled, .approvalResolved:
+            let running = orchestrator.activeTasks(for: projectId)
+            if running.contains(where: { $0.status == .needsApproval }) { next = .needsApproval }
+            else if !running.isEmpty { next = .working }
+        default: break
+        }
+        blobStates[projectId] = next
         switch event {
         case .taskCompleted:
             say(.project(projectId), "Готово. Скажите «покажи результат»")
@@ -364,10 +532,22 @@ final class AppModel {
     /// Tells the voice model about a finished task or a needed approval: short, verified, no code.
     private func speakTaskUpdate(_ projectId: UUID, _ status: String) {
         guard voice.state.isActive, let project = project(projectId) else { return }
-        let task = orchestrator.latestTask(for: projectId)
+        // With parallel conversations the task this is about isn't necessarily the latest one.
+        let all = orchestrator.tasks(for: projectId)
+        let task: AgentTask? = switch status {
+        case "готово": all.filter { $0.status == .completed }.max { ($0.finishedAt ?? .distantPast) < ($1.finishedAt ?? .distantPast) }
+        case "ошибка": all.filter { $0.status == .failed }.max { ($0.finishedAt ?? .distantPast) < ($1.finishedAt ?? .distantPast) }
+        default: all.last { $0.status == .needsApproval } ?? all.last
+        }
         var text = "Проект \(project.name) (\(project.color.displayName.lowercased())): \(status)"
+        if let task, orchestrator.conversations(for: projectId).count > 1,
+           let title = orchestrator.conversation(task.conversationId)?.title {
+            text += ", разговор «\(title)»"
+        }
         if let task { text += ". Задача: «\(VoicePrompt.clip(task.instruction, 80))»" }
-        if status == "готово", let summary = task?.resultSummary.map({ VoicePrompt.speakable($0) }), !summary.isEmpty {
+        if status == "готово", let task, let question = Self.agentQuestion(task) {
+            text += ". Агент задал вопрос, перескажи его целиком: \(question)"
+        } else if status == "готово", let summary = task?.resultSummary.map({ VoicePrompt.speakable($0) }), !summary.isEmpty {
             text += ". Итог: \(summary)"
         } else if status == "ошибка", let error = task?.error {
             text += ". Причина: \(VoicePrompt.clip(error, 160))"
@@ -403,9 +583,14 @@ extension AppModel: VoiceSessionDelegate {
             voice.say("Не расслышал команду. Повторите, пожалуйста", delegationId: delegationId)
             return
         }
+        Task { await self.answerVoice(text, delegationId: delegationId) }
+    }
+
+    /// Routes the delegated words like a typed command, then answers by voice with what the blobs said.
+    func answerVoice(_ text: String, delegationId: String) async {
         let before = conversation.count
         silenced = false
-        handleCommand(text, utteranceId: Self.voicePrefix + delegationId)
+        await handleCommand(text, utteranceId: Self.voicePrefix + delegationId)
         if silenced {
             silenced = false
             voice.note("Пользователь попросил замолчать. Работа проектов продолжается.", delegationId: delegationId)
@@ -419,7 +604,7 @@ extension AppModel: VoiceSessionDelegate {
             }
         }
         let reply = answers.isEmpty ? "Команда получена, но действий не нужно" : answers.joined(separator: ". ")
-        voiceLog.info("routed «\(text, privacy: .public)» → \(reply, privacy: .public)")
+        voiceLog.notice("routed «\(text, privacy: .public)» → \(reply, privacy: .public)")
         voice.say(reply, delegationId: delegationId)
     }
 

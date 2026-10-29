@@ -1,14 +1,11 @@
 import CoreGraphics
 import Foundation
+@testable import blu
 
 nonisolated enum RouteMatchKind: String, Sendable, Equatable {
     case name, alias, color, position, context
 }
 
-nonisolated struct AddressContext: Sendable, Equatable {
-    var projectId: UUID
-    var at: Date
-}
 
 nonisolated enum RouteResult: Sendable, Equatable {
     /// `command` is the text after the addressee; may be empty when the user only called the blob.

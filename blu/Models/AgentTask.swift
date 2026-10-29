@@ -40,6 +40,8 @@ nonisolated struct TranscriptEntry: Codable, Sendable, Hashable {
 nonisolated struct AgentTask: Identifiable, Codable, Sendable, Hashable {
     var id: UUID
     var projectId: UUID
+    /// The agent conversation the task belongs to: one agent session (and worktree) per conversation (D34).
+    var conversationId: UUID
     var agentSessionId: String?
     var agentTurnId: String?
     /// Incremented on every accepted clarification.
@@ -58,6 +60,7 @@ nonisolated struct AgentTask: Identifiable, Codable, Sendable, Hashable {
     init(
         id: UUID = UUID(),
         projectId: UUID,
+        conversationId: UUID? = nil,
         agentSessionId: String? = nil,
         agentTurnId: String? = nil,
         revision: Int = 1,
@@ -73,6 +76,7 @@ nonisolated struct AgentTask: Identifiable, Codable, Sendable, Hashable {
     ) {
         self.id = id
         self.projectId = projectId
+        self.conversationId = conversationId ?? id
         self.agentSessionId = agentSessionId
         self.agentTurnId = agentTurnId
         self.revision = revision

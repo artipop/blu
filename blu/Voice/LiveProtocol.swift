@@ -145,12 +145,18 @@ nonisolated struct LiveTranscriptAssembler: Sendable {
         if fragments.count > 400 { fragments.removeFirst(fragments.count - 400) }
     }
 
-    /// Text spoken before `offsetMs`, removed from the buffer.
-    mutating func take(before offsetMs: Int) -> String {
-        let taken = fragments.filter { $0.startMs < offsetMs }
+    /// The last utterance spoken before `offsetMs`: fragments joined back to the first pause longer than
+    /// `pauseMs`. Everything before `offsetMs` leaves the buffer, so earlier chatter the model did not delegate
+    /// never ends up in a command.
+    mutating func take(before offsetMs: Int, pauseMs: Int = 2000) -> String {
+        let taken = fragments.filter { $0.startMs < offsetMs }.sorted { $0.startMs < $1.startMs }
         fragments.removeAll { $0.startMs < offsetMs }
-        return taken.sorted { $0.startMs < $1.startMs }.map(\.text).joined()
-            .trimmingCharacters(in: .whitespacesAndNewlines)
+        var utterance: [LiveTranscriptFragment] = []
+        for fragment in taken.reversed() {
+            if let next = utterance.first, next.startMs - max(fragment.endMs, fragment.startMs) > pauseMs { break }
+            utterance.insert(fragment, at: 0)
+        }
+        return utterance.map(\.text).joined().trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     mutating func reset() { fragments = [] }

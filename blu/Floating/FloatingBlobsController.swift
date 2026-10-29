@@ -90,6 +90,7 @@ final class FloatingBlobsController: NSObject {
         guard displayLink == nil else { return }
         registerHotKey()
         model.floatingPositions = { [weak self] in self?.blobCenters() ?? [:] }
+        model.onBlobCreated = { [weak self] id in self?.blobCreated(id) }
         syncPanels()
         let link = (NSScreen.main ?? NSScreen.screens.first)?.displayLink(target: self, selector: #selector(tick))
         link?.add(to: .main, forMode: .common)
@@ -100,6 +101,8 @@ final class FloatingBlobsController: NSObject {
         displayLink?.invalidate()
         displayLink = nil
         model.floatingPositions = nil
+        model.onBlobCreated = nil
+        closeQuickSetup()
         for panel in panels.values { panel.orderOut(nil) }
         panels = [:]
         closeResultPanel()
@@ -185,6 +188,10 @@ final class FloatingBlobsController: NSObject {
             self?.positionResultPanel()
         }
         host.contextMenu = { [weak self] in self?.menu(for: id) }
+        host.onDropFolders = { [weak self] urls in
+            guard let self else { return }
+            for url in urls { self.model.addFolder(url, to: id) }
+        }
         panel.contentView = host
         return panel
     }
@@ -206,12 +213,14 @@ final class FloatingBlobsController: NSObject {
         hovered = newHovered
     }
 
-    /// Blob centers on screen, y down (AppKit is y up): for addressing by position.
+    /// Blob centers as fractions of their screen, from the left and from the top (AppKit is y up).
     private func blobCenters() -> [UUID: CGPoint] {
         var result: [UUID: CGPoint] = [:]
         for (id, panel) in panels where panel.isVisible {
             let home = animator.frames[id] ?? Self.blobHome
-            result[id] = CGPoint(x: panel.frame.minX + home.center.x, y: -(panel.frame.maxY - home.center.y))
+            let screen = (panel.screen ?? NSScreen.main)?.frame ?? CGRect(x: 0, y: 0, width: 1440, height: 900)
+            let x = panel.frame.minX + home.center.x, y = panel.frame.maxY - home.center.y
+            result[id] = CGPoint(x: (x - screen.minX) / screen.width, y: (screen.maxY - y) / screen.height)
         }
         return result
     }
@@ -253,13 +262,115 @@ final class FloatingBlobsController: NSObject {
         menu.addItem(ClosureMenuItem("Отменить задачу", enabled: cancellable) { [weak self] in
             self?.model.orchestrator.cancel(projectId: id)
         })
+        menu.addItem(ClosureMenuItem("Удалить…") { [weak self] in self?.confirmDelete(id) })
         menu.addItem(.separator())
-        menu.addItem(ClosureMenuItem("Новый проект…") { [weak self] in self?.showEditor(.create) })
+        menu.addItem(ClosureMenuItem("Новое пятно") { [weak self] in self?.createBlob() })
         menu.addItem(ClosureMenuItem("Строка команд") { [weak self] in self?.toggleCommandBar() })
         menu.addItem(ClosureMenuItem("Главное окно") { [weak self] in self?.showMainWindow() })
         menu.addItem(ClosureMenuItem("Спрятать плавающие пятна") { [weak self] in self?.isEnabled = false })
         menu.autoenablesItems = false
         return menu
+    }
+
+    private func confirmDelete(_ id: UUID) {
+        guard let project = model.project(id) else { return }
+        NSApp.activate()
+        let alert = NSAlert()
+        alert.messageText = "Удалить «\(project.name)»?"
+        alert.informativeText = "Пятно и история его задач исчезнут. Файлы в папках проекта не затрагиваются."
+        alert.addButton(withTitle: "Удалить").hasDestructiveAction = true
+        alert.addButton(withTitle: "Отмена")
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        if quickSetupProjectId == id { closeQuickSetup() }
+        model.delete(id)
+    }
+
+    // MARK: New blob (D31)
+
+    @ObservationIgnored private var pendingOrigin: CGPoint?
+    @ObservationIgnored private var quickSetup: FloatingPanel?
+    @ObservationIgnored private var quickSetupProjectId: UUID?
+
+    /// "Новое пятно" from a menu: the blob appears under the mouse, next to blobs already there.
+    func createBlob() {
+        pendingOrigin = freeOrigin(near: NSEvent.mouseLocation)
+        model.createBlob()
+    }
+
+    /// Any new blob (menu, text, voice): put it on screen and open its quick setup.
+    private func blobCreated(_ id: UUID) {
+        let origin = pendingOrigin ?? freeOrigin(near: NSEvent.mouseLocation)
+        pendingOrigin = nil
+        defaults.set([origin.x, origin.y], forKey: Self.originKey(id))
+        syncPanels()
+        showQuickSetup(id)
+    }
+
+    /// A blob-window origin around `point` that stays on screen and doesn't cover another blob.
+    private func freeOrigin(near point: CGPoint) -> CGPoint {
+        let size = Self.blobWindowSize
+        let screen = (NSScreen.screens.first { $0.frame.contains(point) } ?? NSScreen.main)?.visibleFrame
+            ?? CGRect(x: 0, y: 0, width: 1440, height: 900)
+        func clamp(_ p: CGPoint) -> CGPoint {
+            CGPoint(x: min(max(p.x, screen.minX), screen.maxX - size.width),
+                    y: min(max(p.y, screen.minY), screen.maxY - size.height))
+        }
+        let start = clamp(CGPoint(x: point.x - Self.blobHome.center.x, y: point.y - (size.height - Self.blobHome.center.y)))
+        let taken = panels.values.map(\.frame)
+        func free(_ p: CGPoint) -> Bool {
+            let rect = CGRect(origin: p, size: size).insetBy(dx: 40, dy: 50)
+            return !taken.contains { $0.insetBy(dx: 40, dy: 50).intersects(rect) }
+        }
+        // Spiral outwards in blob-sized steps.
+        let steps: [(CGFloat, CGFloat)] = [(0, 0), (-1, 0), (1, 0), (0, -1), (0, 1), (-1, -1), (1, -1), (-1, 1), (1, 1),
+                                           (-2, 0), (2, 0), (0, -2), (0, 2), (-2, -1), (2, -1), (-2, 1), (2, 1)]
+        for (dx, dy) in steps {
+            let p = clamp(CGPoint(x: start.x + dx * size.width * 0.8, y: start.y + dy * size.height * 0.8))
+            if free(p) { return p }
+        }
+        return start
+    }
+
+    private func showQuickSetup(_ id: UUID) {
+        closeQuickSetup()
+        let panel = FloatingPanel(size: CGSize(width: 320, height: 200), allowsKey: true)
+        panel.onCancel = { [weak self] in self?.closeQuickSetup() }
+        let content = BlobQuickSetup(projectId: id,
+                                     onMore: { [weak self] project in
+                                         self?.closeQuickSetup()
+                                         self?.showEditor(.edit(project))
+                                     },
+                                     onClose: { [weak self] in self?.closeQuickSetup() })
+            .environment(model)
+            .environment(\.locale, Locale(identifier: "ru_RU"))
+        let hosting = NSHostingView(rootView: content)
+        let fitting = hosting.fittingSize
+        hosting.frame = NSRect(origin: .zero, size: fitting)
+        panel.setContentSize(fitting)
+        panel.contentView = hosting
+        quickSetup = panel
+        quickSetupProjectId = id
+        // Next to the blob: on its right if there is room, otherwise on its left.
+        if let blob = panels[id] {
+            let screen = (blob.screen ?? NSScreen.main)?.visibleFrame ?? .zero
+            var x = blob.frame.maxX - 20
+            if x + fitting.width > screen.maxX { x = blob.frame.minX - fitting.width + 20 }
+            let y = min(max(blob.frame.midY - fitting.height / 2, screen.minY), screen.maxY - fitting.height)
+            panel.setFrameOrigin(NSPoint(x: x, y: y))
+        } else {
+            panel.center()
+        }
+        NSApp.activate()
+        panel.makeKeyAndOrderFront(nil)
+        DispatchQueue.main.async {
+            if let field = Self.firstTextField(in: panel.contentView) { panel.makeFirstResponder(field) }
+        }
+    }
+
+    private func closeQuickSetup() {
+        quickSetup?.orderOut(nil)
+        quickSetup = nil
+        quickSetupProjectId = nil
     }
 
     // MARK: Result panel
@@ -319,14 +430,21 @@ final class FloatingBlobsController: NSObject {
     /// The project editor as a small ordinary window: it needs the keyboard and the folder picker.
     func showEditor(_ target: EditorTarget) {
         editorWindow?.close()
-        let window = NSWindow(contentRect: .zero, styleMask: [.titled, .closable], backing: .buffered, defer: false)
+        let window = NSWindow(contentRect: .zero, styleMask: [.titled, .closable, .resizable], backing: .buffered,
+                              defer: false)
         window.isReleasedWhenClosed = false
         window.level = .floating
         window.title = if case .edit(let project) = target { project.name } else { "Новый проект" }
         let content = ProjectEditor(target: target, onDone: { [weak window] in window?.close() })
             .environment(model)
             .environment(\.locale, Locale(identifier: "ru_RU"))
-        window.contentViewController = NSHostingController(rootView: content)
+        let hosting = NSHostingController(rootView: content)
+        window.contentViewController = hosting
+        // The grouped Form scrolls, so on its own the window shrinks to the title and the buttons:
+        // size it by the content, leaving room for linked folders that are added later.
+        let fitting = hosting.view.fittingSize
+        window.setContentSize(NSSize(width: fitting.width, height: max(fitting.height + 80, 520)))
+        window.contentMinSize = NSSize(width: fitting.width, height: 360)
         window.center()
         editorWindow = window
         NSApp.activate()

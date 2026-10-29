@@ -1,24 +1,8 @@
 import Foundation
+@testable import blu
 
-nonisolated enum CommandIntent: Sendable, Equatable {
-    /// The blob was only called by name.
-    case attention
-    /// New work for the agent.
-    case instruct(String)
-    /// Correction of the current task ("нет, поменяй боковую панель").
-    case refine(String)
-    /// Explicit cancellation of the running task.
-    case cancelTask
-    /// Stop voice output. Never cancels agent work.
-    case stopSpeaking
-    case showResult
-    case collapse
-    case status
-}
-
-/// Rule-based intent detection for text commands. The voice model will produce the same intents
-/// through client delegation tool calls in Stage 3.
-nonisolated enum CommandInterpreter {
+/// Test double: the rule-based intents the app used before the LLM parser (D32).
+nonisolated enum RuleIntents {
     static func interpret(_ command: String) -> CommandIntent {
         let text = command.trimmingCharacters(in: .whitespacesAndNewlines)
         let n = TextNormalizer.normalizePhrase(text)

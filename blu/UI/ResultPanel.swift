@@ -9,30 +9,26 @@ struct ResultPanel: View {
 
     var body: some View {
         if let project = model.project(projectId) {
-            let tasks = model.orchestrator.tasks(for: projectId)
-            let current = model.orchestrator.activeTask(for: projectId) ?? tasks.last
+            let orchestrator = model.orchestrator
+            // Conversations with the agent, most recent first; running ones on top.
+            let conversations = orchestrator.conversations(for: projectId).reversed()
+                .sorted { ($0.hasWork ? 0 : 1) < ($1.hasWork ? 0 : 1) }
             VStack(alignment: .leading, spacing: 0) {
                 header(project)
                 Divider().overlay(.white.opacity(0.08))
                 ScrollView {
                     VStack(alignment: .leading, spacing: 22) {
-                        if let current {
-                            TaskSection(task: current, project: project, isCurrent: true)
-                        } else {
+                        if conversations.isEmpty {
                             Text(project.agentKind == .none
                                  ? "К проекту не подключён агент. Выберите агента в настройках проекта."
                                  : "Задач пока не было. Скажите, например: «\(project.color.displayName), сделай …»")
                                 .foregroundStyle(.white.opacity(0.6))
                                 .padding(.vertical, 20)
                         }
-                        let history = tasks.filter { $0.id != current?.id }.reversed()
-                        if !history.isEmpty {
-                            VStack(alignment: .leading, spacing: 10) {
-                                SectionTitle("История")
-                                ForEach(Array(history)) { task in
-                                    HistoryRow(task: task)
-                                }
-                            }
+                        ForEach(Array(conversations.enumerated()), id: \.element.id) { index, conversation in
+                            ConversationSection(conversation: conversation, project: project,
+                                                showsTitle: conversations.count > 1,
+                                                expanded: index == 0 || conversation.hasWork)
                         }
                     }
                     .padding(24)
@@ -97,6 +93,47 @@ struct ResultPanel: View {
     }
 }
 
+/// One agent conversation: its latest task in full, earlier tasks as history.
+private struct ConversationSection: View {
+    let conversation: Conversation
+    let project: Project
+    let showsTitle: Bool
+    @State var expanded: Bool
+
+    var body: some View {
+        let earlier = conversation.tasks.dropLast().reversed()
+        VStack(alignment: .leading, spacing: 12) {
+            if showsTitle {
+                Button { withAnimation(.easeInOut(duration: 0.2)) { expanded.toggle() } } label: {
+                    HStack(spacing: 8) {
+                        Image(systemName: expanded ? "chevron.down" : "chevron.right").font(.caption.weight(.bold))
+                        Image(systemName: "bubble.left.and.bubble.right")
+                        Text(conversation.title).font(.headline).lineLimit(1)
+                        Spacer()
+                        if let branch = conversation.workspace?.branch {
+                            Text(branch).font(.caption.monospaced()).foregroundStyle(.white.opacity(0.4)).lineLimit(1)
+                        }
+                        if let latest = conversation.latest { StatusBadge(status: latest.status) }
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+            if expanded || !showsTitle, let latest = conversation.latest {
+                TaskSection(task: latest, project: project, isCurrent: true)
+                if !earlier.isEmpty {
+                    VStack(alignment: .leading, spacing: 10) {
+                        SectionTitle("Раньше в этом разговоре")
+                        ForEach(Array(earlier)) { HistoryRow(task: $0) }
+                    }
+                }
+            }
+        }
+        .padding(showsTitle ? 14 : 0)
+        .background(showsTitle ? Color.white.opacity(0.04) : .clear, in: RoundedRectangle(cornerRadius: 16))
+    }
+}
+
 private struct SectionTitle: View {
     let text: String
     init(_ text: String) { self.text = text }
@@ -136,7 +173,9 @@ private struct TaskSection: View {
                 }
                 Spacer()
                 if !task.status.isTerminal {
-                    Button("Отменить задачу", role: .destructive) { orchestrator.cancel(projectId: project.id) }
+                    Button("Отменить задачу", role: .destructive) {
+                        orchestrator.cancel(projectId: project.id, conversation: .existing(task.conversationId))
+                    }
                 }
             }
             .font(.callout)
@@ -249,6 +288,7 @@ private struct WorkspaceCard: View {
         case .active: task.status.isTerminal ? "Изменения не закоммичены" : "Агент работает в отдельной копии"
         case .committed: "Изменения закоммичены" + (workspace.commit.map { " (\($0.prefix(8)))" } ?? "")
             + ". Влить: git merge \(workspace.branch)"
+        case .unchanged: "Изменений нет. Следующая задача продолжит здесь, в той же сессии агента"
         case .removed: "Рабочая копия удалена"
         }
     }

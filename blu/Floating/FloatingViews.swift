@@ -21,6 +21,7 @@ struct FloatingBlobView: View {
                         .floatArray(values)))
             }
             if let project = model.project(projectId) {
+                satellites(project)
                 label(project)
                     .frame(width: FloatingBlobsController.labelRect.width,
                            height: FloatingBlobsController.labelRect.height)
@@ -28,6 +29,34 @@ struct FloatingBlobView: View {
             }
         }
         .frame(width: size.width, height: size.height, alignment: .topLeading)
+    }
+
+    /// One small moon per conversation at work when several run in parallel (D34): white ring — working,
+    /// amber — waiting for approval, dim — queued.
+    @ViewBuilder
+    private func satellites(_ project: Project) -> some View {
+        let busy = model.orchestrator.conversations(for: project.id).filter(\.hasWork)
+        if busy.count > 1 {
+            let home = FloatingBlobsController.blobHome
+            ForEach(Array(busy.prefix(6).enumerated()), id: \.element.id) { index, conversation in
+                let angle = (-40.0 + Double(index) * 30.0) * .pi / 180
+                let status = conversation.active?.status
+                let ring: Color = switch status {
+                case .needsApproval: Color(red: 1, green: 0.78, blue: 0.3)
+                case .running: .white
+                default: .white.opacity(0.25)
+                }
+                let pulse = status == .running ? 0.75 + 0.25 * sin(floating.time * 3 + Double(index)) : 1
+                Circle()
+                    .fill(project.color.swiftUIColor.opacity(status == nil ? 0.45 : 0.95))
+                    .overlay(Circle().strokeBorder(ring, lineWidth: 2))
+                    .frame(width: 14, height: 14)
+                    .opacity(pulse)
+                    .shadow(color: project.color.swiftUIColor.opacity(0.7), radius: 4)
+                    .position(x: home.center.x + (home.radius + 16) * cos(angle),
+                              y: home.center.y + (home.radius + 16) * sin(angle))
+            }
+        }
     }
 
     private func label(_ project: Project) -> some View {
@@ -136,7 +165,7 @@ struct FloatingCommandBar: View {
     private func submit() {
         let command = text
         text = ""
-        model.handleCommand(command)
+        model.submitCommand(command)
     }
 }
 
@@ -159,7 +188,7 @@ struct FloatingMenu: View {
             floating.toggleCommandBar()
         }
         .disabled(!floating.isEnabled)
-        Button("Новый проект…") { floating.showEditor(.create) }
+        Button("Новое пятно") { floating.createBlob() }
         Button("Главное окно") { floating.showMainWindow(fallback: { openWindow(id: "main") }) }
         SettingsLink { Text("Настройки…") }
             .keyboardShortcut(",")

@@ -1,5 +1,6 @@
 import CoreGraphics
 import Foundation
+@testable import blu
 
 /// Where on screen the user points: "левый верхний", "тот, что справа", "средний" (D30).
 nonisolated struct PositionQuery: Sendable, Equatable {

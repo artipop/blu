@@ -55,7 +55,7 @@ struct ConversationStrip: View {
     private func submit() {
         let command = text
         text = ""
-        model.handleCommand(command)
+        model.submitCommand(command)
     }
 
     private func clarificationChips(_ clarification: PendingClarification) -> some View {

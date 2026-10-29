@@ -8,8 +8,12 @@ struct VoiceBlobsApp: App {
     @State private var floating: FloatingBlobsController
 
     init() {
-        let voice = GPTLiveVoiceSession()
-        let model = AppModel.live(voice: voice)
+        // One cached key for the voice and for command parsing: the Keychain is asked once.
+        let secrets = CachingSecretStore(KeychainSecretStore())
+        let voice = GPTLiveVoiceSession(secrets: secrets)
+        let commandModel = UserDefaults.standard.string(forKey: "commandModel") ?? OpenAIResponsesModel.defaultModel
+        let parser = ModelCommandParser(model: OpenAIResponsesModel(model: commandModel, secrets: secrets))
+        let model = AppModel.live(voice: voice, parser: parser)
         let controls = VoiceControls(voice: voice)
         _model = State(initialValue: model)
         _voice = State(initialValue: voice)

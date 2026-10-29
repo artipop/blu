@@ -65,6 +65,37 @@ nonisolated struct KeychainError: LocalizedError {
     }
 }
 
+/// Reads the secret once and keeps it in memory, so neither the voice nor command parsing asks the Keychain
+/// again (an ad-hoc signed debug build asks after every rebuild, D25). Saving or deleting updates the copy.
+nonisolated final class CachingSecretStore: SecretStore, @unchecked Sendable {
+    private let base: any SecretStore
+    private let lock = NSLock()
+    private var cached: String??
+
+    init(_ base: any SecretStore) { self.base = base }
+
+    func load() -> String? {
+        lock.withLock {
+            if let cached { return cached }
+            let value = base.load()
+            if value != nil { cached = .some(value) } // a missing key is looked up again next time
+            return value
+        }
+    }
+
+    func exists() -> Bool { lock.withLock { cached != nil } || base.exists() }
+
+    func save(_ secret: String) throws {
+        try base.save(secret)
+        lock.withLock { cached = nil }
+    }
+
+    func delete() {
+        base.delete()
+        lock.withLock { cached = nil }
+    }
+}
+
 /// For tests and previews.
 nonisolated final class InMemorySecretStore: SecretStore, @unchecked Sendable {
     private let lock = NSLock()

@@ -11,6 +11,8 @@ struct SpaceView: View {
     @State private var pendingDelete: Project?
     @State private var showSettings = false
     @State private var contentSize: CGSize = .zero
+    /// The same size, readable from the position provider closure.
+    @State private var canvasSize = SizeBox()
     @State private var topInset: CGFloat = 0
 
     private let stripHeight: CGFloat = 230
@@ -53,12 +55,15 @@ struct SpaceView: View {
             }
         }
         .onAppear {
-            let animator = animator
-            model.canvasPositions = { [weak animator] in animator?.frames.mapValues(\.center) ?? [:] }
+            let animator = animator, size = canvasSize
+            model.canvasPositions = { [weak animator] in
+                guard let animator, size.value.width > 0, size.value.height > 0 else { return [:] }
+                return animator.frames.mapValues { CGPoint(x: $0.center.x / size.value.width, y: $0.center.y / size.value.height) }
+            }
         }
         .onDisappear { model.canvasPositions = nil }
         .onGeometryChange(for: EdgeInsets.self) { $0.safeAreaInsets } action: { topInset = $0.top }
-        .onGeometryChange(for: CGSize.self) { $0.size } action: { contentSize = $0 }
+        .onGeometryChange(for: CGSize.self) { $0.size } action: { contentSize = $0; canvasSize.value = $0 }
         .animation(panelAnimation, value: model.expandedProjectId)
         .animation(.easeInOut(duration: 0.25), value: model.storageError)
         .toolbar { toolbarContent }
@@ -175,4 +180,9 @@ struct SettingsPopover: View {
         .padding(16)
         .frame(width: 300)
     }
+}
+
+/// A size that closures can read after the view has changed.
+final class SizeBox {
+    var value: CGSize = .zero
 }

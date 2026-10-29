@@ -105,7 +105,7 @@ final class GPTLiveVoiceSession: VoiceSession {
         }
         wantsRunning = true
         unavailableReason = nil
-        voiceLog.info("start: mic mode \(self.micMode.rawValue, privacy: .public)")
+        voiceLog.notice("start: mic mode \(self.micMode.rawValue, privacy: .public)")
         startAudio()
         guard wantsRunning else { return }
         await connect(apiKey: key)
@@ -253,7 +253,7 @@ final class GPTLiveVoiceSession: VoiceSession {
         guard current == connection else { return }
         switch event {
         case .started:
-            voiceLog.info("session started")
+            voiceLog.notice("session started")
             sessionReady = true
             reconnectAttempt = 0
             unavailableReason = nil
@@ -262,7 +262,7 @@ final class GPTLiveVoiceSession: VoiceSession {
             state = audio.isPlaying ? .speaking : .listening
 
         case .inputTranscript(let fragment):
-            voiceLog.info("heard: \(fragment.text, privacy: .public)")
+            voiceLog.notice("heard: \(fragment.text, privacy: .public)")
             assembler.add(fragment)
             // The user talks over the model: stop local playback now, the model yields on its side.
             if audio.isPlaying {
@@ -283,14 +283,14 @@ final class GPTLiveVoiceSession: VoiceSession {
             if state.isActive { state = .speaking }
 
         case .delegationCreated(let id, let offsetMs):
-            voiceLog.info("delegation \(id, privacy: .public) at \(offsetMs) ms")
+            voiceLog.notice("delegation \(id, privacy: .public) at \(offsetMs) ms")
             knownDelegations.insert(id)
             let grace = transcriptGrace
             Task { [weak self] in
                 try? await Task.sleep(for: grace)
                 guard let self, current == self.connection else { return }
                 let transcript = self.assembler.take(before: offsetMs + 1)
-                voiceLog.info("delegated words: \(transcript, privacy: .public)")
+                voiceLog.notice("delegated words: \(transcript, privacy: .public)")
                 self.delegate?.voiceSession(didDelegate: id, transcript: transcript)
             }
 
@@ -304,7 +304,7 @@ final class GPTLiveVoiceSession: VoiceSession {
             if Self.isFatal(error) { fail("GPT-Live: \(error.message)") }
 
         case .closed(let reason):
-            voiceLog.info("session closed: \(reason ?? "-", privacy: .public)")
+            voiceLog.notice("session closed: \(reason ?? "-", privacy: .public)")
             sessionReady = false
             // Session expired or was closed by the server: start a fresh one if voice is still on.
             if wantsRunning { connectionLost(reason ?? "сессия закрыта") }
@@ -342,7 +342,7 @@ final class GPTLiveVoiceSession: VoiceSession {
 
     func say(_ text: String, delegationId: String?) {
         mutedUntil = nil
-        voiceLog.info("say: \(text, privacy: .public)")
+        voiceLog.notice("say: \(text, privacy: .public)")
         send(.commentary, text, delegationId: delegationId)
     }
 

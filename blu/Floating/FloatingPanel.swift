@@ -36,9 +36,12 @@ final class BlobHostView: NSView {
     var onDrag: (_ active: Bool) -> Void = { _ in }
     var onMoved: (NSPoint) -> Void = { _ in }
     var contextMenu: () -> NSMenu? = { nil }
+    /// Folders dragged from Finder and dropped on the blob.
+    var onDropFolders: ([URL]) -> Void = { _ in }
 
     init(content: some View, size: CGSize) {
         super.init(frame: NSRect(origin: .zero, size: size))
+        registerForDraggedTypes([.fileURL])
         let hosting = NSHostingView(rootView: content)
         hosting.frame = bounds
         hosting.autoresizingMask = [.width, .height]
@@ -66,6 +69,29 @@ final class BlobHostView: NSView {
         }
         onDrag(false)
         if dragged { onMoved(window.frame.origin) } else { onClick() }
+    }
+
+    // MARK: Folder drop
+
+    private func folders(in info: NSDraggingInfo) -> [URL] {
+        let urls = info.draggingPasteboard.readObjects(forClasses: [NSURL.self],
+                                                       options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? []
+        return urls.filter { (try? $0.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true }
+    }
+
+    override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
+        folders(in: sender).isEmpty ? [] : .link
+    }
+
+    override func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation {
+        folders(in: sender).isEmpty ? [] : .link
+    }
+
+    override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
+        let urls = folders(in: sender)
+        guard !urls.isEmpty else { return false }
+        onDropFolders(urls)
+        return true
     }
 
     override func rightMouseDown(with event: NSEvent) {

@@ -139,7 +139,7 @@ struct GitWorktreesTests {
         #expect(try await git.output(["branch", "--list", workspace.branch], in: repo).contains(workspace.branch))
     }
 
-    @Test func nothingChangedLeavesNothingBehind() async throws {
+    @Test func nothingChangedKeepsTheWorktreeForTheNextTask() async throws {
         let repo = try await makeRepository()
         let worktrees = try worktrees()
         guard case .worktree(let workspace, _) = try await worktrees.prepare(
@@ -147,10 +147,22 @@ struct GitWorktreesTests {
             Issue.record("expected a worktree"); return
         }
         let (done, note) = await worktrees.finish(workspace, status: .completed, instruction: "проверь", taskId: UUID())
-        #expect(done.state == .removed)
-        #expect(note?.hasPrefix("Изменений нет") == true)
+        #expect(done.state == .unchanged)
+        #expect(note == nil)
+        #expect(FileManager.default.fileExists(atPath: workspace.worktreePath))
+
+        // The next task continues there and commits; removing then keeps the branch with that commit.
+        var next = try await worktrees.resume(done)
+        #expect(next.state == .active)
+        try "x\n".write(to: next.workingURL.appendingPathComponent("x.txt"), atomically: true, encoding: .utf8)
+        (next, _) = await worktrees.finish(next, status: .completed, instruction: "добавь x", taskId: UUID())
+        #expect(next.state == .committed)
+        var third = try await worktrees.resume(next)
+        (third, _) = await worktrees.finish(third, status: .completed, instruction: "ничего", taskId: UUID())
+        #expect(third.state == .unchanged)
+        _ = try await worktrees.remove(third)
         #expect(!FileManager.default.fileExists(atPath: workspace.worktreePath))
-        #expect(try await git.output(["branch", "--list", workspace.branch], in: repo).isEmpty)
+        #expect(try await git.output(["branch", "--list", workspace.branch], in: repo).contains(workspace.branch))
     }
 
     @Test func failedTaskKeepsItsChangesUncommitted() async throws {
@@ -270,14 +282,34 @@ extension ACPAgentAdapterTests {
 
         let id = try #require(orchestrator.submit(projectId: project.id, instruction: "cwd").taskId)
         #expect(await waitUntil(timeout: .seconds(10)) {
-            orchestrator.tasks[id]?.status == .completed && orchestrator.tasks[id]?.workspace?.state == .removed
+            orchestrator.tasks[id]?.status == .completed && orchestrator.tasks[id]?.workspace?.state == .unchanged
         })
         let task = try #require(orchestrator.tasks[id])
         let workspace = try #require(task.workspace)
         #expect(task.resultSummary == "cwd=\(workspace.workingPath)")
         #expect(workspace.worktreePath.hasPrefix(root.path))
         #expect(task.transcript.contains { $0.text.hasPrefix("Работаю в отдельной рабочей копии") })
-        #expect(task.transcript.contains { $0.text.hasPrefix("Изменений нет") })
-        #expect(try store.loadTasks().first?.workspace?.state == .removed)
+        #expect(try store.loadTasks().first?.workspace?.state == .unchanged)
+
+        // The follow-up ("первое" after the agent's question) continues in the same worktree and session.
+        let next = try #require(orchestrator.submit(projectId: project.id, instruction: "cwd again").taskId)
+        #expect(await waitUntil(timeout: .seconds(10)) {
+            orchestrator.tasks[next]?.status == .completed && orchestrator.tasks[next]?.workspace?.state == .unchanged
+        })
+        #expect(orchestrator.tasks[next]?.workspace?.worktreePath == workspace.worktreePath)
+        #expect(orchestrator.tasks[next]?.agentSessionId == task.agentSessionId)
+        #expect(orchestrator.tasks[next]?.transcript.contains { $0.text.hasPrefix("Продолжаю в той же рабочей копии") } == true)
+
+        // Unrelated new work: a new worktree and a new agent session.
+        let fresh = try #require(orchestrator.submit(projectId: project.id, instruction: "cwd", conversation: .new).taskId)
+        #expect(await waitUntil(timeout: .seconds(10)) { orchestrator.tasks[fresh]?.status == .completed })
+        #expect(orchestrator.tasks[fresh]?.workspace?.worktreePath != workspace.worktreePath)
+        #expect(orchestrator.tasks[fresh]?.agentSessionId != task.agentSessionId)
+        #expect(orchestrator.tasks[fresh]?.transcript.contains { $0.text.hasPrefix("Новый разговор") } == true)
+
+        orchestrator.removeWorkspace(taskId: next)
+        #expect(await waitUntil(timeout: .seconds(10)) {
+            orchestrator.tasks[id]?.workspace?.state == .removed && orchestrator.tasks[next]?.workspace?.state == .removed
+        })
     }
 }

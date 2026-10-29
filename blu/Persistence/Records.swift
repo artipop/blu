@@ -48,6 +48,8 @@ nonisolated struct ProjectFolderRecord: Hashable, Identifiable, Sendable {
 nonisolated struct TaskRecord: Hashable, Identifiable, Sendable {
     let id: UUID
     var projectID: UUID
+    /// Added in v3; older rows get it from the migration.
+    var conversationID: UUID?
     var agentSessionID: String?
     var agentTurnID: String?
     var revision: Int
@@ -94,14 +96,14 @@ nonisolated extension ProjectRecord {
 
 nonisolated extension TaskRecord {
     init(_ t: AgentTask) {
-        self.init(id: t.id, projectID: t.projectId, agentSessionID: t.agentSessionId, agentTurnID: t.agentTurnId,
+        self.init(id: t.id, projectID: t.projectId, conversationID: t.conversationId, agentSessionID: t.agentSessionId, agentTurnID: t.agentTurnId,
                   revision: t.revision, instruction: t.instruction, transcript: t.transcript, status: t.status,
                   createdAt: t.createdAt, startedAt: t.startedAt, finishedAt: t.finishedAt,
                   resultSummary: t.resultSummary, error: t.error, workspace: t.workspace)
     }
 
     var task: AgentTask {
-        AgentTask(id: id, projectId: projectID, agentSessionId: agentSessionID, agentTurnId: agentTurnID,
+        AgentTask(id: id, projectId: projectID, conversationId: conversationID, agentSessionId: agentSessionID, agentTurnId: agentTurnID,
                   revision: revision, instruction: instruction, transcript: transcript, status: status,
                   createdAt: createdAt, startedAt: startedAt, finishedAt: finishedAt,
                   resultSummary: resultSummary, error: error, workspace: workspace)

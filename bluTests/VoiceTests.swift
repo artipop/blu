@@ -143,7 +143,7 @@ struct LiveProtocolTests {
         #expect(VoicePrompt.speakable(String(repeating: "слово ", count: 200)).count <= 300)
     }
 
-    @Test func instructionsListProjectsWithoutCode() {
+    @Test func instructionsListProjectsWithoutCode() async {
         let blue = Project(name: "LEDFIT", color: .blue, aliases: ["ледфит"], sortIndex: 0)
         var task = AgentTask(projectId: blue.id, instruction: "сделай меню")
         task.status = .running
@@ -352,7 +352,7 @@ struct AppModelVoiceTests {
         let store = try DatabaseStore.inMemory()
         for p in [ledfit, portfolio] { try store.upsert(p) }
         let model = AppModel(projectStore: store, taskStore: store,
-                             registry: AgentRegistry([MockAgentAdapter(step: .milliseconds(10))]),
+                             registry: AgentRegistry([MockAgentAdapter(step: .milliseconds(10))]), parser: RuleCommandParser(),
                              voice: voice, defaults: UserDefaults(suiteName: UUID().uuidString)!)
         model.soundsEnabled = false
         model.load(seedIfEmpty: false)
@@ -370,7 +370,7 @@ struct AppModelVoiceTests {
     @Test func voiceColorCommandStartsTaskAndAnswersUnderDelegation() async throws {
         let voice = SpyVoiceSession()
         let model = try makeModel(voice)
-        model.voiceSession(didDelegate: "item_1", transcript: "Синий, сделай меню")
+        await model.answerVoice("Синий, сделай меню", delegationId: "item_1")
 
         let task = try #require(model.orchestrator.latestTask(for: ledfit.id))
         #expect(task.instruction == "сделай меню")
@@ -387,11 +387,11 @@ struct AppModelVoiceTests {
         #expect(done.text.contains("LEDFIT"))
     }
 
-    @Test func repeatedDelegationDoesNotDuplicateTask() throws {
+    @Test func repeatedDelegationDoesNotDuplicateTask() async throws {
         let voice = SpyVoiceSession()
         let model = try makeModel(voice)
-        model.voiceSession(didDelegate: "item_1", transcript: "Синий, сделай меню")
-        model.voiceSession(didDelegate: "item_1", transcript: "Синий, сделай меню")
+        await model.answerVoice("Синий, сделай меню", delegationId: "item_1")
+        await model.answerVoice("Синий, сделай меню", delegationId: "item_1")
         #expect(model.orchestrator.tasks.count == 1)
         #expect(voice.said.last?.text.contains("уже принята") == true)
     }
@@ -399,13 +399,13 @@ struct AppModelVoiceTests {
     @Test func silenceIsNotSpokenAndCancelsNothing() async throws {
         let voice = SpyVoiceSession()
         let model = try makeModel(voice)
-        model.voiceSession(didDelegate: "item_1", transcript: "Синий, удали старые файлы")
+        await model.answerVoice("Синий, удали старые файлы", delegationId: "item_1")
         let id = try #require(model.orchestrator.latestTask(for: ledfit.id)?.id)
         let spokenBefore = voice.said.count
 
-        model.voiceSession(didDelegate: "item_2", transcript: "Замолчи!")
+        await model.answerVoice("Замолчи!", delegationId: "item_2")
         #expect(voice.stopSpeakingCount == 1)
-        model.voiceSession(didDelegate: "item_3", transcript: "Синий, стоп")
+        await model.answerVoice("Синий, стоп", delegationId: "item_3")
         #expect(voice.stopSpeakingCount == 2)
         #expect(voice.said.count == spokenBefore)
         #expect(voice.notes.count == 2)
@@ -413,15 +413,15 @@ struct AppModelVoiceTests {
         #expect(await waitUntil { model.orchestrator.tasks[id]?.status == .needsApproval })
     }
 
-    @Test func ambiguousVoiceCommandAsksBack() throws {
+    @Test func ambiguousVoiceCommandAsksBack() async throws {
         let voice = SpyVoiceSession()
         let blog = Project(name: "Блог", color: .blue, sortIndex: 2)
         let model = try makeModel(voice)
         model.save(blog)
-        model.voiceSession(didDelegate: "item_1", transcript: "Синий, сделай меню")
+        await model.answerVoice("Синий, сделай меню", delegationId: "item_1")
         #expect(model.orchestrator.tasks.isEmpty)
         #expect(voice.said.last?.text.contains("LEDFIT или Блог") == true)
-        model.voiceSession(didDelegate: "item_2", transcript: "Блог")
+        await model.answerVoice("Блог", delegationId: "item_2")
         #expect(model.orchestrator.latestTask(for: blog.id)?.instruction == "сделай меню")
     }
 
@@ -436,10 +436,10 @@ struct AppModelVoiceTests {
     @Test func voiceLossKeepsTasksAndTextWorking() async throws {
         let voice = SpyVoiceSession()
         let model = try makeModel(voice)
-        model.voiceSession(didDelegate: "item_1", transcript: "Синий, сделай меню")
+        await model.answerVoice("Синий, сделай меню", delegationId: "item_1")
         let id = try #require(model.orchestrator.latestTask(for: ledfit.id)?.id)
         voice.state = .error
-        model.handleCommand("Красный, сделай футер")
+        await model.handleCommand("Красный, сделай футер")
         #expect(await waitUntil { model.orchestrator.tasks[id]?.status == .completed })
         #expect(await waitUntil { model.orchestrator.latestTask(for: portfolio.id)?.status == .completed })
     }

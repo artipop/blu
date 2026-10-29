@@ -10,6 +10,8 @@ nonisolated enum WorkspacePreparation: Sendable, Equatable {
 /// Gives each task its own working copy and tidies it up when the task ends (D29).
 nonisolated protocol TaskWorkspaces: Sendable {
     func prepare(project: Project, taskId: UUID, instruction: String) async throws -> WorkspacePreparation
+    /// The next task continues in the same worktree: active again, counting changes from the current HEAD.
+    func resume(_ workspace: TaskWorkspace) async throws -> TaskWorkspace
     /// Called once when the task ends. Returns the updated workspace and a line for the task's history.
     func finish(_ workspace: TaskWorkspace, status: TaskStatus, instruction: String, taskId: UUID) async
         -> (TaskWorkspace, String?)
@@ -24,7 +26,8 @@ nonisolated struct GitError: Error, LocalizedError {
 
 /// `git worktree` per task: branch `blu/<project>-<task words>-<id>` from the current HEAD of the main folder,
 /// checked out under `~/Library/Application Support/VoiceBlobs/Worktrees`. A finished task's changes are
-/// committed on that branch; a task that changed nothing leaves nothing behind.
+/// committed on that branch. Later tasks of the project continue in the same worktree and agent session until
+/// the user removes it (D29).
 nonisolated struct GitWorktrees: TaskWorkspaces {
     var root: URL
     var git: GitRunner
@@ -97,12 +100,9 @@ nonisolated struct GitWorktrees: TaskWorkspaces {
         let commits = await commitCount(workspace)
 
         if !dirty, commits == 0 {
-            do {
-                workspace = try await remove(workspace)
-                return (workspace, "Изменений нет, рабочая копия и ветка \(workspace.branch) удалены")
-            } catch {
-                return (workspace, "Изменений нет, но рабочую копию удалить не удалось: \(error.localizedDescription)")
-            }
+            // Kept: the next task continues here, in the same agent session (e.g. answering the agent's question).
+            workspace.state = .unchanged
+            return (workspace, nil)
         }
         guard status == .completed else {
             return (workspace, "Рабочая копия оставлена как есть: \(worktree.path) (ветка \(workspace.branch))")
@@ -119,15 +119,28 @@ nonisolated struct GitWorktrees: TaskWorkspaces {
         return (workspace, "Изменения закоммичены в ветку \(workspace.branch)")
     }
 
+    func resume(_ workspace: TaskWorkspace) async throws -> TaskWorkspace {
+        guard FileManager.default.fileExists(atPath: workspace.worktreePath) else {
+            throw GitError(message: "Рабочая копия пропала: \(workspace.worktreePath)")
+        }
+        var workspace = workspace
+        workspace.baseCommit = try await git.output(["rev-parse", "HEAD"], in: workspace.worktreeURL)
+        workspace.state = .active
+        workspace.commit = nil
+        return workspace
+    }
+
     func remove(_ workspace: TaskWorkspace) async throws -> TaskWorkspace {
         var workspace = workspace
         let repository = URL(fileURLWithPath: workspace.repositoryPath, isDirectory: true)
         if FileManager.default.fileExists(atPath: workspace.worktreePath) {
-            let commits = await commitCount(workspace)
             _ = try await git.output(["worktree", "remove", "--force", workspace.worktreePath], in: repository)
-            if commits == 0 {
-                _ = try? await git.output(["branch", "-D", workspace.branch], in: repository)
-            }
+        }
+        // The branch goes only if none of its commits are its own (earlier tasks may have committed there).
+        let ref = "refs/heads/" + workspace.branch
+        if let own = try? await git.output(["rev-list", "--count", ref, "--not", "--exclude=\(workspace.branch)", "--branches"],
+                                           in: repository), own == "0" {
+            _ = try? await git.output(["branch", "-D", workspace.branch], in: repository)
         }
         _ = try? await git.output(["worktree", "prune"], in: repository)
         workspace.state = .removed

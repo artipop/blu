@@ -105,6 +105,21 @@ nonisolated enum AppDatabase {
                 ALTER TABLE "tasks" ADD COLUMN "workspace" TEXT
                 """).execute(db)
         }
+        migrator.registerMigration("v3 task conversations") { db in
+            try #sql("""
+                ALTER TABLE "tasks" ADD COLUMN "conversationID" TEXT
+                """).execute(db)
+            // Tasks that shared an agent session were one conversation; the rest stand alone.
+            try #sql("""
+                UPDATE "tasks" SET "conversationID" = (
+                  SELECT min(t2."id") FROM "tasks" AS t2
+                  WHERE t2."projectID" = "tasks"."projectID" AND t2."agentSessionID" = "tasks"."agentSessionID")
+                WHERE "agentSessionID" IS NOT NULL
+                """).execute(db)
+            try #sql("""
+                UPDATE "tasks" SET "conversationID" = "id" WHERE "conversationID" IS NULL
+                """).execute(db)
+        }
         if let target { try migrator.migrate(database, upTo: target) } else { try migrator.migrate(database) }
     }
 }
