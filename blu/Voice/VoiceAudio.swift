@@ -32,35 +32,57 @@ final class EngineVoiceAudio: VoiceAudio {
     /// Bumped on flush so completions of dropped buffers are ignored.
     private var generation = 0
     private var running = false
+    private var tapInstalled = false
 
     func start() throws {
         guard !running else { return }
+        do {
+            try startEngine()
+        } catch {
+            // Leave nothing half-built: a tap left on the input node crashes the next start.
+            teardown()
+            throw error
+        }
+        running = true
+    }
+
+    private func startEngine() throws {
         let input = engine.inputNode
         try input.setVoiceProcessingEnabled(true)
         // Don't make the user's music nearly silent while voice is on.
         input.voiceProcessingOtherAudioDuckingConfiguration =
             AVAudioVoiceProcessingOtherAudioDuckingConfiguration(enableAdvancedDucking: true, duckingLevel: .min)
+        let inFormat = input.outputFormat(forBus: 0)
+        // Voice processing needs both sides at the same sample rate. The main mixer defaults to 44.1 kHz
+        // while the built-in mic runs at 48 kHz, which fails with -10875: pin the mixer to the mic's rate.
+        let outChannels = max(engine.outputNode.outputFormat(forBus: 0).channelCount, 1)
+        if let mixFormat = AVAudioFormat(standardFormatWithSampleRate: inFormat.sampleRate, channels: outChannels) {
+            try engine.connectNode(engine.mainMixerNode, to: engine.outputNode, format: mixFormat)
+        }
         engine.attach(player)
         try engine.connectNode(player, to: engine.mainMixerNode, format: playFormat)
 
-        let inFormat = input.outputFormat(forBus: 0)
-        let capture = CaptureConverter(from: inFormat)
-        let sink = onInput
-        input.installTap(onBus: 0, bufferSize: AVAudioFrameCount(inFormat.sampleRate / 10), format: inFormat) { buffer, _ in
-            if let data = capture.convert(buffer), !data.isEmpty { sink?(data) }
-        }
+        input.installTap(onBus: 0, bufferSize: AVAudioFrameCount(inFormat.sampleRate / 10), format: inFormat,
+                         block: Self.tapBlock(capture: CaptureConverter(from: inFormat), sink: onInput))
+        tapInstalled = true
         engine.prepare()
         try engine.start()
         try player.playAudio()
-        running = true
     }
 
     func stop() {
         guard running else { return }
-        engine.inputNode.removeTap(onBus: 0)
+        teardown()
+    }
+
+    private func teardown() {
+        if tapInstalled {
+            engine.inputNode.removeTap(onBus: 0)
+            tapInstalled = false
+        }
         player.stop()
         engine.stop()
-        engine.detach(player)
+        if player.engine != nil { engine.detach(player) }
         try? engine.inputNode.setVoiceProcessingEnabled(false)
         running = false
         pending = 0
@@ -72,9 +94,8 @@ final class EngineVoiceAudio: VoiceAudio {
         pending += 1
         isPlaying = true
         let generation = generation
-        player.scheduleBuffer(buffer, completionCallbackType: .dataPlayedBack) { [weak self] _ in
-            Task { @MainActor in self?.played(generation) }
-        }
+        player.scheduleBuffer(buffer, completionCallbackType: .dataPlayedBack,
+                              completionHandler: Self.playedBlock(self, generation: generation))
         if !player.isPlaying { try? player.playAudio() }
     }
 
@@ -99,6 +120,23 @@ final class EngineVoiceAudio: VoiceAudio {
         }
     }
 
+    /// Built outside the main actor: the tap runs on an audio thread, and a main-actor closure would trap there.
+    nonisolated private static func tapBlock(capture: CaptureConverter,
+                                             sink: (@Sendable (Data) -> Void)?) -> AVAudioNodeTapBlock {
+        { @Sendable buffer, _ in
+            if let data = capture.convert(buffer), !data.isEmpty { sink?(data) }
+        }
+    }
+
+    /// Also called on an audio thread: hop to the main actor explicitly.
+    nonisolated private static func playedBlock(_ owner: EngineVoiceAudio,
+                                                generation: Int) -> AVAudioPlayerNodeCompletionHandler {
+        // The owner is main-actor isolated, so it is safe to carry over; the player drops the handler once called.
+        return { @Sendable _ in
+            Task { @MainActor in owner.played(generation) }
+        }
+    }
+
     /// PCM16 little-endian mono → float buffer for the player.
     nonisolated static func floatBuffer(_ pcm: Data, format: AVAudioFormat) -> AVAudioPCMBuffer? {
         let frames = pcm.count / 2
@@ -117,20 +155,30 @@ final class EngineVoiceAudio: VoiceAudio {
 }
 
 /// Converts microphone buffers (any rate, any channel count) to mono PCM16 at 24 kHz. Runs on the audio thread.
+///
+/// With voice processing on, a MacBook's input node delivers several channels (7 on macOS 27): the first one is
+/// the processed voice, the rest are raw mics and references. Downmixing them all would smear the echo
+/// cancellation away, so only the first channel is taken.
 nonisolated final class CaptureConverter: @unchecked Sendable {
     private let converter: AVAudioConverter?
+    private let monoFormat: AVAudioFormat?
     private let outFormat = AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: LiveProtocol.sampleRate,
                                           channels: 1, interleaved: true)!
 
     init(from format: AVAudioFormat) {
-        converter = AVAudioConverter(from: format, to: outFormat)
+        if format.channelCount > 1, format.commonFormat == .pcmFormatFloat32, !format.isInterleaved {
+            monoFormat = AVAudioFormat(standardFormatWithSampleRate: format.sampleRate, channels: 1)
+        } else {
+            monoFormat = nil
+        }
+        converter = AVAudioConverter(from: monoFormat ?? format, to: outFormat)
         converter?.downmix = true
     }
 
     func convert(_ buffer: AVAudioPCMBuffer) -> Data? {
-        guard let converter else { return nil }
-        let ratio = outFormat.sampleRate / buffer.format.sampleRate
-        let capacity = AVAudioFrameCount(Double(buffer.frameLength) * ratio) + 32
+        guard let converter, let source = firstChannel(of: buffer) else { return nil }
+        let ratio = outFormat.sampleRate / source.format.sampleRate
+        let capacity = AVAudioFrameCount(Double(source.frameLength) * ratio) + 32
         guard let out = AVAudioPCMBuffer(pcmFormat: outFormat, frameCapacity: capacity) else { return nil }
         var supplied = false
         var error: NSError?
@@ -141,10 +189,19 @@ nonisolated final class CaptureConverter: @unchecked Sendable {
             }
             supplied = true
             status.pointee = .haveData
-            return buffer
+            return source
         }
         guard error == nil, out.frameLength > 0 else { return nil }
         return Data(bytes: out.int16ChannelData![0], count: Int(out.frameLength) * 2)
+    }
+
+    private func firstChannel(of buffer: AVAudioPCMBuffer) -> AVAudioPCMBuffer? {
+        guard let monoFormat else { return buffer }
+        guard let channels = buffer.floatChannelData,
+              let mono = AVAudioPCMBuffer(pcmFormat: monoFormat, frameCapacity: buffer.frameLength) else { return nil }
+        mono.frameLength = buffer.frameLength
+        mono.floatChannelData![0].update(from: channels[0], count: Int(buffer.frameLength))
+        return mono
     }
 
     /// Whole file → wire format (used by the live test with a synthesized phrase).

@@ -1,6 +1,7 @@
 import AppKit
 import Foundation
 import Observation
+import os
 import SQLiteData
 
 /// One line of the conversation strip: what the user said and how the system answered.
@@ -407,6 +408,7 @@ extension AppModel: VoiceSessionDelegate {
             }
         }
         let reply = answers.isEmpty ? "Команда получена, но действий не нужно" : answers.joined(separator: ". ")
+        voiceLog.info("routed «\(text, privacy: .public)» → \(reply, privacy: .public)")
         voice.say(reply, delegationId: delegationId)
     }
 

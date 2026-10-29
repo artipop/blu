@@ -1,6 +1,10 @@
 import AVFoundation
 import Foundation
 import Observation
+import os
+
+/// `log stream --predicate 'subsystem == "org.deffun.blu"'` to watch the voice session.
+let voiceLog = Logger(subsystem: "org.deffun.blu", category: "voice")
 
 /// GPT-Live 1 with client delegation: the model holds the spoken conversation, the app does the work.
 ///
@@ -101,6 +105,7 @@ final class GPTLiveVoiceSession: VoiceSession {
         }
         wantsRunning = true
         unavailableReason = nil
+        voiceLog.info("start: mic mode \(self.micMode.rawValue, privacy: .public)")
         startAudio()
         guard wantsRunning else { return }
         await connect(apiKey: key)
@@ -132,6 +137,7 @@ final class GPTLiveVoiceSession: VoiceSession {
     }
 
     private func fail(_ reason: String) {
+        voiceLog.error("failed: \(reason, privacy: .public)")
         stop()
         unavailableReason = reason
         state = .error
@@ -159,8 +165,27 @@ final class GPTLiveVoiceSession: VoiceSession {
     private func forward(_ chunk: Data) async {
         guard sessionReady, let transport else { return }
         let open = micMode == .continuous || isTalkHeld
+        logLevel(chunk, open: open)
         let message = LiveProtocol.inputAudio(open ? chunk : Data(count: chunk.count))
         try? await transport.send(message)
+    }
+
+    @ObservationIgnored private var levelChunks = 0
+    @ObservationIgnored private var levelPeak: Int16 = 0
+
+    /// Every ~5 s: the loudest sample sent, so a dead or muted microphone shows up in the log.
+    private func logLevel(_ chunk: Data, open: Bool) {
+        chunk.withUnsafeBytes { raw in
+            for i in stride(from: 0, to: raw.count - 1, by: 2) {
+                let sample = Int16(littleEndian: raw.loadUnaligned(fromByteOffset: i, as: Int16.self))
+                levelPeak = max(levelPeak, sample == .min ? .max : abs(sample))
+            }
+        }
+        levelChunks += 1
+        guard levelChunks >= 50 else { return }
+        voiceLog.debug("mic peak \(Int(self.levelPeak) * 100 / Int(Int16.max))% (\(open ? "open" : "muted", privacy: .public))")
+        levelChunks = 0
+        levelPeak = 0
     }
 
     private func connect(apiKey: String) async {
@@ -199,6 +224,7 @@ final class GPTLiveVoiceSession: VoiceSession {
     }
 
     private func connectionLost(_ reason: String) {
+        voiceLog.error("connection lost: \(reason, privacy: .public)")
         sessionReady = false
         transport?.close()
         transport = nil
@@ -227,6 +253,7 @@ final class GPTLiveVoiceSession: VoiceSession {
         guard current == connection else { return }
         switch event {
         case .started:
+            voiceLog.info("session started")
             sessionReady = true
             reconnectAttempt = 0
             unavailableReason = nil
@@ -235,6 +262,7 @@ final class GPTLiveVoiceSession: VoiceSession {
             state = audio.isPlaying ? .speaking : .listening
 
         case .inputTranscript(let fragment):
+            voiceLog.info("heard: \(fragment.text, privacy: .public)")
             assembler.add(fragment)
             // The user talks over the model: stop local playback now, the model yields on its side.
             if audio.isPlaying {
@@ -243,6 +271,7 @@ final class GPTLiveVoiceSession: VoiceSession {
             }
 
         case .outputTranscript(let fragment):
+            voiceLog.debug("model: \(fragment.text, privacy: .public)")
             if let mutedUntil, mutedUntil > Date() { return }
             caption = (caption + fragment.text).suffix(240).trimmingCharacters(in: .whitespaces)
             scheduleCaptionClear()
@@ -254,12 +283,14 @@ final class GPTLiveVoiceSession: VoiceSession {
             if state.isActive { state = .speaking }
 
         case .delegationCreated(let id, let offsetMs):
+            voiceLog.info("delegation \(id, privacy: .public) at \(offsetMs) ms")
             knownDelegations.insert(id)
             let grace = transcriptGrace
             Task { [weak self] in
                 try? await Task.sleep(for: grace)
                 guard let self, current == self.connection else { return }
                 let transcript = self.assembler.take(before: offsetMs + 1)
+                voiceLog.info("delegated words: \(transcript, privacy: .public)")
                 self.delegate?.voiceSession(didDelegate: id, transcript: transcript)
             }
 
@@ -267,11 +298,13 @@ final class GPTLiveVoiceSession: VoiceSession {
             break
 
         case .error(let error):
+            voiceLog.error("server error \(error.code ?? "-", privacy: .public): \(error.message, privacy: .public)")
             // Rejected commands don't end the session; keep the latest message for the settings screen.
             unavailableReason = "GPT-Live: \(error.message)"
             if Self.isFatal(error) { fail("GPT-Live: \(error.message)") }
 
         case .closed(let reason):
+            voiceLog.info("session closed: \(reason ?? "-", privacy: .public)")
             sessionReady = false
             // Session expired or was closed by the server: start a fresh one if voice is still on.
             if wantsRunning { connectionLost(reason ?? "сессия закрыта") }
@@ -309,6 +342,7 @@ final class GPTLiveVoiceSession: VoiceSession {
 
     func say(_ text: String, delegationId: String?) {
         mutedUntil = nil
+        voiceLog.info("say: \(text, privacy: .public)")
         send(.commentary, text, delegationId: delegationId)
     }
 
