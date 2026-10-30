@@ -619,3 +619,12 @@ Everything else is English: the tests' phrases, the fake and scripted agents' an
 offline rule parser (`RuleCommandParser` and its lexicons) understands only English now. `TextNormalizer` drops all
 diacritics instead of folding one Russian letter. The user's real projects don't appear in the repository: tests,
 docs, the demo projects and the UI hint use the made-up `Pebble` and `Lantern` (as the scenarios do since D42).
+
+### D44. Development and release builds keep separate data
+The blu in /Applications is the one in daily use; the build from Xcode and the tests must never touch its data or
+interrupt its tasks. The Debug configuration is "blu dev" with the bundle identifier `org.deffun.blu.dev`, so macOS
+treats it as another app (its own defaults, microphone permission and, once signed with a container, CloudKit's
+Development environment). Everything else is derived from the bundle identifier in `AppIdentity`: the data folder
+(`Application Support/blu.dev`), the Keychain services (`org.deffun.blu.dev.openai`, `….mcp`) and the log subsystem.
+Release keeps `org.deffun.blu` and `Application Support/blu`. `scripts/install.sh` builds Release into
+/Applications. Tests run inside the Debug app, so they read the dev app's settings and model list.

@@ -4,7 +4,7 @@ import Observation
 import os
 import SQLiteData
 
-let commandLog = Logger(subsystem: "org.deffun.blu", category: "commands")
+let commandLog = Logger(subsystem: AppIdentity.logSubsystem, category: "commands")
 
 /// One line of the conversation strip: what the user said and how the system answered.
 nonisolated struct ConversationLine: Identifiable, Sendable, Hashable {

@@ -1,7 +1,7 @@
 import Foundation
 import SQLiteData
 
-/// The one SQLite file: `~/Library/Application Support/blu/blobs.sqlite`.
+/// The one SQLite file: `~/Library/Application Support/blu/blobs.sqlite` (`blu.dev/` for the Debug build, D44).
 /// Migrated forward only. Schema follows SQLiteData's CloudKit rules so sync is configuration, not a migration.
 nonisolated enum AppDatabase {
     private static var applicationSupport: URL {
@@ -9,7 +9,7 @@ nonisolated enum AppDatabase {
     }
 
     /// The app's data folder: the database and the task worktrees.
-    static var directory: URL { applicationSupport.appendingPathComponent("blu", isDirectory: true) }
+    static var directory: URL { applicationSupport.appendingPathComponent(AppIdentity.dataFolderName, isDirectory: true) }
     static var url: URL { directory.appendingPathComponent("blobs.sqlite") }
 
     static func open(at url: URL = url) throws -> any DatabaseWriter {

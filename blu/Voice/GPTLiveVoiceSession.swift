@@ -3,8 +3,8 @@ import Foundation
 import Observation
 import os
 
-/// `log stream --predicate 'subsystem == "org.deffun.blu"'` to watch the voice session.
-let voiceLog = Logger(subsystem: "org.deffun.blu", category: "voice")
+/// `log stream --predicate 'subsystem BEGINSWITH "org.deffun.blu"'` to watch the voice session.
+let voiceLog = Logger(subsystem: AppIdentity.logSubsystem, category: "voice")
 
 /// GPT-Live 1 with client delegation: the model holds the spoken conversation, the app does the work.
 ///

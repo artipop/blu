@@ -2,7 +2,7 @@ import Foundation
 import Observation
 import os
 
-let modelsLog = Logger(subsystem: "org.deffun.blu", category: "models")
+let modelsLog = Logger(subsystem: AppIdentity.logSubsystem, category: "models")
 
 /// What a model is picked for (D40). Each role needs one capability from the model.
 nonisolated enum ModelRole: String, CaseIterable, Sendable {

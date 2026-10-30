@@ -83,8 +83,8 @@ the language you speak, and a task for an agent is written in the language of th
     blob's place on the screen;
 - If a name, color or place fits several projects, the app asks back and never picks one itself. You can answer with
   a place too: "the right one".
-- Commands are parsed by an OpenAI language model (the same key as the voice; the model is set with
-  `defaults write org.deffun.blu commandModel gpt-4.1-mini`), so any wording and grammatical case works. Without a
+- Commands are parsed by an OpenAI language model (the same key as the voice; the model is picked in
+  Settings ▸ Models, D40), so any wording and grammatical case works. Without a
   key or network, commands don't run (D32).
 - A click on a blob expands it; the context menu edits, cancels or deletes.
 
@@ -161,7 +161,8 @@ Text / voice (GPT-Live) → ProjectRouter → CommandInterpreter → TaskOrchest
 | `blu/UI`, `blu/Shaders` | the blob space, one shader for the whole canvas, the result panel, the project editor |
 | `bluTests` | tests of routing, intents, states, storage, the orchestrator; the ACP adapter against a fake agent in Python; live tests (off by default) |
 
-Data lives in `~/Library/Application Support/blu/blobs.sqlite`. Audio is never saved. CloudKit sync (the `projects` table) turns on only if the app is
+Data lives in `~/Library/Application Support/blu/blobs.sqlite`; the Debug build is a separate app, "blu dev", with
+`blu.dev/` and its own Keychain items, and `scripts/install.sh` puts the Release build into /Applications (D44). Audio is never saved. CloudKit sync (the `projects` table) turns on only if the app is
 signed with an iCloud container (D5, D6).
 
 All architecture decisions are in [docs/DECISIONS.md](docs/DECISIONS.md).

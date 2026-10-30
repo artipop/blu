@@ -1,7 +1,7 @@
 import Foundation
 import os
 
-nonisolated let promptLog = Logger(subsystem: "org.deffun.blu", category: "prompts")
+nonisolated let promptLog = Logger(subsystem: AppIdentity.logSubsystem, category: "prompts")
 
 /// The two prompts a person may edit (D38): the rules of command parsing and of the voice dispatcher.
 ///

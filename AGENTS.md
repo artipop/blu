@@ -27,9 +27,17 @@ code or prompts may assume a particular project, phrase, service or stack.
 
 ```sh
 open blu.xcodeproj                       # first time: ⌘B → "Trust & Enable" for the pointfree package macros
-xcodebuild build -scheme blu -destination 'platform=macOS'
-scripts/test.sh [profile]                # test profiles, see below
+xcodebuild build -scheme blu -destination 'platform=macOS'   # Debug = "blu dev"
+scripts/test.sh [profile]                # test profiles, see below; they run in the dev app
+scripts/install.sh                       # Release "blu" into /Applications (refuses while its tasks run)
 ```
+
+**Two apps, separate data (D44).** Debug is "blu dev" (`org.deffun.blu.dev`): its own data folder
+(`Application Support/blu.dev`), Keychain items (`org.deffun.blu.dev.openai`, `….mcp`), defaults and log subsystem.
+Release is "blu" (`org.deffun.blu`, `Application Support/blu`) — the one Artem uses every day from /Applications.
+Develop, run and test only the dev app; never touch the release app's data. Names come from `AppIdentity`, never
+hardcode a bundle identifier, folder or Keychain service. When another session holds the default DerivedData, build
+with `-derivedDataPath build` (`build/` is ignored).
 
 The project uses the new JSON project format (`blu.xcodeproj/project.xcproj`); `blu/` and `bluTests/` are
 synchronized folders — a new file joins its target without editing the project.
@@ -63,7 +71,7 @@ parsing context: `scripts/test.sh record`, then `scripts/test.sh scenarios`.
 
 A step marked `known` is a known issue: the run stays green and reports it; when it gets fixed, the replay fails with
 "Known issue was not recorded" — drop the mark. Real phrases for new scenarios come from the app log
-(`log show --predicate 'subsystem == "org.deffun.blu"' --info`, lines `delegated words:` / `parsed «…» → …`; skip
+(`log show --predicate 'subsystem == "org.deffun.blu"' --info` — the release app, where real sessions happen, lines `delegated words:` / `parsed «…» → …`; skip
 processes of test runs).
 
 ### Evals (`evals/`, `bluTests/Evals`)
@@ -95,9 +103,9 @@ baseline (`--accept`) with the change. Details in `evals/README.md` (D41).
 - **Several agent sessions may edit this working tree at once.** Commit only your own changes: check `git status`,
   stage your files or hunks (`git apply --cached` with a filtered diff), never commit or revert other edits.
   Commit only when the user asks; the working branch is not `main`.
-- **Restarting the app interrupts running tasks** (they become "interrupted by restart"). Before restarting the
-  dev build, check `sqlite3 ~/Library/Application\ Support/blu/blobs.sqlite "select status from tasks where
-  status in ('running','needsApproval','queued')"` and ask the user if anything runs.
+- **Restarting an app interrupts its running tasks** (they become "interrupted by restart"). Restart the dev app
+  freely. Never quit or replace the release app (`scripts/install.sh` included) without asking; it checks
+  `~/Library/Application\ Support/blu/blobs.sqlite` for tasks in `running`, `needsApproval`, `queued`.
 - **No users yet but Artem: no compatibility with old data.** A rename, a moved folder or a changed format needs no
   migration code, legacy paths or fallbacks — move or drop the local data by hand (quit the app first) and keep the code
   clean. Database migrations stay forward-only as they are; things to clean up before other users come (squashing
@@ -132,13 +140,13 @@ Key facts:
   no natural-language instructions to a model live in code. User edits live in the `prompts` table (synced);
   `BLU_PROMPTS_DIR` points the built-in texts at a folder on disk for development and evals.
 - **MCP per project (D35):** `ProjectSettings.mcpServers` go to the agent in `session/new`/`session/load`; secret
-  values are in the Keychain (`org.deffun.blu.mcp`, account `<project>/<server>/<NAME>`), never in synced settings.
+  values are in the Keychain (`<bundle id>.mcp`, account `<project>/<server>/<NAME>`), never in synced settings.
 - **Approval rules (D36):** "always allow similar" / a whole MCP server / everything, stored per project; covered
   requests are approved by the orchestrator without asking.
-- **Storage:** `~/Library/Application Support/blu/` (`blobs.sqlite`, `Worktrees/`); projects and prompts sync through CloudKit
+- **Storage:** `~/Library/Application Support/blu/` (dev: `blu.dev/`; `blobs.sqlite`, `Worktrees/`, `models.json`); projects and prompts sync through CloudKit
   when the app is signed with a container; folders, tasks and paths are local. The OpenAI key is in the Keychain
-  (`org.deffun.blu.openai`).
-- **Logs:** subsystem `org.deffun.blu`, categories `voice`, `commands`, `prompts`, `models`.
+  (`<bundle id>.openai`).
+- **Logs:** subsystem = the bundle identifier (`org.deffun.blu`, `org.deffun.blu.dev`; `BEGINSWITH "org.deffun.blu"` for both), categories `voice`, `commands`, `prompts`, `models`.
 
 ## Related repositories
 

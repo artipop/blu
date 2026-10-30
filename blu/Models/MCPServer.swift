@@ -86,7 +86,7 @@ nonisolated protocol MCPSecrets: Sendable {
 }
 
 nonisolated final class KeychainMCPSecrets: MCPSecrets, @unchecked Sendable {
-    static let service = "org.deffun.blu.mcp"
+    static let service = AppIdentity.keychainService("mcp")
     /// One cache for the agents and the project editor.
     static let shared = KeychainMCPSecrets()
 
@@ -99,7 +99,7 @@ nonisolated final class KeychainMCPSecrets: MCPSecrets, @unchecked Sendable {
     private var cache: [String: String?] = [:]
 
     private func store(_ account: String, label: String? = nil) -> KeychainSecretStore {
-        KeychainSecretStore(service: Self.service, account: account, label: label ?? "blu — MCP \(account)")
+        KeychainSecretStore(service: Self.service, account: account, label: label ?? "\(AppIdentity.displayName) — MCP \(account)")
     }
 
     func value(project: UUID, server: String, name: String) -> String? {

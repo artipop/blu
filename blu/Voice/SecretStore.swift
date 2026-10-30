@@ -12,9 +12,9 @@ nonisolated protocol SecretStore: Sendable {
 
 /// Generic password in the login Keychain.
 nonisolated struct KeychainSecretStore: SecretStore {
-    var service = "org.deffun.blu.openai"
+    var service = AppIdentity.keychainService("openai")
     var account = "api-key"
-    var label = "blu — OpenAI API key"
+    var label = "\(AppIdentity.displayName) — OpenAI API key"
 
     private var query: [String: Any] {
         [kSecClass as String: kSecClassGenericPassword,
