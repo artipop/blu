@@ -62,10 +62,11 @@ if [[ "$profile" != fast && "$profile" != scenarios && -z "${OPENAI_API_KEY:-}" 
 fi
 
 # English UI whatever the system language: tests check the app's own words in the source language.
+# No coverage: nothing uses it, and an instrumented app leaves default.profraw wherever it is started.
 started="$(mktemp)"
 code=0
 env "${envs[@]}" xcodebuild -project blu.xcodeproj -scheme blu -destination 'platform=macOS' -testLanguage en -testRegion US \
-  test "${only[@]}" "$@" 2>&1 \
+  -enableCodeCoverage NO test "${only[@]}" "$@" 2>&1 \
   | grep -vE "remoteObjectProxy|Process Instance Registry" || code=$?
 
 # The eval's report, if this run wrote one (a regression fails the run, the report says which).

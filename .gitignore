@@ -8,3 +8,6 @@ DerivedData/
 
 # Eval runs (evals/README.md): local; the baseline is committed
 evals/runs/
+
+# Coverage counters an instrumented build leaves in the working directory
+*.profraw
