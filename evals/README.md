@@ -13,7 +13,7 @@ code or prompts to tests").
 scripts/test.sh eval                                   # the default model, the built-in prompt, 5 runs
 scripts/test.sh eval --runs 10 --models gpt-a,gpt-b    # two models; the first is the reference
 scripts/test.sh eval --prompts builtin,evals/prompts/shorter-rules
-scripts/test.sh eval --scenarios kaiten-tasks --runs 3
+scripts/test.sh eval --scenarios my-issues,my-issues-en --runs 3
 scripts/test.sh eval --accept                          # the run becomes the baseline
 ```
 

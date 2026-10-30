@@ -1,0 +1,15 @@
+{
+  "entries" : [
+    {
+      "response" : "{\"command\":\"Посмотри, какие задачи назначены на меня.\",\"conversation\":\"new\",\"new_blob_name\":null,\"question\":null,\"intent\":\"instruct\",\"project_ids\":[\"p2\"]}",
+      "utterance" : "Пебл, посмотри, какие задачи есть на мне"
+    },
+    {
+      "response" : "{\"command\":\"Посмотри, какие задачи назначены на меня в спринте 42.\",\"conversation\":\"continue\",\"new_blob_name\":null,\"question\":null,\"intent\":\"instruct\",\"project_ids\":[\"p2\"]}",
+      "utterance" : "Те, что в спринте 42"
+    }
+  ],
+  "model" : "gpt-6.1-terra",
+  "recordedAt" : "2026-10-30T03:57:32Z",
+  "scenario" : "my-issues"
+}

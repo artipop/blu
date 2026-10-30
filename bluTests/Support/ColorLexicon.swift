@@ -29,3 +29,34 @@ nonisolated enum ColorLexicon {
         return false
     }
 }
+
+/// Only for the offline rule parser of the tests: the app understands colors through the model (AGENTS.md).
+nonisolated extension BlobColor {
+    /// Russian adjective stems (after "ё" → "е" normalization). Combined with adjective endings.
+    var russianStems: [String] {
+        switch self {
+        case .blue: ["син"]
+        case .red: ["красн"]
+        case .green: ["зелен"]
+        case .yellow: ["желт"]
+        case .orange: ["оранжев"]
+        case .purple: ["фиолетов", "сиренев"]
+        case .pink: ["розов"]
+        case .cyan: ["голуб", "бирюзов"]
+        }
+    }
+
+    /// Whole English words.
+    var englishWords: [String] {
+        switch self {
+        case .blue: ["blue"]
+        case .red: ["red"]
+        case .green: ["green"]
+        case .yellow: ["yellow"]
+        case .orange: ["orange"]
+        case .purple: ["purple", "violet"]
+        case .pink: ["pink"]
+        case .cyan: ["cyan", "teal"]
+        }
+    }
+}

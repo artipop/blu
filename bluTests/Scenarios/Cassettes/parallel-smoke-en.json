@@ -1,0 +1,15 @@
+{
+  "entries" : [
+    {
+      "response" : "{\"command\":\"Create a file named alpha.txt containing the word alpha.\",\"conversation\":\"new\",\"new_blob_name\":null,\"question\":null,\"intent\":\"instruct\",\"project_ids\":[\"p2\"]}",
+      "utterance" : "pebble, create a file alpha.txt with the word alpha"
+    },
+    {
+      "response" : "{\"command\":\"Create a file named beta.txt containing the word beta.\",\"conversation\":\"new\",\"new_blob_name\":null,\"question\":null,\"intent\":\"instruct\",\"project_ids\":[\"p2\"]}",
+      "utterance" : "pebble, in parallel and separately from that: create a file beta.txt with the word beta"
+    }
+  ],
+  "model" : "gpt-6.1-terra",
+  "recordedAt" : "2026-10-30T03:58:14Z",
+  "scenario" : "parallel-smoke-en"
+}

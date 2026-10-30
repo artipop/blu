@@ -1,0 +1,23 @@
+{
+  "entries" : [
+    {
+      "response" : "{\"command\":\"Обнови версии Vite.\",\"conversation\":\"new\",\"new_blob_name\":null,\"question\":null,\"intent\":\"instruct\",\"project_ids\":[\"p2\"]}",
+      "utterance" : "Пебл, создай новую задачу в новой сессии и обнови версии вайт"
+    },
+    {
+      "response" : "{\"command\":\"Как продвигаются задачи?\",\"conversation\":\"continue\",\"new_blob_name\":null,\"question\":null,\"intent\":\"status\",\"project_ids\":[\"p2\"]}",
+      "utterance" : "Как там наши задачи двигаются?"
+    },
+    {
+      "response" : "{\"command\":\"Посмотри, какие задачи есть в спринте 42.\",\"conversation\":\"new\",\"new_blob_name\":null,\"question\":null,\"intent\":\"instruct\",\"project_ids\":[\"p2\"]}",
+      "utterance" : "А пока посмотри, какие задачи есть в спринте 42"
+    },
+    {
+      "response" : "{\"command\":\"Это выполняется в соседней сессии, параллельно?\",\"conversation\":\"continue\",\"new_blob_name\":null,\"question\":null,\"intent\":\"status\",\"project_ids\":[\"p2\"]}",
+      "utterance" : "Это идёт в соседней сессии, параллельно?"
+    }
+  ],
+  "model" : "gpt-6.1-terra",
+  "recordedAt" : "2026-10-30T03:57:46Z",
+  "scenario" : "vite-and-sprint-in-parallel"
+}

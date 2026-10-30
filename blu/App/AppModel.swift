@@ -396,9 +396,9 @@ final class AppModel {
                                              id: $0.id, title: $0.title,
                                              status: $0.latest?.status.rawValue ?? "",
                                              running: $0.active != nil,
-                                             agentQuestion: $0.latest.flatMap(Self.agentQuestion))
+                                             agentAnswer: $0.latest.flatMap(Self.agentAnswer))
                                      },
-                                     agentQuestion: task.flatMap(Self.agentQuestion))
+                                     agentAnswer: task.flatMap(Self.agentAnswer))
         }
         let last = context.flatMap { ctx -> (id: UUID, secondsAgo: Int)? in
             let ago = Int(now.timeIntervalSince(ctx.at))
@@ -416,11 +416,12 @@ final class AppModel {
                             recent: recent, userLanguage: VoiceLanguage.current(defaults))
     }
 
-    /// The end of a finished task's answer when the agent asked the user something.
-    static func agentQuestion(_ task: AgentTask) -> String? {
-        guard task.status == .completed, let summary = task.resultSummary, summary.contains("?") else { return nil }
-        let tail = summary.count > 400 ? "…" + summary.suffix(400) : summary
-        return VoicePrompt.speakable(String(tail), limit: 400)
+    /// A finished task's answer for the parser: whether it asks the user something is the model's call (the rules),
+    /// never the code's — no looking for "?" (AGENTS.md).
+    static func agentAnswer(_ task: AgentTask) -> String? {
+        guard task.status == .completed, let summary = task.resultSummary else { return nil }
+        let text = VoicePrompt.speakableEnds(summary, limit: 400)
+        return text.isEmpty ? nil : text
     }
 
     /// The waiting command as data for the parser (D38): English, never localized.
@@ -612,9 +613,8 @@ final class AppModel {
             }
             switch kind {
             case .taskCompleted:
-                if let question = Self.agentQuestion(task) {
-                    event.agentQuestion = question
-                } else if let summary = task.resultSummary.map({ VoicePrompt.speakable($0) }), !summary.isEmpty {
+                // The voice judges from the summary whether the agent is waiting for an answer (voice.md).
+                if let summary = task.resultSummary.map({ VoicePrompt.speakableEnds($0, limit: 600) }), !summary.isEmpty {
                     event.summary = summary
                 }
             case .taskFailed:

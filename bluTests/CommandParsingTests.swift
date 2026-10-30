@@ -14,8 +14,8 @@ struct CommandParsingTests {
             .init(id: loga, name: "логарифм", aliases: [], color: .cyan, position: CGPoint(x: 0.85, y: 0.7),
                   lastTask: "обнови версию", lastTaskStatus: "готово",
                   conversations: [.init(id: versionConversation, title: "обнови версию", status: "готово", running: false,
-                                        agentQuestion: "Что имелось в виду? 1. тег")],
-                  agentQuestion: "Что имелось в виду? 1. тег"),
+                                        agentAnswer: "Что имелось в виду? 1. тег")],
+                  agentAnswer: "Что имелось в виду? 1. тег"),
         ], lastAddressed: (loga, 40), clarification: nil, recent: [.init(speaker: "user", text: "логарифм, обнови версию")], userLanguage: "ru-RU")
     }
 
@@ -51,7 +51,7 @@ struct CommandParsingTests {
         #expect((projects[1]["place"] as? [String: Any])?["outermost"] as? [String] == ["bottommost"])
         let conversation = try #require((projects[1]["conversations"] as? [[String: Any]])?.first)
         #expect(conversation["id"] as? String == "c1")
-        #expect(conversation["agent_question"] as? String == "Что имелось в виду? 1. тег")
+        #expect(conversation["agent_answer"] as? String == "Что имелось в виду? 1. тег")
         #expect((context["last_addressed"] as? [String: Any])?["seconds_ago"] as? Int == 40)
         #expect((context["recent"] as? [[String: String]])?.first?["text"] == "логарифм, обнови версию")
     }

@@ -2,14 +2,14 @@
   "entries" : [
     {
       "response" : "{\"command\":\"Создай файл alpha.txt со словом «альфа».\",\"conversation\":\"new\",\"new_blob_name\":null,\"question\":null,\"intent\":\"instruct\",\"project_ids\":[\"p2\"]}",
-      "utterance" : "логарифм, создай файл alpha.txt со словом альфа"
+      "utterance" : "пебл, создай файл alpha.txt со словом альфа"
     },
     {
       "response" : "{\"command\":\"Создай файл beta.txt со словом «бета».\",\"conversation\":\"new\",\"new_blob_name\":null,\"question\":null,\"intent\":\"instruct\",\"project_ids\":[\"p2\"]}",
-      "utterance" : "логарифм, параллельно и отдельно от этого: создай файл beta.txt со словом бета"
+      "utterance" : "пебл, параллельно и отдельно от этого: создай файл beta.txt со словом бета"
     }
   ],
   "model" : "gpt-6.1-terra",
-  "recordedAt" : "2026-10-30T03:33:11Z",
+  "recordedAt" : "2026-10-30T03:58:10Z",
   "scenario" : "parallel-smoke"
 }

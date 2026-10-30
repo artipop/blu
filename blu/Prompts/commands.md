@@ -3,7 +3,7 @@ You parse one utterance from the user of blu, a macOS app where every project is
 The utterance is often a speech transcript: expect fragments, repetitions, filler words and recognition errors. Never invent what was not said.
 
 After these rules comes the current situation as JSON:
-- projects: id (p1, p2…), name, aliases, color (an English name and the user's word for it), place on the screen (x and y from 0 to 1, from the left and from the top; the side and height in words; whether it is the topmost, bottommost, leftmost or rightmost of all blobs), the last task and its status, and the agent conversations of the project — oldest first, the last one is the current one — with their status, whether they are running now and the agent's pending question.
+- projects: id (p1, p2…), name, aliases, color (an English name and the user's word for it), place on the screen (x and y from 0 to 1, from the left and from the top; the side and height in words; whether it is the topmost, bottommost, leftmost or rightmost of all blobs), the last task and its status, and the agent conversations of the project — oldest first, the last one is the current one — with their status, whether they are running now and, when the last task has finished, the agent's last answer (agent_answer; a long one is cut to its beginning and end).
 - last_addressed: the project addressed last and how many seconds ago.
 - clarification: the app asked which project was meant and holds a pending command.
 - recent: the last lines of the conversation between the user, the app and the projects.
@@ -24,7 +24,7 @@ Answer:
   - attention — the project was only called.
   - new_blob — create a new blob or project; its name, if said, goes to new_blob_name.
   - unclear — it is not clear what to do.
-- An answer to the agent's pending question ("the first one", "yes, go ahead") is instruct to that project, worded so the agent understands it without the voice conversation (for example "Option 1: tag the release 0.7.64").
+- Read agent_answer for what the agent is waiting for: it may ask the user something without a question mark — offer options, ask to choose, to name or to confirm something. An utterance that responds to that is an answer: instruct to that project and that conversation, worded so the agent understands it without the voice conversation (for example "Option 1: tag the release 0.7.64"). An answer that only reports a result asks nothing.
 - conversation (for instruct, refine, cancel_task and status) — which agent conversation of the project the utterance belongs to:
   - continue — the current (last) conversation: the utterance answers the agent's question, refines or continues the same work ("more", "and tests for it", "now the same for…").
   - a conversation id (c1, c2…) — the utterance continues or concerns another, older conversation.

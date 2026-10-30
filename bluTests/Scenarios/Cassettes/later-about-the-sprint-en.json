@@ -1,0 +1,19 @@
+{
+  "entries" : [
+    {
+      "response" : "{\"command\":\"Update the Vite versions.\",\"conversation\":\"new\",\"new_blob_name\":null,\"question\":null,\"intent\":\"instruct\",\"project_ids\":[\"p2\"]}",
+      "utterance" : "Pebble, update the Vite versions"
+    },
+    {
+      "response" : "{\"command\":\"Show the issues in sprint 42.\",\"conversation\":\"new\",\"new_blob_name\":null,\"question\":null,\"intent\":\"instruct\",\"project_ids\":[\"p2\"]}",
+      "utterance" : "Pebble, separately: show the issues in sprint 42"
+    },
+    {
+      "response" : "{\"command\":\"Show the sprint 42 issues by assignee.\",\"conversation\":\"continue\",\"new_blob_name\":null,\"question\":null,\"intent\":\"instruct\",\"project_ids\":[\"p2\"]}",
+      "utterance" : "Cyan, show the sprint 42 issues by assignee"
+    }
+  ],
+  "model" : "gpt-6.1-terra",
+  "recordedAt" : "2026-10-30T03:58:07Z",
+  "scenario" : "later-about-the-sprint-en"
+}

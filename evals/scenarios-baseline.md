@@ -1,42 +1,55 @@
-# Eval: scenarios — 2026-10-30T03:35:10Z
+# Eval: scenarios — 2026-10-30T03:58:52Z
 
-10 runs per scenario. Pass = every check of the step passed. Known steps count too. [low–high] is the 95% interval of the pass rate.
+5 runs per scenario. Pass = every check of the step passed. Known steps count too. [low–high] is the 95% interval of the pass rate.
 
 ## Summary
 
 | config | prompt | pass | without known | known | checks failing | provider errors | latency p50 / p90 | tokens in (cached) / out | cost |
 |---|---|---|---|---|---|---|---|---|---|
-| gpt-6.1-terra | builtin `77083a26` | 99% [95–100] (148/150) | 99% | — | has “vite” ×2 | 0 | 1903 / 2593 ms | 242270 (238508) / 9851 | $0.065 |
+| gpt-6.1-terra | builtin `c1900e99` | 99% [96–100] (129/130) | 99% | — | has “vite” ×1 | 0 | 1825 / 2330 ms | 214450 (193204) / 7228 | $0.067 |
 
 ## Changes
 
-- **gpt-6.1-terra · builtin** vs baseline gpt-6.1-terra · builtin `77083a26`: 89% → 99% (+9.3 pp)
-  - better: `kaiten-tasks#2` «Те, что на доске спринты 2026» 0% → 100%
-  - better: `kaiten-tasks#0` «Логарифм, посмотри, какие задачи есть на мне» 60% → 100%
-- **gpt-6.1-terra · builtin** vs previous run gpt-6.1-terra · builtin `77083a26`: 89% → 99% (+9.3 pp)
-  - better: `kaiten-tasks#2` «Те, что на доске спринты 2026» 0% → 100%
-  - better: `kaiten-tasks#0` «Логарифм, посмотри, какие задачи есть на мне» 60% → 100%
+- **gpt-6.1-terra · builtin** vs baseline gpt-6.1-terra · builtin `77083a26`: 98% → 99% (+0.8 pp)
+  - better: `later-about-the-sprint#0` «Пебл, обнови версии вайт» 80% → 100%
+  - better: `later-about-the-sprint#4` «Голубой, покажи задачи спринта 42 по исполнителям» 80% → 100%
+  - worse: `vite-and-sprint-in-parallel#0` «Пебл, создай новую задачу в новой сессии и обнови версии вайт» 100% → 80%
+- **gpt-6.1-terra · builtin** vs previous run gpt-6.1-terra · builtin `77083a26`: 98% → 99% (+0.8 pp)
+  - better: `later-about-the-sprint#0` «Пебл, обнови версии вайт» 80% → 100%
+  - better: `later-about-the-sprint#4` «Голубой, покажи задачи спринта 42 по исполнителям» 80% → 100%
+  - worse: `vite-and-sprint-in-parallel#0` «Пебл, создай новую задачу в новой сессии и обнови версии вайт» 100% → 80%
 
 ## Steps: gpt-6.1-terra · builtin
 
 | step | phrase | pass | failing checks | latency p50 / p90 | cost / step |
 |---|---|---|---|---|---|
-| `kaiten-tasks#0` | Логарифм, посмотри, какие задачи есть на мне | 100% (10/10) | — | 2001 / 3046 ms | $0.00037 |
-| `kaiten-tasks#2` | Те, что на доске спринты 2026 | 100% (10/10) | — | 2322 / 2982 ms | $0.00085 |
-| `vite-and-board-in-parallel#0` | Логарифм, создай новую задачу в новой сессии и обнови версии вайт | 80% (8/10) | has “vite” ×2 | 2120 / 2886 ms | $0.00050 |
-| `vite-and-board-in-parallel#1` | Как там наши задачи двигаются? | 100% (10/10) | — | 1745 / 2042 ms | $0.00033 |
-| `vite-and-board-in-parallel#2` | А пока посмотри, какие карточки есть на доске 2026 | 100% (10/10) | — | 1836 / 1883 ms | $0.00038 |
-| `vite-and-board-in-parallel#3` | Это идёт в соседней сессии, параллельно? | 100% (10/10) | — | 2416 / 2921 ms | $0.00060 |
-| `later-about-sprints#0` | Логарифм, обнови версии вайт | 100% (10/10) | — | 2358 / 2793 ms | $0.00055 |
-| `later-about-sprints#1` | Логарифм, отдельно: покажи карточки на доске спринты 2026 | 100% (10/10) | — | 1771 / 2218 ms | $0.00038 |
-| `later-about-sprints#4` | Голубой, покажи карточки по спринтам 2026 года | 100% (10/10) | — | 2098 / 2198 ms | $0.00048 |
-| `parallel-smoke#0` | логарифм, создай файл alpha.txt со словом альфа | 100% (10/10) | — | 1692 / 1799 ms | $0.00033 |
-| `parallel-smoke#1` | логарифм, параллельно и отдельно от этого: создай файл beta.txt со словом бета | 100% (10/10) | — | 1683 / 1869 ms | $0.00034 |
-| `english-basics#0` | Cyan, update the Vite version | 100% (10/10) | — | 1623 / 1798 ms | $0.00029 |
-| `english-basics#1` | How is it going? | 100% (10/10) | — | 1833 / 2200 ms | $0.00038 |
-| `english-basics#2` | Leadheat, separately: add a section about running the tests to the README | 100% (10/10) | — | 1746 / 2162 ms | $0.00033 |
-| `english-basics#3` | Blue, cancel that | 100% (10/10) | — | 1896 / 2404 ms | $0.00039 |
+| `my-issues#0` | Пебл, посмотри, какие задачи есть на мне | 100% (5/5) | — | 2878 / 3355 ms | $0.00040 |
+| `my-issues#2` | Те, что в спринте 42 | 100% (5/5) | — | 1847 / 2139 ms | $0.00073 |
+| `my-issues-en#0` | Pebble, check which issues are assigned to me | 100% (5/5) | — | 1679 / 2076 ms | $0.00030 |
+| `my-issues-en#2` | The ones in sprint 42 | 100% (5/5) | — | 1957 / 2039 ms | $0.00039 |
+| `vite-and-sprint-in-parallel#0` | Пебл, создай новую задачу в новой сессии и обнови версии вайт | 80% (4/5) | has “vite” ×1 | 2187 / 2624 ms | $0.00051 |
+| `vite-and-sprint-in-parallel#1` | Как там наши задачи двигаются? | 100% (5/5) | — | 1988 / 2066 ms | $0.00071 |
+| `vite-and-sprint-in-parallel#2` | А пока посмотри, какие задачи есть в спринте 42 | 100% (5/5) | — | 1710 / 2145 ms | $0.00070 |
+| `vite-and-sprint-in-parallel#3` | Это идёт в соседней сессии, параллельно? | 100% (5/5) | — | 2410 / 2563 ms | $0.00088 |
+| `vite-and-sprint-in-parallel-en#0` | Pebble, create a new task in a new session and update the Vite versions | 100% (5/5) | — | 1703 / 1836 ms | $0.00029 |
+| `vite-and-sprint-in-parallel-en#1` | How are our tasks coming along? | 100% (5/5) | — | 1798 / 2262 ms | $0.00067 |
+| `vite-and-sprint-in-parallel-en#2` | Meanwhile, check which issues are in sprint 42 | 100% (5/5) | — | 1663 / 1854 ms | $0.00064 |
+| `vite-and-sprint-in-parallel-en#3` | Is that running in a separate session, in parallel? | 100% (5/5) | — | 2233 / 3076 ms | $0.00081 |
+| `later-about-the-sprint#0` | Пебл, обнови версии вайт | 100% (5/5) | — | 2217 / 2635 ms | $0.00052 |
+| `later-about-the-sprint#1` | Пебл, отдельно: покажи задачи в спринте 42 | 100% (5/5) | — | 1643 / 1945 ms | $0.00033 |
+| `later-about-the-sprint#4` | Голубой, покажи задачи спринта 42 по исполнителям | 100% (5/5) | — | 1842 / 1902 ms | $0.00035 |
+| `later-about-the-sprint-en#0` | Pebble, update the Vite versions | 100% (5/5) | — | 1641 / 1869 ms | $0.00029 |
+| `later-about-the-sprint-en#1` | Pebble, separately: show the issues in sprint 42 | 100% (5/5) | — | 1721 / 2045 ms | $0.00062 |
+| `later-about-the-sprint-en#4` | Cyan, show the sprint 42 issues by assignee | 100% (5/5) | — | 1718 / 1946 ms | $0.00069 |
+| `parallel-smoke#0` | пебл, создай файл alpha.txt со словом альфа | 100% (5/5) | — | 1690 / 1847 ms | $0.00035 |
+| `parallel-smoke#1` | пебл, параллельно и отдельно от этого: создай файл beta.txt со словом бета | 100% (5/5) | — | 1751 / 1960 ms | $0.00034 |
+| `parallel-smoke-en#0` | pebble, create a file alpha.txt with the word alpha | 100% (5/5) | — | 1796 / 2307 ms | $0.00032 |
+| `parallel-smoke-en#1` | pebble, in parallel and separately from that: create a file beta.txt with the word beta | 100% (5/5) | — | 1742 / 1886 ms | $0.00033 |
+| `english-basics#0` | Cyan, update the Vite version | 100% (5/5) | — | 1691 / 1826 ms | $0.00029 |
+| `english-basics#1` | How is it going? | 100% (5/5) | — | 1894 / 2173 ms | $0.00063 |
+| `english-basics#2` | Lantern, separately: add a section about running the tests to the README | 100% (5/5) | — | 1784 / 2175 ms | $0.00065 |
+| `english-basics#3` | Blue, cancel that | 100% (5/5) | — | 1604 / 2357 ms | $0.00067 |
 
 Failures:
 
-- `vite-and-board-in-parallel#0`: the task “Обнови версии вайт.” lacks “vite”
+- `vite-and-sprint-in-parallel#0`: the task “Обнови версии вайт.” lacks “vite”

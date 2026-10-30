@@ -132,12 +132,12 @@ struct ConversationStorageTests {
         let scene = CommandScene(blobs: [.init(id: p, name: "логарифм", aliases: [], color: .cyan, position: nil,
                                                conversations: [
                                                 .init(id: version, title: "обнови версию", status: "готово", running: false,
-                                                      agentQuestion: "Что имелось в виду? 1. тег"),
+                                                      agentAnswer: "Что имелось в виду? 1. тег"),
                                                 .init(id: readme, title: "README", status: "выполняется", running: true)])],
                                  lastAddressed: nil, clarification: nil, recent: [])
         let prompt = CommandPrompt(scene: scene)
         #expect(prompt.contextJSON.contains(#""id" : "c1""#))
-        #expect(prompt.contextJSON.contains(#""agent_question" : "Что имелось в виду? 1. тег""#))
+        #expect(prompt.contextJSON.contains(#""agent_answer" : "Что имелось в виду? 1. тег""#))
         #expect(prompt.contextJSON.contains(#""running" : true"#))
         func target(_ value: String) throws -> ConversationTarget {
             try prompt.decode(#"{"intent":"instruct","project_ids":["p1"],"command":"x","conversation":"\#(value)","new_blob_name":null,"question":null}"#).conversation
@@ -161,7 +161,7 @@ extension LiveCommandParsingTests {
                                                lastTask: "добавь в README раздел про сборку", lastTaskStatus: "выполняется",
                                                conversations: [
                                                 .init(id: version, title: "обнови версию", status: "готово", running: false,
-                                                      agentQuestion: "Что имелось в виду? 1. поставить тег 0.7.64; 2. обновить objc2"),
+                                                      agentAnswer: "Что имелось в виду? 1. поставить тег 0.7.64; 2. обновить objc2"),
                                                 .init(id: readme, title: "добавь в README раздел про сборку", status: "выполняется",
                                                       running: true)])],
                                  lastAddressed: (p, 20), clarification: nil, recent: [])

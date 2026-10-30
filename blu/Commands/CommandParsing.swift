@@ -64,8 +64,9 @@ nonisolated struct CommandScene: Sendable, Equatable {
         var lastTaskStatus: String?
         /// The project's agent conversations, oldest first; the last one is where the user was last.
         var conversations: [ConversationInfo] = []
-        /// The end of the agent's last answer when it asked the user something.
-        var agentQuestion: String?
+        /// The agent's last answer (both ends of it when long) when its last task finished; the model judges whether
+        /// it asks the user something.
+        var agentAnswer: String?
     }
 
     nonisolated struct ConversationInfo: Sendable, Equatable {
@@ -74,7 +75,8 @@ nonisolated struct CommandScene: Sendable, Equatable {
         /// `TaskStatus` raw value.
         var status: String
         var running: Bool
-        var agentQuestion: String?
+        /// The agent's last answer in this conversation when its last task finished.
+        var agentAnswer: String?
     }
 
     var blobs: [Blob]
@@ -213,12 +215,12 @@ nonisolated struct CommandPrompt: Sendable {
             if let task = blob.lastTask {
                 item["last_task"] = ["text": task, "status": blob.lastTaskStatus ?? ""] as [String: Any]
             }
-            if blob.conversations.isEmpty, let question = blob.agentQuestion { item["agent_question"] = question }
+            if blob.conversations.isEmpty, let answer = blob.agentAnswer { item["agent_answer"] = answer }
             if !blob.conversations.isEmpty {
                 item["conversations"] = blob.conversations.map { c -> [String: Any] in
                     var conversation: [String: Any] = ["id": conversationIds.first { $0.value == c.id }?.key ?? "?",
                                                        "title": c.title, "status": c.status, "running": c.running]
-                    if let q = c.agentQuestion { conversation["agent_question"] = q }
+                    if let answer = c.agentAnswer { conversation["agent_answer"] = answer }
                     return conversation
                 }
             }

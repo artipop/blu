@@ -186,8 +186,8 @@ nonisolated final class RecordingParser: CommandParser, @unchecked Sendable {
 
 // MARK: Running
 
-/// The projects of the real sessions: `логарифм` (Claude, a git repository, a worktree per conversation) and
-/// `leadheat` (a plain folder), with fixed ids so the prompt is the same on every run.
+/// Two made-up projects like the ones of the real sessions: `Pebble` (Claude, a git repository, a worktree per
+/// conversation, cyan) and `Lantern` (a plain folder, blue), with fixed ids so the prompt is the same on every run.
 @MainActor
 final class ScenarioHarness {
     let model: AppModel
@@ -203,27 +203,27 @@ final class ScenarioHarness {
     init(languageModel: any LanguageModel, agent: (any AgentAdapter)?, language: String,
          rules: @escaping @Sendable () -> String = { BuiltInPrompts.text(.commands) }) async throws {
         let base = try makeTempDirectory("blu-scenario")
-        let loga = base.appendingPathComponent("loga", isDirectory: true)
-        let lead = base.appendingPathComponent("leadheat", isDirectory: true)
-        for dir in [loga, lead] { try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true) }
-        try "# Логарифм\n\nВеб-приложение на Vue и Vite.\n".write(to: loga.appendingPathComponent("README.md"),
+        let pebbleFolder = base.appendingPathComponent("pebble", isDirectory: true)
+        let lanternFolder = base.appendingPathComponent("lantern", isDirectory: true)
+        for dir in [pebbleFolder, lanternFolder] { try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true) }
+        try "# Pebble\n\nA web app on Vue and Vite.\n".write(to: pebbleFolder.appendingPathComponent("README.md"),
                                                                      atomically: true, encoding: .utf8)
         let git = GitRunner(environment: { ProcessInfo.processInfo.environment })
         for args in [["init", "-q"], ["config", "user.email", "t@example.com"], ["config", "user.name", "T"],
                      ["add", "-A"], ["commit", "-q", "-m", "init"]] {
-            _ = try await git.output(args, in: loga)
+            _ = try await git.output(args, in: pebbleFolder)
         }
 
         let kind: AgentKind = agent?.kind ?? .claude
-        var logarifm = Project(id: UUID(uuidString: "70ED5AFF-F6F7-42D8-81F1-0CB378D899D6")!, name: "логарифм",
-                               color: .cyan, rootURL: loga, agentKind: kind,
+        var pebble = Project(id: UUID(uuidString: "70ED5AFF-F6F7-42D8-81F1-0CB378D899D6")!, name: "Pebble",
+                               color: .cyan, rootURL: pebbleFolder, agentKind: kind,
                                settings: ProjectSettings(worktreePerTask: true), sortIndex: 1)
         // A real agent must not stop the scenario to ask: everything is allowed in the throwaway repository.
-        if agent != nil { logarifm.settings.approvals.allowAll = true }
-        let leadheat = Project(id: UUID(uuidString: "5AB1C61F-7187-4D4D-B9E9-2E81053B2AF9")!, name: "leadheat",
-                               color: .blue, aliases: ["ледфит", "лед фит"], rootURL: lead, agentKind: kind,
+        if agent != nil { pebble.settings.approvals.allowAll = true }
+        let lantern = Project(id: UUID(uuidString: "5AB1C61F-7187-4D4D-B9E9-2E81053B2AF9")!, name: "Lantern",
+                               color: .blue, rootURL: lanternFolder, agentKind: kind,
                                sortIndex: 0)
-        projects = [leadheat, logarifm]
+        projects = [lantern, pebble]
 
         let scripted = agent == nil ? ScriptedAgent(kind) : nil
         self.scripted = scripted

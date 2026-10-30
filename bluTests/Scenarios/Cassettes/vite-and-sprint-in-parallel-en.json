@@ -1,0 +1,23 @@
+{
+  "entries" : [
+    {
+      "response" : "{\"command\":\"Update the Vite versions\",\"conversation\":\"new\",\"new_blob_name\":null,\"question\":null,\"intent\":\"instruct\",\"project_ids\":[\"p2\"]}",
+      "utterance" : "Pebble, create a new task in a new session and update the Vite versions"
+    },
+    {
+      "response" : "{\"command\":\"How are our tasks coming along?\",\"conversation\":\"continue\",\"new_blob_name\":null,\"question\":null,\"intent\":\"status\",\"project_ids\":[\"p2\"]}",
+      "utterance" : "How are our tasks coming along?"
+    },
+    {
+      "response" : "{\"command\":\"Check which issues are in sprint 42.\",\"conversation\":\"new\",\"new_blob_name\":null,\"question\":null,\"intent\":\"instruct\",\"project_ids\":[\"p2\"]}",
+      "utterance" : "Meanwhile, check which issues are in sprint 42"
+    },
+    {
+      "response" : "{\"command\":\"Is the sprint 42 issues check running in a separate session, in parallel?\",\"conversation\":\"continue\",\"new_blob_name\":null,\"question\":null,\"intent\":\"status\",\"project_ids\":[\"p2\"]}",
+      "utterance" : "Is that running in a separate session, in parallel?"
+    }
+  ],
+  "model" : "gpt-6.1-terra",
+  "recordedAt" : "2026-10-30T03:57:54Z",
+  "scenario" : "vite-and-sprint-in-parallel-en"
+}

@@ -29,9 +29,8 @@ nonisolated struct VoiceEvent: Sendable, Equatable, Encodable {
     var conversation: String?
     var task: String?
     var reply: String?
+    /// The agent's answer (both ends of it when long): it may ask the user something, the voice judges.
     var summary: String?
-    /// The agent ended its answer with a question to the user.
-    var agentQuestion: String?
     var error: String?
     /// What the agent asks permission for.
     var asks: String?

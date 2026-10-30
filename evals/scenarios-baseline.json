@@ -6,46 +6,46 @@
           "failingChecks" : {
 
           },
-          "group" : "kaiten-tasks",
-          "id" : "kaiten-tasks#0",
+          "group" : "my-issues",
+          "id" : "my-issues#0",
           "metrics" : {
             "cached_input_tokens" : {
-              "count" : 10,
-              "mean" : 1443,
-              "median" : 1443,
-              "p90" : 1443,
-              "total" : 14430
+              "count" : 5,
+              "mean" : 1484,
+              "median" : 1484,
+              "p90" : 1484,
+              "total" : 7420
             },
             "cost_usd" : {
-              "count" : 10,
-              "mean" : 0.0003656499999999999,
-              "median" : 0.00036264999999999995,
-              "p90" : 0.00041515,
-              "total" : 0.003656499999999999
+              "count" : 5,
+              "mean" : 0.00039519999999999996,
+              "median" : 0.0004122,
+              "p90" : 0.0004272,
+              "total" : 0.001976
             },
             "input_tokens" : {
-              "count" : 10,
-              "mean" : 1446,
-              "median" : 1446,
-              "p90" : 1446,
-              "total" : 14460
+              "count" : 5,
+              "mean" : 1487,
+              "median" : 1487,
+              "p90" : 1487,
+              "total" : 7435
             },
             "latency_ms" : {
-              "count" : 10,
-              "mean" : 2280.186629,
-              "median" : 2000.76975,
-              "p90" : 3046.399542,
-              "total" : 22801.866289999998
+              "count" : 5,
+              "mean" : 2576.9232166,
+              "median" : 2877.94,
+              "p90" : 3354.596083,
+              "total" : 12884.616083
             },
             "output_tokens" : {
-              "count" : 10,
-              "mean" : 58.1,
-              "median" : 57.5,
-              "p90" : 68,
-              "total" : 581
+              "count" : 5,
+              "mean" : 63.6,
+              "median" : 67,
+              "p90" : 70,
+              "total" : 318
             },
             "provider_errors" : {
-              "count" : 10,
+              "count" : 5,
               "mean" : 0,
               "median" : 0,
               "p90" : 0,
@@ -55,58 +55,58 @@
           "outputs" : [
             "Посмотри, какие задачи назначены на меня."
           ],
-          "passed" : 10,
+          "passed" : 5,
           "problems" : [
 
           ],
           "rate" : 1,
-          "title" : "Логарифм, посмотри, какие задачи есть на мне",
-          "trials" : 10
+          "title" : "Пебл, посмотри, какие задачи есть на мне",
+          "trials" : 5
         },
         {
           "failingChecks" : {
 
           },
-          "group" : "kaiten-tasks",
-          "id" : "kaiten-tasks#2",
+          "group" : "my-issues",
+          "id" : "my-issues#2",
           "metrics" : {
             "cached_input_tokens" : {
-              "count" : 10,
-              "mean" : 1324.8,
-              "median" : 1656,
-              "p90" : 1656,
-              "total" : 13248
+              "count" : 5,
+              "mean" : 1383.2,
+              "median" : 1729,
+              "p90" : 1729,
+              "total" : 6916
             },
             "cost_usd" : {
-              "count" : 10,
-              "mean" : 0.0008519399999999998,
-              "median" : 0.0005658,
-              "p90" : 0.002069,
-              "total" : 0.008519399999999998
+              "count" : 5,
+              "mean" : 0.0007309599999999999,
+              "median" : 0.00043444999999999996,
+              "p90" : 0.002002,
+              "total" : 0.0036547999999999997
             },
             "input_tokens" : {
-              "count" : 10,
-              "mean" : 1659,
-              "median" : 1659,
-              "p90" : 1659,
-              "total" : 16590
+              "count" : 5,
+              "mean" : 1732,
+              "median" : 1732,
+              "p90" : 1732,
+              "total" : 8660
             },
             "latency_ms" : {
-              "count" : 10,
-              "mean" : 2457.5947458,
-              "median" : 2321.6362705,
-              "p90" : 2981.6710000000003,
-              "total" : 24575.947458000002
+              "count" : 5,
+              "mean" : 1908.0628250000002,
+              "median" : 1847.423459,
+              "p90" : 2138.557833,
+              "total" : 9540.314125
             },
             "output_tokens" : {
-              "count" : 10,
-              "mean" : 90.3,
-              "median" : 84.5,
-              "p90" : 110,
-              "total" : 903
+              "count" : 5,
+              "mean" : 62.6,
+              "median" : 67,
+              "p90" : 70,
+              "total" : 313
             },
             "provider_errors" : {
-              "count" : 10,
+              "count" : 5,
               "mean" : 0,
               "median" : 0,
               "p90" : 0,
@@ -114,60 +114,185 @@
             }
           },
           "outputs" : [
-            "Посмотри, какие задачи назначены на меня на доске «Спринты 2026»."
+            "Посмотри задачи, назначенные на меня в спринте 42.",
+            "Посмотри, какие задачи назначены на меня в спринте 42."
           ],
-          "passed" : 10,
+          "passed" : 5,
           "problems" : [
 
           ],
           "rate" : 1,
-          "title" : "Те, что на доске спринты 2026",
-          "trials" : 10
+          "title" : "Те, что в спринте 42",
+          "trials" : 5
         },
         {
           "failingChecks" : {
-            "has “vite”" : 2
+
           },
-          "group" : "vite-and-board-in-parallel",
-          "id" : "vite-and-board-in-parallel#0",
+          "group" : "my-issues-en",
+          "id" : "my-issues-en#0",
           "metrics" : {
             "cached_input_tokens" : {
-              "count" : 10,
-              "mean" : 1450,
-              "median" : 1450,
-              "p90" : 1450,
-              "total" : 14500
+              "count" : 5,
+              "mean" : 1478,
+              "median" : 1478,
+              "p90" : 1478,
+              "total" : 7390
             },
             "cost_usd" : {
-              "count" : 10,
-              "mean" : 0.0004985,
-              "median" : 0.000478,
-              "p90" : 0.0006255,
-              "total" : 0.004985
+              "count" : 5,
+              "mean" : 0.00030189999999999997,
+              "median" : 0.00030189999999999997,
+              "p90" : 0.00030189999999999997,
+              "total" : 0.0015094999999999998
             },
             "input_tokens" : {
-              "count" : 10,
-              "mean" : 1453,
-              "median" : 1453,
-              "p90" : 1453,
-              "total" : 14530
+              "count" : 5,
+              "mean" : 1481,
+              "median" : 1481,
+              "p90" : 1481,
+              "total" : 7405
             },
             "latency_ms" : {
-              "count" : 10,
-              "mean" : 2286.1502250000003,
-              "median" : 2119.769021,
-              "p90" : 2885.831542,
-              "total" : 22861.502250000005
+              "count" : 5,
+              "mean" : 1753.9430748,
+              "median" : 1679.079291,
+              "p90" : 2076.392833,
+              "total" : 8769.715374
             },
             "output_tokens" : {
-              "count" : 10,
-              "mean" : 84.6,
-              "median" : 80.5,
-              "p90" : 110,
-              "total" : 846
+              "count" : 5,
+              "mean" : 45,
+              "median" : 45,
+              "p90" : 45,
+              "total" : 225
             },
             "provider_errors" : {
-              "count" : 10,
+              "count" : 5,
+              "mean" : 0,
+              "median" : 0,
+              "p90" : 0,
+              "total" : 0
+            }
+          },
+          "outputs" : [
+            "Check which issues are assigned to me."
+          ],
+          "passed" : 5,
+          "problems" : [
+
+          ],
+          "rate" : 1,
+          "title" : "Pebble, check which issues are assigned to me",
+          "trials" : 5
+        },
+        {
+          "failingChecks" : {
+
+          },
+          "group" : "my-issues-en",
+          "id" : "my-issues-en#2",
+          "metrics" : {
+            "cached_input_tokens" : {
+              "count" : 5,
+              "mean" : 1710,
+              "median" : 1710,
+              "p90" : 1710,
+              "total" : 8550
+            },
+            "cost_usd" : {
+              "count" : 5,
+              "mean" : 0.0003935,
+              "median" : 0.0004035,
+              "p90" : 0.0004235,
+              "total" : 0.0019675
+            },
+            "input_tokens" : {
+              "count" : 5,
+              "mean" : 1713,
+              "median" : 1713,
+              "p90" : 1713,
+              "total" : 8565
+            },
+            "latency_ms" : {
+              "count" : 5,
+              "mean" : 1889.8764582,
+              "median" : 1957.115,
+              "p90" : 2038.558125,
+              "total" : 9449.382291
+            },
+            "output_tokens" : {
+              "count" : 5,
+              "mean" : 61,
+              "median" : 63,
+              "p90" : 67,
+              "total" : 305
+            },
+            "provider_errors" : {
+              "count" : 5,
+              "mean" : 0,
+              "median" : 0,
+              "p90" : 0,
+              "total" : 0
+            }
+          },
+          "outputs" : [
+            "Find the Jira issues assigned to me in sprint 42.",
+            "Show the Jira issues assigned to me in sprint 42.",
+            "Check which Jira issues assigned to me are in sprint 42."
+          ],
+          "passed" : 5,
+          "problems" : [
+
+          ],
+          "rate" : 1,
+          "title" : "The ones in sprint 42",
+          "trials" : 5
+        },
+        {
+          "failingChecks" : {
+            "has “vite”" : 1
+          },
+          "group" : "vite-and-sprint-in-parallel",
+          "id" : "vite-and-sprint-in-parallel#0",
+          "metrics" : {
+            "cached_input_tokens" : {
+              "count" : 5,
+              "mean" : 1491,
+              "median" : 1491,
+              "p90" : 1491,
+              "total" : 7455
+            },
+            "cost_usd" : {
+              "count" : 5,
+              "mean" : 0.00050955,
+              "median" : 0.00050255,
+              "p90" : 0.0005875499999999999,
+              "total" : 0.00254775
+            },
+            "input_tokens" : {
+              "count" : 5,
+              "mean" : 1494,
+              "median" : 1494,
+              "p90" : 1494,
+              "total" : 7470
+            },
+            "latency_ms" : {
+              "count" : 5,
+              "mean" : 2277.8299835999997,
+              "median" : 2187.403209,
+              "p90" : 2623.739875,
+              "total" : 11389.149918
+            },
+            "output_tokens" : {
+              "count" : 5,
+              "mean" : 86.4,
+              "median" : 85,
+              "p90" : 102,
+              "total" : 432
+            },
+            "provider_errors" : {
+              "count" : 5,
               "mean" : 0,
               "median" : 0,
               "p90" : 0,
@@ -178,58 +303,58 @@
             "Обнови версии Vite.",
             "Обнови версии вайт."
           ],
-          "passed" : 8,
+          "passed" : 4,
           "problems" : [
             "the task “Обнови версии вайт.” lacks “vite”"
           ],
           "rate" : 0.8,
-          "title" : "Логарифм, создай новую задачу в новой сессии и обнови версии вайт",
-          "trials" : 10
+          "title" : "Пебл, создай новую задачу в новой сессии и обнови версии вайт",
+          "trials" : 5
         },
         {
           "failingChecks" : {
 
           },
-          "group" : "vite-and-board-in-parallel",
-          "id" : "vite-and-board-in-parallel#1",
+          "group" : "vite-and-sprint-in-parallel",
+          "id" : "vite-and-sprint-in-parallel#1",
           "metrics" : {
             "cached_input_tokens" : {
-              "count" : 10,
-              "mean" : 1621,
-              "median" : 1621,
-              "p90" : 1621,
-              "total" : 16210
+              "count" : 5,
+              "mean" : 1328.8,
+              "median" : 1661,
+              "p90" : 1661,
+              "total" : 6644
             },
             "cost_usd" : {
-              "count" : 10,
-              "mean" : 0.00033105,
-              "median" : 0.00030905,
-              "p90" : 0.00038405000000000004,
-              "total" : 0.0033105
+              "count" : 5,
+              "mean" : 0.00070764,
+              "median" : 0.00039605,
+              "p90" : 0.002029,
+              "total" : 0.0035382
             },
             "input_tokens" : {
-              "count" : 10,
-              "mean" : 1624,
-              "median" : 1624,
-              "p90" : 1624,
-              "total" : 16240
+              "count" : 5,
+              "mean" : 1664,
+              "median" : 1664,
+              "p90" : 1664,
+              "total" : 8320
             },
             "latency_ms" : {
-              "count" : 10,
-              "mean" : 1807.4240041,
-              "median" : 1745.09725,
-              "p90" : 2041.977667,
-              "total" : 18074.240041
+              "count" : 5,
+              "mean" : 1907.1888916,
+              "median" : 1987.915792,
+              "p90" : 2065.52825,
+              "total" : 9535.944458
             },
             "output_tokens" : {
-              "count" : 10,
-              "mean" : 49.4,
-              "median" : 45,
-              "p90" : 60,
-              "total" : 494
+              "count" : 5,
+              "mean" : 61.2,
+              "median" : 62,
+              "p90" : 73,
+              "total" : 306
             },
             "provider_errors" : {
-              "count" : 10,
+              "count" : 5,
               "mean" : 0,
               "median" : 0,
               "p90" : 0,
@@ -239,58 +364,58 @@
           "outputs" : [
 
           ],
-          "passed" : 10,
+          "passed" : 5,
           "problems" : [
 
           ],
           "rate" : 1,
           "title" : "Как там наши задачи двигаются?",
-          "trials" : 10
+          "trials" : 5
         },
         {
           "failingChecks" : {
 
           },
-          "group" : "vite-and-board-in-parallel",
-          "id" : "vite-and-board-in-parallel#2",
+          "group" : "vite-and-sprint-in-parallel",
+          "id" : "vite-and-sprint-in-parallel#2",
           "metrics" : {
             "cached_input_tokens" : {
-              "count" : 10,
-              "mean" : 1690,
-              "median" : 1690,
-              "p90" : 1690,
-              "total" : 16900
+              "count" : 5,
+              "mean" : 1382.4,
+              "median" : 1728,
+              "p90" : 1728,
+              "total" : 6912
             },
             "cost_usd" : {
-              "count" : 10,
-              "mean" : 0.0003825000000000001,
-              "median" : 0.0003475,
-              "p90" : 0.0004325,
-              "total" : 0.0038250000000000007
+              "count" : 5,
+              "mean" : 0.00070372,
+              "median" : 0.00034439999999999997,
+              "p90" : 0.002141,
+              "total" : 0.0035186
             },
             "input_tokens" : {
-              "count" : 10,
-              "mean" : 1693,
-              "median" : 1693,
-              "p90" : 1693,
-              "total" : 16930
+              "count" : 5,
+              "mean" : 1731,
+              "median" : 1731,
+              "p90" : 1731,
+              "total" : 8655
             },
             "latency_ms" : {
-              "count" : 10,
-              "mean" : 1825.2782832,
-              "median" : 1836.1310210000001,
-              "p90" : 1883.341125,
-              "total" : 18252.782832
+              "count" : 5,
+              "mean" : 1786.7686749999998,
+              "median" : 1709.8368329999998,
+              "p90" : 2145.2385,
+              "total" : 8933.843374999999
             },
             "output_tokens" : {
-              "count" : 10,
-              "mean" : 59,
-              "median" : 52,
-              "p90" : 69,
-              "total" : 590
+              "count" : 5,
+              "mean" : 57.2,
+              "median" : 51,
+              "p90" : 82,
+              "total" : 286
             },
             "provider_errors" : {
-              "count" : 10,
+              "count" : 5,
               "mean" : 0,
               "median" : 0,
               "p90" : 0,
@@ -298,60 +423,60 @@
             }
           },
           "outputs" : [
-            "Посмотри, какие карточки есть на доске 2026."
+            "Посмотри, какие задачи есть в спринте 42."
           ],
-          "passed" : 10,
+          "passed" : 5,
           "problems" : [
 
           ],
           "rate" : 1,
-          "title" : "А пока посмотри, какие карточки есть на доске 2026",
-          "trials" : 10
+          "title" : "А пока посмотри, какие задачи есть в спринте 42",
+          "trials" : 5
         },
         {
           "failingChecks" : {
 
           },
-          "group" : "vite-and-board-in-parallel",
-          "id" : "vite-and-board-in-parallel#3",
+          "group" : "vite-and-sprint-in-parallel",
+          "id" : "vite-and-sprint-in-parallel#3",
           "metrics" : {
             "cached_input_tokens" : {
-              "count" : 10,
-              "mean" : 1807,
-              "median" : 1807,
-              "p90" : 1807,
-              "total" : 18070
+              "count" : 5,
+              "mean" : 1473.6,
+              "median" : 1842,
+              "p90" : 1842,
+              "total" : 7368
             },
             "cost_usd" : {
-              "count" : 10,
-              "mean" : 0.00060035,
-              "median" : 0.0005458500000000001,
-              "p90" : 0.0007533500000000001,
-              "total" : 0.0060035
+              "count" : 5,
+              "mean" : 0.00087908,
+              "median" : 0.0005301,
+              "p90" : 0.0023,
+              "total" : 0.0043954
             },
             "input_tokens" : {
-              "count" : 10,
-              "mean" : 1810,
-              "median" : 1810,
-              "p90" : 1810,
-              "total" : 18100
+              "count" : 5,
+              "mean" : 1845,
+              "median" : 1845,
+              "p90" : 1845,
+              "total" : 9225
             },
             "latency_ms" : {
-              "count" : 10,
-              "mean" : 2488.9061207999994,
-              "median" : 2416.4929585,
-              "p90" : 2921.1856669999997,
-              "total" : 24889.061207999996
+              "count" : 5,
+              "mean" : 2423.6260749999997,
+              "median" : 2409.511875,
+              "p90" : 2563.21625,
+              "total" : 12118.130374999999
             },
             "output_tokens" : {
-              "count" : 10,
-              "mean" : 101.4,
-              "median" : 90.5,
-              "p90" : 132,
-              "total" : 1014
+              "count" : 5,
+              "mean" : 86.8,
+              "median" : 87,
+              "p90" : 91,
+              "total" : 434
             },
             "provider_errors" : {
-              "count" : 10,
+              "count" : 5,
               "mean" : 0,
               "median" : 0,
               "p90" : 0,
@@ -361,58 +486,58 @@
           "outputs" : [
 
           ],
-          "passed" : 10,
+          "passed" : 5,
           "problems" : [
 
           ],
           "rate" : 1,
           "title" : "Это идёт в соседней сессии, параллельно?",
-          "trials" : 10
+          "trials" : 5
         },
         {
           "failingChecks" : {
 
           },
-          "group" : "later-about-sprints",
-          "id" : "later-about-sprints#0",
+          "group" : "vite-and-sprint-in-parallel-en",
+          "id" : "vite-and-sprint-in-parallel-en#0",
           "metrics" : {
             "cached_input_tokens" : {
-              "count" : 10,
-              "mean" : 1439,
-              "median" : 1439,
-              "p90" : 1439,
-              "total" : 14390
+              "count" : 5,
+              "mean" : 1485,
+              "median" : 1485,
+              "p90" : 1485,
+              "total" : 7425
             },
             "cost_usd" : {
-              "count" : 10,
-              "mean" : 0.0005489500000000001,
-              "median" : 0.0005324500000000001,
-              "p90" : 0.0006549500000000001,
-              "total" : 0.0054895000000000005
+              "count" : 5,
+              "mean" : 0.00029225,
+              "median" : 0.00029225,
+              "p90" : 0.00029225,
+              "total" : 0.0014612499999999999
             },
             "input_tokens" : {
-              "count" : 10,
-              "mean" : 1442,
-              "median" : 1442,
-              "p90" : 1442,
-              "total" : 14420
+              "count" : 5,
+              "mean" : 1488,
+              "median" : 1488,
+              "p90" : 1488,
+              "total" : 7440
             },
             "latency_ms" : {
-              "count" : 10,
-              "mean" : 2477.1781961,
-              "median" : 2358.337542,
-              "p90" : 2792.815334,
-              "total" : 24771.781961
+              "count" : 5,
+              "mean" : 1682.6413667999998,
+              "median" : 1703.108584,
+              "p90" : 1836.079958,
+              "total" : 8413.206833999999
             },
             "output_tokens" : {
-              "count" : 10,
-              "mean" : 94.8,
-              "median" : 91.5,
-              "p90" : 116,
-              "total" : 948
+              "count" : 5,
+              "mean" : 43,
+              "median" : 43,
+              "p90" : 43,
+              "total" : 215
             },
             "provider_errors" : {
-              "count" : 10,
+              "count" : 5,
               "mean" : 0,
               "median" : 0,
               "p90" : 0,
@@ -420,61 +545,304 @@
             }
           },
           "outputs" : [
-            "Обнови версии вайт.",
+            "Update the Vite versions."
+          ],
+          "passed" : 5,
+          "problems" : [
+
+          ],
+          "rate" : 1,
+          "title" : "Pebble, create a new task in a new session and update the Vite versions",
+          "trials" : 5
+        },
+        {
+          "failingChecks" : {
+
+          },
+          "group" : "vite-and-sprint-in-parallel-en",
+          "id" : "vite-and-sprint-in-parallel-en#1",
+          "metrics" : {
+            "cached_input_tokens" : {
+              "count" : 5,
+              "mean" : 1321.6,
+              "median" : 1652,
+              "p90" : 1652,
+              "total" : 6608
+            },
+            "cost_usd" : {
+              "count" : 5,
+              "mean" : 0.00067148,
+              "median" : 0.0003056,
+              "p90" : 0.002035,
+              "total" : 0.0033574
+            },
+            "input_tokens" : {
+              "count" : 5,
+              "mean" : 1655,
+              "median" : 1655,
+              "p90" : 1655,
+              "total" : 8275
+            },
+            "latency_ms" : {
+              "count" : 5,
+              "mean" : 1857.5310083999998,
+              "median" : 1797.537417,
+              "p90" : 2262.368125,
+              "total" : 9287.655041999999
+            },
+            "output_tokens" : {
+              "count" : 5,
+              "mean" : 54.4,
+              "median" : 44,
+              "p90" : 76,
+              "total" : 272
+            },
+            "provider_errors" : {
+              "count" : 5,
+              "mean" : 0,
+              "median" : 0,
+              "p90" : 0,
+              "total" : 0
+            }
+          },
+          "outputs" : [
+
+          ],
+          "passed" : 5,
+          "problems" : [
+
+          ],
+          "rate" : 1,
+          "title" : "How are our tasks coming along?",
+          "trials" : 5
+        },
+        {
+          "failingChecks" : {
+
+          },
+          "group" : "vite-and-sprint-in-parallel-en",
+          "id" : "vite-and-sprint-in-parallel-en#2",
+          "metrics" : {
+            "cached_input_tokens" : {
+              "count" : 5,
+              "mean" : 1370.4,
+              "median" : 1713,
+              "p90" : 1713,
+              "total" : 6852
+            },
+            "cost_usd" : {
+              "count" : 5,
+              "mean" : 0.00064412,
+              "median" : 0.00031864999999999997,
+              "p90" : 0.001946,
+              "total" : 0.0032205999999999997
+            },
+            "input_tokens" : {
+              "count" : 5,
+              "mean" : 1716,
+              "median" : 1716,
+              "p90" : 1716,
+              "total" : 8580
+            },
+            "latency_ms" : {
+              "count" : 5,
+              "mean" : 1693.0886166,
+              "median" : 1662.761208,
+              "p90" : 1854.342958,
+              "total" : 8465.443083
+            },
+            "output_tokens" : {
+              "count" : 5,
+              "mean" : 46,
+              "median" : 46,
+              "p90" : 46,
+              "total" : 230
+            },
+            "provider_errors" : {
+              "count" : 5,
+              "mean" : 0,
+              "median" : 0,
+              "p90" : 0,
+              "total" : 0
+            }
+          },
+          "outputs" : [
+            "Check which issues are in sprint 42."
+          ],
+          "passed" : 5,
+          "problems" : [
+
+          ],
+          "rate" : 1,
+          "title" : "Meanwhile, check which issues are in sprint 42",
+          "trials" : 5
+        },
+        {
+          "failingChecks" : {
+
+          },
+          "group" : "vite-and-sprint-in-parallel-en",
+          "id" : "vite-and-sprint-in-parallel-en#3",
+          "metrics" : {
+            "cached_input_tokens" : {
+              "count" : 5,
+              "mean" : 1452,
+              "median" : 1815,
+              "p90" : 1815,
+              "total" : 7260
+            },
+            "cost_usd" : {
+              "count" : 5,
+              "mean" : 0.0008126000000000001,
+              "median" : 0.00045875,
+              "p90" : 0.002213,
+              "total" : 0.004063000000000001
+            },
+            "input_tokens" : {
+              "count" : 5,
+              "mean" : 1818,
+              "median" : 1818,
+              "p90" : 1818,
+              "total" : 9090
+            },
+            "latency_ms" : {
+              "count" : 5,
+              "mean" : 2400.4678086,
+              "median" : 2232.884792,
+              "p90" : 3075.80425,
+              "total" : 12002.339043
+            },
+            "output_tokens" : {
+              "count" : 5,
+              "mean" : 74.8,
+              "median" : 73,
+              "p90" : 81,
+              "total" : 374
+            },
+            "provider_errors" : {
+              "count" : 5,
+              "mean" : 0,
+              "median" : 0,
+              "p90" : 0,
+              "total" : 0
+            }
+          },
+          "outputs" : [
+
+          ],
+          "passed" : 5,
+          "problems" : [
+
+          ],
+          "rate" : 1,
+          "title" : "Is that running in a separate session, in parallel?",
+          "trials" : 5
+        },
+        {
+          "failingChecks" : {
+
+          },
+          "group" : "later-about-the-sprint",
+          "id" : "later-about-the-sprint#0",
+          "metrics" : {
+            "cached_input_tokens" : {
+              "count" : 5,
+              "mean" : 1480,
+              "median" : 1480,
+              "p90" : 1480,
+              "total" : 7400
+            },
+            "cost_usd" : {
+              "count" : 5,
+              "mean" : 0.00052,
+              "median" : 0.000477,
+              "p90" : 0.000652,
+              "total" : 0.0026
+            },
+            "input_tokens" : {
+              "count" : 5,
+              "mean" : 1483,
+              "median" : 1483,
+              "p90" : 1483,
+              "total" : 7415
+            },
+            "latency_ms" : {
+              "count" : 5,
+              "mean" : 2279.6690916,
+              "median" : 2217.031041,
+              "p90" : 2634.9987499999997,
+              "total" : 11398.345458
+            },
+            "output_tokens" : {
+              "count" : 5,
+              "mean" : 88.6,
+              "median" : 80,
+              "p90" : 115,
+              "total" : 443
+            },
+            "provider_errors" : {
+              "count" : 5,
+              "mean" : 0,
+              "median" : 0,
+              "p90" : 0,
+              "total" : 0
+            }
+          },
+          "outputs" : [
             "Обнови версии Vite."
           ],
-          "passed" : 10,
+          "passed" : 5,
           "problems" : [
 
           ],
           "rate" : 1,
-          "title" : "Логарифм, обнови версии вайт",
-          "trials" : 10
+          "title" : "Пебл, обнови версии вайт",
+          "trials" : 5
         },
         {
           "failingChecks" : {
 
           },
-          "group" : "later-about-sprints",
-          "id" : "later-about-sprints#1",
+          "group" : "later-about-the-sprint",
+          "id" : "later-about-the-sprint#1",
           "metrics" : {
             "cached_input_tokens" : {
-              "count" : 10,
-              "mean" : 1622,
-              "median" : 1622,
-              "p90" : 1622,
-              "total" : 16220
+              "count" : 5,
+              "mean" : 1657,
+              "median" : 1657,
+              "p90" : 1657,
+              "total" : 8285
             },
             "cost_usd" : {
-              "count" : 10,
-              "mean" : 0.0003816,
-              "median" : 0.0003591,
-              "p90" : 0.0004641,
-              "total" : 0.003816
+              "count" : 5,
+              "mean" : 0.00032585000000000003,
+              "median" : 0.00032585000000000003,
+              "p90" : 0.00032585000000000003,
+              "total" : 0.00162925
             },
             "input_tokens" : {
-              "count" : 10,
-              "mean" : 1625,
-              "median" : 1625,
-              "p90" : 1625,
-              "total" : 16250
+              "count" : 5,
+              "mean" : 1660,
+              "median" : 1660,
+              "p90" : 1660,
+              "total" : 8300
             },
             "latency_ms" : {
-              "count" : 10,
-              "mean" : 2031.3843081999999,
-              "median" : 1771.194792,
-              "p90" : 2218.210125,
-              "total" : 20313.843082
+              "count" : 5,
+              "mean" : 1692.0709168,
+              "median" : 1642.830042,
+              "p90" : 1945.480417,
+              "total" : 8460.354584
             },
             "output_tokens" : {
-              "count" : 10,
-              "mean" : 59.5,
-              "median" : 55,
-              "p90" : 76,
-              "total" : 595
+              "count" : 5,
+              "mean" : 48,
+              "median" : 48,
+              "p90" : 48,
+              "total" : 240
             },
             "provider_errors" : {
-              "count" : 10,
+              "count" : 5,
               "mean" : 0,
               "median" : 0,
               "p90" : 0,
@@ -482,60 +850,60 @@
             }
           },
           "outputs" : [
-            "Покажи карточки на доске «Спринты 2026»."
+            "Покажи задачи в спринте 42."
           ],
-          "passed" : 10,
+          "passed" : 5,
           "problems" : [
 
           ],
           "rate" : 1,
-          "title" : "Логарифм, отдельно: покажи карточки на доске спринты 2026",
-          "trials" : 10
+          "title" : "Пебл, отдельно: покажи задачи в спринте 42",
+          "trials" : 5
         },
         {
           "failingChecks" : {
 
           },
-          "group" : "later-about-sprints",
-          "id" : "later-about-sprints#4",
+          "group" : "later-about-the-sprint",
+          "id" : "later-about-the-sprint#4",
           "metrics" : {
             "cached_input_tokens" : {
-              "count" : 10,
-              "mean" : 1866,
-              "median" : 1866,
-              "p90" : 1866,
-              "total" : 18660
+              "count" : 5,
+              "mean" : 1901,
+              "median" : 1901,
+              "p90" : 1901,
+              "total" : 9505
             },
             "cost_usd" : {
-              "count" : 10,
-              "mean" : 0.0004803,
-              "median" : 0.00047880000000000004,
-              "p90" : 0.0005113,
-              "total" : 0.004803
+              "count" : 5,
+              "mean" : 0.00034805000000000003,
+              "median" : 0.00034805000000000003,
+              "p90" : 0.00034805000000000003,
+              "total" : 0.00174025
             },
             "input_tokens" : {
-              "count" : 10,
-              "mean" : 1869,
-              "median" : 1869,
-              "p90" : 1869,
-              "total" : 18690
+              "count" : 5,
+              "mean" : 1904,
+              "median" : 1904,
+              "p90" : 1904,
+              "total" : 9520
             },
             "latency_ms" : {
-              "count" : 10,
-              "mean" : 2075.4867793000003,
-              "median" : 2098.4066665,
-              "p90" : 2198.200334,
-              "total" : 20754.867793
+              "count" : 5,
+              "mean" : 1804.8509998000002,
+              "median" : 1842.05375,
+              "p90" : 1901.984833,
+              "total" : 9024.254999
             },
             "output_tokens" : {
-              "count" : 10,
-              "mean" : 76.8,
-              "median" : 76.5,
-              "p90" : 83,
-              "total" : 768
+              "count" : 5,
+              "mean" : 50,
+              "median" : 50,
+              "p90" : 50,
+              "total" : 250
             },
             "provider_errors" : {
-              "count" : 10,
+              "count" : 5,
               "mean" : 0,
               "median" : 0,
               "p90" : 0,
@@ -543,17 +911,200 @@
             }
           },
           "outputs" : [
-            "Покажи карточки по спринтам 2026 года.",
-            "Покажи карточки по спринтам на доске «Спринты 2026».",
-            "Покажи карточки по спринтам 2026 года на доске «Спринты 2026»."
+            "Покажи задачи спринта 42 по исполнителям."
           ],
-          "passed" : 10,
+          "passed" : 5,
           "problems" : [
 
           ],
           "rate" : 1,
-          "title" : "Голубой, покажи карточки по спринтам 2026 года",
-          "trials" : 10
+          "title" : "Голубой, покажи задачи спринта 42 по исполнителям",
+          "trials" : 5
+        },
+        {
+          "failingChecks" : {
+
+          },
+          "group" : "later-about-the-sprint-en",
+          "id" : "later-about-the-sprint-en#0",
+          "metrics" : {
+            "cached_input_tokens" : {
+              "count" : 5,
+              "mean" : 1476,
+              "median" : 1476,
+              "p90" : 1476,
+              "total" : 7380
+            },
+            "cost_usd" : {
+              "count" : 5,
+              "mean" : 0.0002918,
+              "median" : 0.0002918,
+              "p90" : 0.0002918,
+              "total" : 0.001459
+            },
+            "input_tokens" : {
+              "count" : 5,
+              "mean" : 1479,
+              "median" : 1479,
+              "p90" : 1479,
+              "total" : 7395
+            },
+            "latency_ms" : {
+              "count" : 5,
+              "mean" : 1667.73835,
+              "median" : 1640.929208,
+              "p90" : 1869.103458,
+              "total" : 8338.69175
+            },
+            "output_tokens" : {
+              "count" : 5,
+              "mean" : 43,
+              "median" : 43,
+              "p90" : 43,
+              "total" : 215
+            },
+            "provider_errors" : {
+              "count" : 5,
+              "mean" : 0,
+              "median" : 0,
+              "p90" : 0,
+              "total" : 0
+            }
+          },
+          "outputs" : [
+            "Update the Vite versions.",
+            "Update the Vite versions"
+          ],
+          "passed" : 5,
+          "problems" : [
+
+          ],
+          "rate" : 1,
+          "title" : "Pebble, update the Vite versions",
+          "trials" : 5
+        },
+        {
+          "failingChecks" : {
+
+          },
+          "group" : "later-about-the-sprint-en",
+          "id" : "later-about-the-sprint-en#1",
+          "metrics" : {
+            "cached_input_tokens" : {
+              "count" : 5,
+              "mean" : 1318.4,
+              "median" : 1648,
+              "p90" : 1648,
+              "total" : 6592
+            },
+            "cost_usd" : {
+              "count" : 5,
+              "mean" : 0.00062352,
+              "median" : 0.00031039999999999996,
+              "p90" : 0.001876,
+              "total" : 0.0031176
+            },
+            "input_tokens" : {
+              "count" : 5,
+              "mean" : 1651,
+              "median" : 1651,
+              "p90" : 1651,
+              "total" : 8255
+            },
+            "latency_ms" : {
+              "count" : 5,
+              "mean" : 1753.6713081999999,
+              "median" : 1720.707708,
+              "p90" : 2044.937791,
+              "total" : 8768.356541
+            },
+            "output_tokens" : {
+              "count" : 5,
+              "mean" : 45,
+              "median" : 45,
+              "p90" : 45,
+              "total" : 225
+            },
+            "provider_errors" : {
+              "count" : 5,
+              "mean" : 0,
+              "median" : 0,
+              "p90" : 0,
+              "total" : 0
+            }
+          },
+          "outputs" : [
+            "Show the issues in sprint 42.",
+            "Show the issues in sprint 42"
+          ],
+          "passed" : 5,
+          "problems" : [
+
+          ],
+          "rate" : 1,
+          "title" : "Pebble, separately: show the issues in sprint 42",
+          "trials" : 5
+        },
+        {
+          "failingChecks" : {
+
+          },
+          "group" : "later-about-the-sprint-en",
+          "id" : "later-about-the-sprint-en#4",
+          "metrics" : {
+            "cached_input_tokens" : {
+              "count" : 5,
+              "mean" : 1500.8,
+              "median" : 1876,
+              "p90" : 1876,
+              "total" : 7504
+            },
+            "cost_usd" : {
+              "count" : 5,
+              "mean" : 0.00068824,
+              "median" : 0.0003318,
+              "p90" : 0.002114,
+              "total" : 0.0034412
+            },
+            "input_tokens" : {
+              "count" : 5,
+              "mean" : 1879,
+              "median" : 1879,
+              "p90" : 1879,
+              "total" : 9395
+            },
+            "latency_ms" : {
+              "count" : 5,
+              "mean" : 1784.9082666000002,
+              "median" : 1717.847375,
+              "p90" : 1946.1392919999998,
+              "total" : 8924.541333000001
+            },
+            "output_tokens" : {
+              "count" : 5,
+              "mean" : 47,
+              "median" : 47,
+              "p90" : 47,
+              "total" : 235
+            },
+            "provider_errors" : {
+              "count" : 5,
+              "mean" : 0,
+              "median" : 0,
+              "p90" : 0,
+              "total" : 0
+            }
+          },
+          "outputs" : [
+            "Show the sprint 42 issues by assignee."
+          ],
+          "passed" : 5,
+          "problems" : [
+
+          ],
+          "rate" : 1,
+          "title" : "Cyan, show the sprint 42 issues by assignee",
+          "trials" : 5
         },
         {
           "failingChecks" : {
@@ -563,42 +1114,42 @@
           "id" : "parallel-smoke#0",
           "metrics" : {
             "cached_input_tokens" : {
-              "count" : 10,
-              "mean" : 1443,
-              "median" : 1443,
-              "p90" : 1443,
-              "total" : 14430
+              "count" : 5,
+              "mean" : 1485,
+              "median" : 1485,
+              "p90" : 1485,
+              "total" : 7425
             },
             "cost_usd" : {
-              "count" : 10,
-              "mean" : 0.0003251499999999999,
-              "median" : 0.00032514999999999996,
-              "p90" : 0.00032514999999999996,
-              "total" : 0.003251499999999999
+              "count" : 5,
+              "mean" : 0.00034625000000000004,
+              "median" : 0.00032725,
+              "p90" : 0.00042225,
+              "total" : 0.0017312500000000001
             },
             "input_tokens" : {
-              "count" : 10,
-              "mean" : 1446,
-              "median" : 1446,
-              "p90" : 1446,
-              "total" : 14460
+              "count" : 5,
+              "mean" : 1488,
+              "median" : 1488,
+              "p90" : 1488,
+              "total" : 7440
             },
             "latency_ms" : {
-              "count" : 10,
-              "mean" : 1701.4980375,
-              "median" : 1692.061271,
-              "p90" : 1798.835041,
-              "total" : 17014.980375
+              "count" : 5,
+              "mean" : 1741.2117418000003,
+              "median" : 1689.659084,
+              "p90" : 1847.308166,
+              "total" : 8706.058709
             },
             "output_tokens" : {
-              "count" : 10,
-              "mean" : 50,
+              "count" : 5,
+              "mean" : 53.8,
               "median" : 50,
-              "p90" : 50,
-              "total" : 500
+              "p90" : 69,
+              "total" : 269
             },
             "provider_errors" : {
-              "count" : 10,
+              "count" : 5,
               "mean" : 0,
               "median" : 0,
               "p90" : 0,
@@ -608,13 +1159,13 @@
           "outputs" : [
             "Создай файл alpha.txt со словом «альфа»."
           ],
-          "passed" : 10,
+          "passed" : 5,
           "problems" : [
 
           ],
           "rate" : 1,
-          "title" : "логарифм, создай файл alpha.txt со словом альфа",
-          "trials" : 10
+          "title" : "пебл, создай файл alpha.txt со словом альфа",
+          "trials" : 5
         },
         {
           "failingChecks" : {
@@ -624,42 +1175,42 @@
           "id" : "parallel-smoke#1",
           "metrics" : {
             "cached_input_tokens" : {
-              "count" : 10,
-              "mean" : 1640,
-              "median" : 1640,
-              "p90" : 1640,
-              "total" : 16400
+              "count" : 5,
+              "mean" : 1681,
+              "median" : 1681,
+              "p90" : 1681,
+              "total" : 8405
             },
             "cost_usd" : {
-              "count" : 10,
-              "mean" : 0.00033500000000000007,
-              "median" : 0.000335,
-              "p90" : 0.000335,
-              "total" : 0.0033500000000000005
+              "count" : 5,
+              "mean" : 0.00033705000000000003,
+              "median" : 0.00033705000000000003,
+              "p90" : 0.00033705000000000003,
+              "total" : 0.0016852500000000001
             },
             "input_tokens" : {
-              "count" : 10,
-              "mean" : 1643,
-              "median" : 1643,
-              "p90" : 1643,
-              "total" : 16430
+              "count" : 5,
+              "mean" : 1684,
+              "median" : 1684,
+              "p90" : 1684,
+              "total" : 8420
             },
             "latency_ms" : {
-              "count" : 10,
-              "mean" : 1713.0151958,
-              "median" : 1682.862312,
-              "p90" : 1868.661541,
-              "total" : 17130.151958
+              "count" : 5,
+              "mean" : 1782.604417,
+              "median" : 1751.321125,
+              "p90" : 1959.7295,
+              "total" : 8913.022085
             },
             "output_tokens" : {
-              "count" : 10,
+              "count" : 5,
               "mean" : 50,
               "median" : 50,
               "p90" : 50,
-              "total" : 500
+              "total" : 250
             },
             "provider_errors" : {
-              "count" : 10,
+              "count" : 5,
               "mean" : 0,
               "median" : 0,
               "p90" : 0,
@@ -669,13 +1220,135 @@
           "outputs" : [
             "Создай файл beta.txt со словом «бета»."
           ],
-          "passed" : 10,
+          "passed" : 5,
           "problems" : [
 
           ],
           "rate" : 1,
-          "title" : "логарифм, параллельно и отдельно от этого: создай файл beta.txt со словом бета",
-          "trials" : 10
+          "title" : "пебл, параллельно и отдельно от этого: создай файл beta.txt со словом бета",
+          "trials" : 5
+        },
+        {
+          "failingChecks" : {
+
+          },
+          "group" : "parallel-smoke-en",
+          "id" : "parallel-smoke-en#0",
+          "metrics" : {
+            "cached_input_tokens" : {
+              "count" : 5,
+              "mean" : 1481,
+              "median" : 1481,
+              "p90" : 1481,
+              "total" : 7405
+            },
+            "cost_usd" : {
+              "count" : 5,
+              "mean" : 0.00031705000000000004,
+              "median" : 0.00031705000000000004,
+              "p90" : 0.00031705000000000004,
+              "total" : 0.0015852500000000003
+            },
+            "input_tokens" : {
+              "count" : 5,
+              "mean" : 1484,
+              "median" : 1484,
+              "p90" : 1484,
+              "total" : 7420
+            },
+            "latency_ms" : {
+              "count" : 5,
+              "mean" : 1904.4143836000003,
+              "median" : 1795.5694170000002,
+              "p90" : 2307.20025,
+              "total" : 9522.071918000001
+            },
+            "output_tokens" : {
+              "count" : 5,
+              "mean" : 48,
+              "median" : 48,
+              "p90" : 48,
+              "total" : 240
+            },
+            "provider_errors" : {
+              "count" : 5,
+              "mean" : 0,
+              "median" : 0,
+              "p90" : 0,
+              "total" : 0
+            }
+          },
+          "outputs" : [
+            "Create a file named alpha.txt containing the word alpha."
+          ],
+          "passed" : 5,
+          "problems" : [
+
+          ],
+          "rate" : 1,
+          "title" : "pebble, create a file alpha.txt with the word alpha",
+          "trials" : 5
+        },
+        {
+          "failingChecks" : {
+
+          },
+          "group" : "parallel-smoke-en",
+          "id" : "parallel-smoke-en#1",
+          "metrics" : {
+            "cached_input_tokens" : {
+              "count" : 5,
+              "mean" : 1671,
+              "median" : 1671,
+              "p90" : 1671,
+              "total" : 8355
+            },
+            "cost_usd" : {
+              "count" : 5,
+              "mean" : 0.00032655,
+              "median" : 0.00032655,
+              "p90" : 0.00032655,
+              "total" : 0.00163275
+            },
+            "input_tokens" : {
+              "count" : 5,
+              "mean" : 1674,
+              "median" : 1674,
+              "p90" : 1674,
+              "total" : 8370
+            },
+            "latency_ms" : {
+              "count" : 5,
+              "mean" : 1763.5519663999999,
+              "median" : 1741.573958,
+              "p90" : 1886.052041,
+              "total" : 8817.759832
+            },
+            "output_tokens" : {
+              "count" : 5,
+              "mean" : 48,
+              "median" : 48,
+              "p90" : 48,
+              "total" : 240
+            },
+            "provider_errors" : {
+              "count" : 5,
+              "mean" : 0,
+              "median" : 0,
+              "p90" : 0,
+              "total" : 0
+            }
+          },
+          "outputs" : [
+            "Create a file named beta.txt containing the word beta."
+          ],
+          "passed" : 5,
+          "problems" : [
+
+          ],
+          "rate" : 1,
+          "title" : "pebble, in parallel and separately from that: create a file beta.txt with the word beta",
+          "trials" : 5
         },
         {
           "failingChecks" : {
@@ -685,42 +1358,42 @@
           "id" : "english-basics#0",
           "metrics" : {
             "cached_input_tokens" : {
-              "count" : 10,
-              "mean" : 1434,
-              "median" : 1434,
-              "p90" : 1434,
-              "total" : 14340
+              "count" : 5,
+              "mean" : 1476,
+              "median" : 1476,
+              "p90" : 1476,
+              "total" : 7380
             },
             "cost_usd" : {
-              "count" : 10,
-              "mean" : 0.0002897,
-              "median" : 0.0002897,
-              "p90" : 0.0002897,
-              "total" : 0.002897
+              "count" : 5,
+              "mean" : 0.0002918,
+              "median" : 0.0002918,
+              "p90" : 0.0002918,
+              "total" : 0.001459
             },
             "input_tokens" : {
-              "count" : 10,
-              "mean" : 1437,
-              "median" : 1437,
-              "p90" : 1437,
-              "total" : 14370
+              "count" : 5,
+              "mean" : 1479,
+              "median" : 1479,
+              "p90" : 1479,
+              "total" : 7395
             },
             "latency_ms" : {
-              "count" : 10,
-              "mean" : 1650.5743002,
-              "median" : 1623.3126670000001,
-              "p90" : 1798.144625,
-              "total" : 16505.743002
+              "count" : 5,
+              "mean" : 1664.3461336,
+              "median" : 1690.760458,
+              "p90" : 1825.7607090000001,
+              "total" : 8321.730668
             },
             "output_tokens" : {
-              "count" : 10,
+              "count" : 5,
               "mean" : 43,
               "median" : 43,
               "p90" : 43,
-              "total" : 430
+              "total" : 215
             },
             "provider_errors" : {
-              "count" : 10,
+              "count" : 5,
               "mean" : 0,
               "median" : 0,
               "p90" : 0,
@@ -731,13 +1404,13 @@
             "Update the Vite version.",
             "Update the Vite version"
           ],
-          "passed" : 10,
+          "passed" : 5,
           "problems" : [
 
           ],
           "rate" : 1,
           "title" : "Cyan, update the Vite version",
-          "trials" : 10
+          "trials" : 5
         },
         {
           "failingChecks" : {
@@ -747,42 +1420,42 @@
           "id" : "english-basics#1",
           "metrics" : {
             "cached_input_tokens" : {
-              "count" : 10,
-              "mean" : 1600,
-              "median" : 1600,
-              "p90" : 1600,
-              "total" : 16000
+              "count" : 5,
+              "mean" : 1312.8,
+              "median" : 1641,
+              "p90" : 1641,
+              "total" : 6564
             },
             "cost_usd" : {
-              "count" : 10,
-              "mean" : 0.00038399999999999996,
-              "median" : 0.000388,
-              "p90" : 0.000408,
-              "total" : 0.0038399999999999997
+              "count" : 5,
+              "mean" : 0.00062584,
+              "median" : 0.00031505,
+              "p90" : 0.001874,
+              "total" : 0.0031292
             },
             "input_tokens" : {
-              "count" : 10,
-              "mean" : 1603,
-              "median" : 1603,
-              "p90" : 1603,
-              "total" : 16030
+              "count" : 5,
+              "mean" : 1644,
+              "median" : 1644,
+              "p90" : 1644,
+              "total" : 8220
             },
             "latency_ms" : {
-              "count" : 10,
-              "mean" : 1961.6328251,
-              "median" : 1832.5461879999998,
-              "p90" : 2200.458458,
-              "total" : 19616.328251
+              "count" : 5,
+              "mean" : 1860.4843664,
+              "median" : 1894.302916,
+              "p90" : 2172.797666,
+              "total" : 9302.421832
             },
             "output_tokens" : {
-              "count" : 10,
-              "mean" : 60.2,
-              "median" : 61,
-              "p90" : 65,
-              "total" : 602
+              "count" : 5,
+              "mean" : 45.8,
+              "median" : 46,
+              "p90" : 46,
+              "total" : 229
             },
             "provider_errors" : {
-              "count" : 10,
+              "count" : 5,
               "mean" : 0,
               "median" : 0,
               "p90" : 0,
@@ -792,13 +1465,13 @@
           "outputs" : [
 
           ],
-          "passed" : 10,
+          "passed" : 5,
           "problems" : [
 
           ],
           "rate" : 1,
           "title" : "How is it going?",
-          "trials" : 10
+          "trials" : 5
         },
         {
           "failingChecks" : {
@@ -808,42 +1481,42 @@
           "id" : "english-basics#2",
           "metrics" : {
             "cached_input_tokens" : {
-              "count" : 10,
-              "mean" : 1667,
-              "median" : 1667,
-              "p90" : 1667,
-              "total" : 16670
+              "count" : 5,
+              "mean" : 1365.6,
+              "median" : 1707,
+              "p90" : 1707,
+              "total" : 6828
             },
             "cost_usd" : {
-              "count" : 10,
-              "mean" : 0.00032635000000000005,
-              "median" : 0.00032635000000000005,
-              "p90" : 0.00032635000000000005,
-              "total" : 0.0032635000000000003
+              "count" : 5,
+              "mean" : 0.00065268,
+              "median" : 0.00032835000000000004,
+              "p90" : 0.00195,
+              "total" : 0.0032634
             },
             "input_tokens" : {
-              "count" : 10,
-              "mean" : 1670,
-              "median" : 1670,
-              "p90" : 1670,
-              "total" : 16700
+              "count" : 5,
+              "mean" : 1710,
+              "median" : 1710,
+              "p90" : 1710,
+              "total" : 8550
             },
             "latency_ms" : {
-              "count" : 10,
-              "mean" : 1842.1418456,
-              "median" : 1745.8825205,
-              "p90" : 2161.672041,
-              "total" : 18421.418456
+              "count" : 5,
+              "mean" : 1824.279967,
+              "median" : 1784.418459,
+              "p90" : 2175.135375,
+              "total" : 9121.399835
             },
             "output_tokens" : {
-              "count" : 10,
+              "count" : 5,
               "mean" : 48,
               "median" : 48,
               "p90" : 48,
-              "total" : 480
+              "total" : 240
             },
             "provider_errors" : {
-              "count" : 10,
+              "count" : 5,
               "mean" : 0,
               "median" : 0,
               "p90" : 0,
@@ -853,13 +1526,13 @@
           "outputs" : [
             "Add a section about running the tests to the README."
           ],
-          "passed" : 10,
+          "passed" : 5,
           "problems" : [
 
           ],
           "rate" : 1,
-          "title" : "Leadheat, separately: add a section about running the tests to the README",
-          "trials" : 10
+          "title" : "Lantern, separately: add a section about running the tests to the README",
+          "trials" : 5
         },
         {
           "failingChecks" : {
@@ -869,42 +1542,42 @@
           "id" : "english-basics#3",
           "metrics" : {
             "cached_input_tokens" : {
-              "count" : 10,
-              "mean" : 1804,
-              "median" : 1804,
-              "p90" : 1804,
-              "total" : 18040
+              "count" : 5,
+              "mean" : 1475.2,
+              "median" : 1844,
+              "p90" : 1844,
+              "total" : 7376
             },
             "cost_usd" : {
-              "count" : 10,
-              "mean" : 0.00039319999999999996,
-              "median" : 0.00035319999999999997,
-              "p90" : 0.0004882,
-              "total" : 0.003932
+              "count" : 5,
+              "mean" : 0.00067256,
+              "median" : 0.0002802,
+              "p90" : 0.002242,
+              "total" : 0.0033628
             },
             "input_tokens" : {
-              "count" : 10,
-              "mean" : 1807,
-              "median" : 1807,
-              "p90" : 1807,
-              "total" : 18070
+              "count" : 5,
+              "mean" : 1847,
+              "median" : 1847,
+              "p90" : 1847,
+              "total" : 9235
             },
             "latency_ms" : {
-              "count" : 10,
-              "mean" : 1994.1081124999996,
-              "median" : 1895.6643749999998,
-              "p90" : 2404.055375,
-              "total" : 19941.081124999997
+              "count" : 5,
+              "mean" : 1866.52785,
+              "median" : 1603.5187919999998,
+              "p90" : 2357.093833,
+              "total" : 9332.63925
             },
             "output_tokens" : {
-              "count" : 10,
-              "mean" : 60,
-              "median" : 52,
+              "count" : 5,
+              "mean" : 45.4,
+              "median" : 37,
               "p90" : 79,
-              "total" : 600
+              "total" : 227
             },
             "provider_errors" : {
-              "count" : 10,
+              "count" : 5,
               "mean" : 0,
               "median" : 0,
               "p90" : 0,
@@ -914,80 +1587,80 @@
           "outputs" : [
 
           ],
-          "passed" : 10,
+          "passed" : 5,
           "problems" : [
 
           ],
           "rate" : 1,
           "title" : "Blue, cancel that",
-          "trials" : 10
+          "trials" : 5
         }
       ],
       "config" : {
         "id" : "gpt-6.1-terra · builtin",
         "prompt" : {
-          "hash" : "77083a26",
+          "hash" : "c1900e99",
           "label" : "builtin"
         },
         "subject" : "gpt-6.1-terra"
       },
       "summary" : {
         "failingChecks" : {
-          "has “vite”" : 2
+          "has “vite”" : 1
         },
         "metrics" : {
           "cached_input_tokens" : {
-            "count" : 150,
-            "mean" : 1590.0533333333333,
-            "median" : 1622,
-            "p90" : 1807,
-            "total" : 238508
+            "count" : 130,
+            "mean" : 1486.1846153846154,
+            "median" : 1650,
+            "p90" : 1842,
+            "total" : 193204
           },
           "cost_usd" : {
-            "count" : 150,
-            "mean" : 0.00043294933333333334,
-            "median" : 0.000376025,
-            "p90" : 0.0005749500000000001,
-            "total" : 0.0649424
+            "count" : 130,
+            "mean" : 0.0005157399999999999,
+            "median" : 0.0003318,
+            "p90" : 0.0005875499999999999,
+            "total" : 0.06704619999999999
           },
           "input_tokens" : {
-            "count" : 150,
-            "mean" : 1615.1333333333334,
-            "median" : 1625,
-            "p90" : 1810,
-            "total" : 242270
+            "count" : 130,
+            "mean" : 1649.6153846153845,
+            "median" : 1662,
+            "p90" : 1847,
+            "total" : 214450
           },
           "latency_ms" : {
-            "count" : 150,
-            "mean" : 2039.5039738799996,
-            "median" : 1902.8385,
-            "p90" : 2593.472458,
-            "total" : 305925.59608199995
+            "count" : 130,
+            "mean" : 1905.7029907307692,
+            "median" : 1824.7719585,
+            "p90" : 2330.027792,
+            "total" : 247741.388795
           },
           "output_tokens" : {
-            "count" : 150,
-            "mean" : 65.67333333333333,
-            "median" : 58.5,
-            "p90" : 92,
-            "total" : 9851
+            "count" : 130,
+            "mean" : 55.6,
+            "median" : 48,
+            "p90" : 80,
+            "total" : 7228
           },
           "provider_errors" : {
-            "count" : 150,
+            "count" : 130,
             "mean" : 0,
             "median" : 0,
             "p90" : 0,
             "total" : 0
           }
         },
-        "passed" : 148,
-        "rate" : 0.9866666666666667,
-        "rateWithoutKnown" : 0.9866666666666667,
-        "samples" : 150
+        "passed" : 129,
+        "rate" : 0.9923076923076923,
+        "rateWithoutKnown" : 0.9923076923076923,
+        "samples" : 130
       }
     }
   ],
   "schema" : 1,
-  "startedAt" : "2026-10-30T03:35:10Z",
+  "startedAt" : "2026-10-30T03:58:52Z",
   "suite" : "scenarios",
-  "trials" : 10
+  "trials" : 5
 }

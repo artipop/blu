@@ -539,6 +539,11 @@ now gives `shutdown_date`, and `gpt-4.1-mini` has one (2027-01-14): it is old.
   orchestrator prepares a worktree first), so the answer was lost and later steps ran in another situation than the
   scenario's; it now waits, and a lost answer fails the next step as `setup`. Cassettes match by utterance only, so
   the replay didn't notice; they were re-recorded.
+- **Scenario projects and languages.** The scenarios use made-up projects (`Pebble`, a git repository, cyan;
+  `Lantern`, a plain folder, blue) and Jira as the tracker (the agent is scripted: no token needed). The Russian
+  scenarios keep the real sessions' phrases with the names replaced; each has an English twin (`-en`) with the same
+  steps and expectations. An answer to the agent's question is `instruct` in the same conversation: the app sees a
+  question from its answer as a whole (D42), so the scripted answers keep the agents' own words, with or without "?".
 - **What is committed.** The baseline (`.json` and `.md`) and the prices; per-run reports in `evals/runs/` are
   git-ignored. A prompt or model change commits a re-accepted baseline with it, so the diff shows its effect.
 - **Measuring, not fitting.** The eval never changes a prompt; prompts change by general rules only (AGENTS.md).
@@ -548,3 +553,25 @@ now gives `shutdown_date`, and `gpt-4.1-mini` has one (2027-01-14): it is old.
 - **promptfoo** was considered for comparing models in a browser and left out for now: it would see only the parse
   JSON (intent, addressee), not the app-level checks. If wanted, an export of a run's recorded (instructions, input)
   pairs with assertions on the parse fields is an add-on, not a replacement.
+
+### D42. Understanding text is the model's job; the agent's answer goes to the models as data
+
+- **The rule** (AGENTS.md): whether an utterance or an agent's answer is a question, an answer, a refinement, which
+  project or color it names, a word in another case — the model decides, from raw text in the JSON context and a
+  general rule in `commands.md` / `voice.md`. Code does only mechanical things: trim, compare identical strings, cut
+  to a length. No `contains("?")`, ending parsing, keyword lists or regexes over people's or agents' words.
+- **What changed.** The app used to tell "the agent asked something" by a "?" in its answer (`agentQuestion`), and
+  only then showed the parser `agent_question` and the voice `agent_question` instead of `summary`. Agents ask
+  without a question mark ("tell me the name and I'll look"), and then the user's answer read as a refinement. Now
+  the parser gets `agent_answer` for every conversation whose last task finished, the voice always gets the
+  `summary`, and the rules say how to read them: an answer that offers options or asks to choose, name or confirm
+  something is waiting for the user. A long answer is cut to its beginning and end (`VoicePrompt.speakableEnds`),
+  mechanically.
+- **The audit** (2026-10-30). Also found: Russian color stems in `BlobColor` (only the tests' offline rule parser
+  used them: moved to `bluTests/Support`); left as they are, being mechanical or not about people's words —
+  `TextNormalizer` (identical-text dedupe of repeated transcripts and name conflicts), markdown stripping in
+  `VoicePrompt.speakable`, the dev-server URL pattern in `BlobStage.localServerURL`, error-message markers in
+  `ACPMapping.isAuthError` and the "Supported values are:" parse in `OpenAISampling` (provider and tool messages,
+  not speech), the mock agent's approval trigger words (a demo agent, not the app's understanding). The tests'
+  `RuleCommandParser` stays a stand-in for the model in offline `AppModel` tests.
+

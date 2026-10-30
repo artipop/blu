@@ -143,6 +143,24 @@ struct LiveProtocolTests {
         #expect(VoicePrompt.speakable(String(repeating: "слово ", count: 200)).count <= 300)
     }
 
+    @Test func longAnswersKeepBothEnds() {
+        let answer = "Начало: обновил зависимости. " + String(repeating: "подробности ", count: 100) + "Какой вариант взять — первый или второй"
+        let spoken = VoicePrompt.speakableEnds(answer, limit: 200)
+        #expect(spoken.count <= 200)
+        #expect(spoken.hasPrefix("Начало"))
+        #expect(spoken.hasSuffix("первый или второй"))
+        #expect(VoicePrompt.speakableEnds("Коротко.", limit: 200) == "Коротко.")
+    }
+
+    /// Whether the agent asks something is the model's call: the parser gets the answer with or without a "?".
+    @Test func theParserGetsTheAgentsAnswerWithoutLookingForAQuestionMark() {
+        let done = AgentTask(projectId: UUID(), instruction: "x", status: .completed,
+                             resultSummary: "Нашёл 37 задач. Если нужен конкретный спринт — скажи название")
+        #expect(AppModel.agentAnswer(done) == "Нашёл 37 задач. Если нужен конкретный спринт — скажи название")
+        let running = AgentTask(projectId: UUID(), instruction: "x", status: .running, resultSummary: "…")
+        #expect(AppModel.agentAnswer(running) == nil)
+    }
+
     @Test func instructionsListProjectsWithoutCode() async {
         let blue = Project(name: "LEDFIT", color: .blue, aliases: ["ледфит"], sortIndex: 0)
         var task = AgentTask(projectId: blue.id, instruction: "сделай меню")

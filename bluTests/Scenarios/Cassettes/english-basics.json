@@ -5,19 +5,19 @@
       "utterance" : "Cyan, update the Vite version"
     },
     {
-      "response" : "{\"command\":\"How is the Vite update going?\",\"conversation\":\"continue\",\"new_blob_name\":null,\"question\":null,\"intent\":\"status\",\"project_ids\":[\"p2\"]}",
+      "response" : "{\"command\":\"How is the Vite version update going?\",\"conversation\":\"continue\",\"new_blob_name\":null,\"question\":null,\"intent\":\"status\",\"project_ids\":[\"p2\"]}",
       "utterance" : "How is it going?"
     },
     {
       "response" : "{\"command\":\"Add a section about running the tests to the README.\",\"conversation\":\"new\",\"new_blob_name\":null,\"question\":null,\"intent\":\"instruct\",\"project_ids\":[\"p1\"]}",
-      "utterance" : "Leadheat, separately: add a section about running the tests to the README"
+      "utterance" : "Lantern, separately: add a section about running the tests to the README"
     },
     {
-      "response" : "{\"command\":\"Cancel the task of adding a section about running the tests to the README.\",\"conversation\":\"continue\",\"new_blob_name\":null,\"question\":null,\"intent\":\"cancel_task\",\"project_ids\":[\"p1\"]}",
+      "response" : "{\"command\":\"\",\"conversation\":\"continue\",\"new_blob_name\":null,\"question\":null,\"intent\":\"cancel_task\",\"project_ids\":[\"p1\"]}",
       "utterance" : "Blue, cancel that"
     }
   ],
   "model" : "gpt-6.1-terra",
-  "recordedAt" : "2026-10-30T03:33:19Z",
+  "recordedAt" : "2026-10-30T03:58:20Z",
   "scenario" : "english-basics"
 }

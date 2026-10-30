@@ -1,0 +1,15 @@
+{
+  "entries" : [
+    {
+      "response" : "{\"command\":\"Check which issues are assigned to me.\",\"conversation\":\"new\",\"new_blob_name\":null,\"question\":null,\"intent\":\"instruct\",\"project_ids\":[\"p2\"]}",
+      "utterance" : "Pebble, check which issues are assigned to me"
+    },
+    {
+      "response" : "{\"command\":\"Find the Jira issues assigned to me in sprint 42.\",\"conversation\":\"continue\",\"new_blob_name\":null,\"question\":null,\"intent\":\"instruct\",\"project_ids\":[\"p2\"]}",
+      "utterance" : "The ones in sprint 42"
+    }
+  ],
+  "model" : "gpt-6.1-terra",
+  "recordedAt" : "2026-10-30T03:57:37Z",
+  "scenario" : "my-issues-en"
+}

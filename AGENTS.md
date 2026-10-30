@@ -54,7 +54,8 @@ git-ignored). Older live tests use `TEST_RUNNER_BLU_LIVE_AGENTS/CLAUDE/VOICE/PAR
 
 ### Voice scenarios (`bluTests/Scenarios`)
 
-Phrases from real GPT-Live sessions (lightly cleaned) go into `AppModel` exactly as the voice hands them over, through
+Phrases from real GPT-Live sessions (lightly cleaned; made-up projects `Pebble` and `Lantern`, Jira as the tracker,
+each Russian scenario with an English twin `-en`) go into `AppModel` exactly as the voice hands them over, through
 the real parsing prompt, into the orchestrator and a `ScriptedAgent` the test drives itself. Each step checks the
 addressee, intent, the task text the agent gets, new vs. same conversation, and parallel start vs. queue. The model's
 answers are stored in cassettes, so the default run is fast and deterministic. After changing a prompt or the
@@ -79,6 +80,12 @@ baseline (`--accept`) with the change. Details in `evals/README.md` (D41).
   words, names or examples from scenarios in prompts; an example in a prompt comes from another domain and only
   illustrates the rule. If a general rule doesn't pass a scenario, the step stays `known` — the prompt doesn't grow
   special cases.
+- **Understanding text is the model's job, never character tricks.** Anything that needs to understand what a
+  person or an agent said — is it a question, an answer, a refinement, which project, a word in another case or
+  language — is decided by a model: the raw text goes to the parser or the voice as JSON data, a general rule goes
+  into `commands.md` / `voice.md`. No `contains("?")`, no ending or declension parsing, no keyword or stop-word lists,
+  no regexes over utterances or agent answers. Code does only mechanical things: trim, compare identical strings,
+  cut to a length. Found an existing heuristic: replace it this way and check with the scenarios and the eval.
 - **Model choice by evals, not by habit (D40).** Models come from the providers' lists (`ModelCatalog`), the user
   picks them in Settings ▸ Models; "automatic" is the first fresh model of `OpenAIModelProvider.preferredCommandModels`,
   a short list chosen by evals. A model the provider has given a `shutdown_date` is old: never a default, never

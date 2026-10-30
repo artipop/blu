@@ -91,8 +91,8 @@ struct PromptsTests {
     @Test func voiceEventsAreJSONWithoutEmptyFields() {
         var event = VoiceEvent(.taskCompleted, project: Project(name: "логарифм", color: .cyan), language: "ru")
         event.task = "Обнови Vite"
-        event.agentQuestion = "Поставить тег?"
-        #expect(event.json == #"{"agent_question":"Поставить тег?","color":"голубой","event":"task_completed","project":"логарифм","task":"Обнови Vite"}"#)
+        event.summary = "Обновил. Поставить тег?"
+        #expect(event.json == #"{"color":"голубой","event":"task_completed","project":"логарифм","summary":"Обновил. Поставить тег?","task":"Обнови Vite"}"#)
         var missed = VoiceEvent(.missedWhileVoiceOff)
         missed.events = [VoiceEvent(.emptyCommand)]
         #expect(missed.json == #"{"event":"missed_while_voice_off","events":[{"event":"empty_command"}]}"#)

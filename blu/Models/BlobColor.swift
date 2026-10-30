@@ -44,32 +44,4 @@ nonisolated enum BlobColor: String, Codable, Sendable, CaseIterable, Identifiabl
         case .cyan: (0.25, 0.85, 0.95)
         }
     }
-
-    /// Russian adjective stems (after "ё" → "е" normalization). Combined with adjective endings.
-    var russianStems: [String] {
-        switch self {
-        case .blue: ["син"]
-        case .red: ["красн"]
-        case .green: ["зелен"]
-        case .yellow: ["желт"]
-        case .orange: ["оранжев"]
-        case .purple: ["фиолетов", "сиренев"]
-        case .pink: ["розов"]
-        case .cyan: ["голуб", "бирюзов"]
-        }
-    }
-
-    /// Whole English words.
-    var englishWords: [String] {
-        switch self {
-        case .blue: ["blue"]
-        case .red: ["red"]
-        case .green: ["green"]
-        case .yellow: ["yellow"]
-        case .orange: ["orange"]
-        case .purple: ["purple", "violet"]
-        case .pink: ["pink"]
-        case .cyan: ["cyan", "teal"]
-        }
-    }
 }

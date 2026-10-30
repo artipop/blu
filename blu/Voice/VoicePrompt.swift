@@ -38,6 +38,16 @@ nonisolated enum VoicePrompt {
         return clip(result, limit)
     }
 
+    /// `speakable`, but a long text keeps both its beginning and its end (a question or options usually close an
+    /// answer, the gist opens it); what they mean is for the model to judge. Mechanical: no reading of the text.
+    static func speakableEnds(_ text: String, limit: Int) -> String {
+        let whole = speakable(text, limit: .max)
+        guard whole.count > limit else { return whole }
+        let half = (limit - 3) / 2
+        return String(whole.prefix(half)).trimmingCharacters(in: .whitespaces) + " … "
+            + String(whole.suffix(half)).trimmingCharacters(in: .whitespaces)
+    }
+
     static func clip(_ text: String, _ limit: Int) -> String {
         text.count <= limit ? text : String(text.prefix(limit - 1)).trimmingCharacters(in: .whitespaces) + "…"
     }
