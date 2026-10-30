@@ -10,60 +10,13 @@ nonisolated enum AppDatabase {
 
     /// The app's data folder: the database and the task worktrees.
     static var directory: URL { applicationSupport.appendingPathComponent("blu", isDirectory: true) }
-    /// Where the data lived before the app was called blu everywhere.
-    static var legacyDirectory: URL { applicationSupport.appendingPathComponent("VoiceBlobs", isDirectory: true) }
     static var url: URL { directory.appendingPathComponent("blobs.sqlite") }
 
     static func open(at url: URL = url) throws -> any DatabaseWriter {
-        let moved = url == Self.url ? moveLegacyFolder(from: legacyDirectory, to: directory) : false
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         let database = try DatabaseQueue(path: url.path)
         try migrate(database)
-        if moved { try relinkWorktrees(in: database, from: legacyDirectory, to: directory) }
         return database
-    }
-
-    /// Moves the old data folder to the new one, once: only when the new one doesn't exist yet.
-    static func moveLegacyFolder(from old: URL, to new: URL) -> Bool {
-        let files = FileManager.default
-        guard files.fileExists(atPath: old.path), !files.fileExists(atPath: new.path) else { return false }
-        do {
-            try files.moveItem(at: old, to: new)
-            return true
-        } catch {
-            return false
-        }
-    }
-
-    /// After the move: task workspaces point to the new folder, and every repository is told where its worktrees
-    /// are now (`git worktree repair`), so commits and cleanup keep working.
-    static func relinkWorktrees(in database: any DatabaseWriter, from old: URL, to new: URL) throws {
-        let oldPath = old.standardizedFileURL.path, newPath = new.standardizedFileURL.path
-        let escaped = { (path: String) in path.replacingOccurrences(of: "/", with: "\\/") }
-        let workspaces: [String] = try database.write { db in
-            for (from, to) in [(escaped(oldPath) + "\\/", escaped(newPath) + "\\/"), (oldPath + "/", newPath + "/")] {
-                try #sql("""
-                    UPDATE "tasks" SET "workspace" = replace("workspace", \(bind: from), \(bind: to))
-                    WHERE "workspace" IS NOT NULL
-                    """).execute(db)
-            }
-            return try #sql("""
-                SELECT "workspace" FROM "tasks" WHERE "workspace" IS NOT NULL
-                """, as: String.self).fetchAll(db)
-        }
-        var repaired = Set<String>()
-        for text in workspaces {
-            guard let workspace = try? JSONDecoder().decode(TaskWorkspace.self, from: Data(text.utf8)),
-                  workspace.state != .removed, FileManager.default.fileExists(atPath: workspace.worktreePath),
-                  repaired.insert(workspace.worktreePath).inserted else { continue }
-            let git = Process()
-            git.executableURL = URL(fileURLWithPath: "/usr/bin/git")
-            git.arguments = ["-C", workspace.repositoryPath, "worktree", "repair", workspace.worktreePath]
-            git.standardOutput = FileHandle.nullDevice
-            git.standardError = FileHandle.nullDevice
-            try? git.run()
-            git.waitUntilExit()
-        }
     }
 
     /// For tests and previews.

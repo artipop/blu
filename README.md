@@ -158,8 +158,7 @@ Text / voice (GPT-Live) → ProjectRouter → CommandInterpreter → TaskOrchest
 | `blu/UI`, `blu/Shaders` | the blob space, one shader for the whole canvas, the result panel, the project editor |
 | `bluTests` | tests of routing, intents, states, storage, the orchestrator; the ACP adapter against a fake agent in Python; live tests (off by default) |
 
-Data lives in `~/Library/Application Support/blu/blobs.sqlite` (before the rename, `VoiceBlobs`; the folder moves by
-itself on first launch). Audio is never saved. CloudKit sync (the `projects` table) turns on only if the app is
+Data lives in `~/Library/Application Support/blu/blobs.sqlite`. Audio is never saved. CloudKit sync (the `projects` table) turns on only if the app is
 signed with an iCloud container (D5, D6).
 
 All architecture decisions are in [docs/DECISIONS.md](docs/DECISIONS.md).

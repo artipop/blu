@@ -98,6 +98,9 @@ baseline (`--accept`) with the change. Details in `evals/README.md` (D41).
 - **Restarting the app interrupts running tasks** (they become "interrupted by restart"). Before restarting the
   dev build, check `sqlite3 ~/Library/Application\ Support/blu/blobs.sqlite "select status from tasks where
   status in ('running','needsApproval','queued')"` and ask the user if anything runs.
+- **No users yet but Artem: no compatibility with old data.** A rename, a moved folder or a changed format needs no
+  migration code, legacy paths or fallbacks — move or drop the local data by hand (quit the app first) and keep the code
+  clean. Database migrations stay forward-only as they are; this changes when the app gets other users.
 - Record decisions in `docs/DECISIONS.md` (next free `D` number — check, numbers are shared between sessions) and
   plans in `docs/ROADMAP.md`.
 
@@ -131,7 +134,7 @@ Key facts:
   values are in the Keychain (`org.deffun.blu.mcp`, account `<project>/<server>/<NAME>`), never in synced settings.
 - **Approval rules (D36):** "always allow similar" / a whole MCP server / everything, stored per project; covered
   requests are approved by the orchestrator without asking.
-- **Storage:** `~/Library/Application Support/blu/` (`blobs.sqlite`, `Worktrees/`; moved from the old `VoiceBlobs` folder on first launch, worktrees re-linked); projects and prompts sync through CloudKit
+- **Storage:** `~/Library/Application Support/blu/` (`blobs.sqlite`, `Worktrees/`); projects and prompts sync through CloudKit
   when the app is signed with a container; folders, tasks and paths are local. The OpenAI key is in the Keychain
   (`org.deffun.blu.openai`).
 - **Logs:** subsystem `org.deffun.blu`, categories `voice`, `commands`, `prompts`, `models`.
