@@ -100,7 +100,8 @@ baseline (`--accept`) with the change. Details in `evals/README.md` (D41).
   status in ('running','needsApproval','queued')"` and ask the user if anything runs.
 - **No users yet but Artem: no compatibility with old data.** A rename, a moved folder or a changed format needs no
   migration code, legacy paths or fallbacks — move or drop the local data by hand (quit the app first) and keep the code
-  clean. Database migrations stay forward-only as they are; this changes when the app gets other users.
+  clean. Database migrations stay forward-only as they are; things to clean up before other users come (squashing
+  migrations and the like) go to `docs/RELEASE_CHECKLIST.md`.
 - Record decisions in `docs/DECISIONS.md` (next free `D` number — check, numbers are shared between sessions) and
   plans in `docs/ROADMAP.md`.
 
