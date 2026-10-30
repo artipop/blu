@@ -113,6 +113,15 @@ nonisolated struct CaseResult: Codable, Sendable {
     var metrics: [String: MetricStats]
 }
 
+/// The 95% Wilson interval of a pass rate.
+nonisolated func wilsonInterval(passed: Int, of count: Int) -> (low: Double, high: Double)? {
+    guard count > 0 else { return nil }
+    let n = Double(count), p = Double(passed) / n, z = 1.96
+    let center = (p + z * z / (2 * n)) / (1 + z * z / n)
+    let margin = z * (p * (1 - p) / n + z * z / (4 * n * n)).squareRoot() / (1 + z * z / n)
+    return (max(0, center - margin), min(1, center + margin))
+}
+
 nonisolated struct ConfigSummary: Codable, Sendable {
     var samples: Int
     var passed: Int
@@ -203,10 +212,23 @@ nonisolated struct EvalComparison: Sendable {
     var config: EvalConfig
     var before: Double
     var after: Double
+    /// Samples behind each rate.
+    var beforeCount: Int
+    var afterCount: Int
     var better: [Change]
     var worse: [Change]
 
     var delta: Double { after - before }
+
+    /// How many standard errors the drop is (a two-proportion z-test, pooled): above 1.645 it is unlikely to be
+    /// noise (one-sided, p < 0.05). Positive for a drop.
+    var dropZ: Double {
+        guard beforeCount > 0, afterCount > 0 else { return 0 }
+        let pooled = (before * Double(beforeCount) + after * Double(afterCount)) / Double(beforeCount + afterCount)
+        let variance = pooled * (1 - pooled) * (1 / Double(beforeCount) + 1 / Double(afterCount))
+        guard variance > 0 else { return before > after ? .infinity : 0 }
+        return (before - after) / variance.squareRoot()
+    }
 
     init(_ new: ConfigResult, against old: ConfigResult, name: String) {
         against = name
@@ -214,6 +236,8 @@ nonisolated struct EvalComparison: Sendable {
         config = new.config
         before = old.summary.rate
         after = new.summary.rate
+        beforeCount = old.summary.samples
+        afterCount = new.summary.samples
         let changes = new.cases.compactMap { item -> Change? in
             guard let was = old.cases.first(where: { $0.id == item.id }), was.rate != item.rate else { return nil }
             return Change(caseId: item.id, title: item.title, before: was.rate, after: item.rate)
@@ -223,7 +247,11 @@ nonisolated struct EvalComparison: Sendable {
     }
 
     /// The pass rate fell by more than `maxDrop` (a share, 0.05 = five points).
-    func regressed(maxDrop: Double) -> Bool { before - after > maxDrop + 1e-9 }
+    func droppedOver(_ maxDrop: Double) -> Bool { before - after > maxDrop + 1e-9 }
+
+    /// A regression: the drop is over `maxDrop` and is not noise. With 75 samples two runs of the same thing differ
+    /// by about ±5 points, so a bare threshold would fail every sixth run for nothing.
+    func regressed(maxDrop: Double) -> Bool { droppedOver(maxDrop) && dropZ > 1.645 }
 }
 
 /// Every comparison of a run: each configuration against the run's first one (a prompt variant or another model
@@ -336,7 +364,8 @@ nonisolated struct EvalPrices: Codable, Sendable {
 nonisolated enum EvalMarkdown {
     static func render(_ report: EvalReport, comparisons: [EvalComparison], maxDrop: Double) -> String {
         var lines = ["# Eval: \(report.suite) — \(report.startedAt)", "",
-                     "\(report.trials) runs per scenario. Pass = every check of the step passed. Known steps count too.",
+                     "\(report.trials) runs per scenario. Pass = every check of the step passed. Known steps count too. "
+                     + "[low–high] is the 95% interval of the pass rate.",
                      "", "## Summary", "",
                      "| config | prompt | pass | without known | known | checks failing | provider errors | latency p50 / p90 | tokens in (cached) / out | cost |",
                      "|---|---|---|---|---|---|---|---|---|---|"]
@@ -344,7 +373,7 @@ nonisolated enum EvalMarkdown {
             let s = result.summary
             let tokens = "\(int(s.metrics[EvalMetric.inputTokens]?.total)) (\(int(s.metrics[EvalMetric.cachedInputTokens]?.total))) / \(int(s.metrics[EvalMetric.outputTokens]?.total))"
             lines.append("| \(result.config.subject) | \(result.config.prompt.label) `\(result.config.prompt.hash)` | "
-                         + "\(percent(s.rate)) (\(s.passed)/\(s.samples)) | \(percent(s.rateWithoutKnown)) | \(percent(s.knownRate)) | "
+                         + "\(percent(s.rate)) \(interval(s.passed, s.samples)) (\(s.passed)/\(s.samples)) | \(percent(s.rateWithoutKnown)) | \(percent(s.knownRate)) | "
                          + "\(checks(s.failingChecks)) | \(int(s.metrics[EvalMetric.providerErrors]?.total ?? 0)) | "
                          + "\(ms(s.metrics[EvalMetric.latency])) | \(tokens) | \(usd(s.metrics[EvalMetric.cost]?.total)) |")
         }
@@ -352,7 +381,8 @@ nonisolated enum EvalMarkdown {
         if !comparisons.isEmpty {
             lines += ["", "## Changes", ""]
             for c in comparisons {
-                let flag = c.against != "previous run" && c.regressed(maxDrop: maxDrop) ? " **— regression**" : ""
+                let flag = c.against != "previous run" && c.regressed(maxDrop: maxDrop) ? " **— regression**"
+                    : c.droppedOver(maxDrop) ? String(format: " — a drop, but within noise (z %.1f)", c.dropZ) : ""
                 let base = c.against == "reference" ? c.baseConfig.id
                     : "\(c.against) \(c.baseConfig.id) `\(c.baseConfig.prompt.hash)`"
                 lines.append("- **\(c.config.id)** vs \(base): \(percent(c.before)) → \(percent(c.after)) (\(points(c.delta)))\(flag)")
@@ -383,6 +413,11 @@ nonisolated enum EvalMarkdown {
     static func percent(_ value: Double?) -> String {
         guard let value else { return "—" }
         return String(format: "%.0f%%", value * 100)
+    }
+
+    static func interval(_ passed: Int, _ count: Int) -> String {
+        guard let (low, high) = wilsonInterval(passed: passed, of: count) else { return "" }
+        return String(format: "[%.0f–%.0f]", low * 100, high * 100)
     }
 
     static func points(_ delta: Double) -> String { String(format: "%+.1f pp", delta * 100) }

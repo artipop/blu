@@ -139,6 +139,8 @@ nonisolated struct LanguageModelReply: Sendable {
 
 nonisolated struct CommandParseError: Error, LocalizedError {
     var message: String
+    /// The provider's HTTP status, when the error is an HTTP answer.
+    var statusCode: Int? = nil
     var errorDescription: String? { message }
 }
 

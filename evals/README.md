@@ -23,7 +23,7 @@ scripts/test.sh eval --accept                          # the run becomes the bas
 | `--models` | the test model (`TestModels.command()`) | comma-separated; the first is the reference |
 | `--prompts` | `builtin` | `builtin` or a folder with `commands.md` (the `BLU_PROMPTS_DIR` layout), relative to the repository |
 | `--scenarios` | all | comma-separated scenario names |
-| `--max-drop` | 0.05 | allowed drop of the pass rate (a share: 0.05 = 5 points) |
+| `--max-drop` | 0.05 | allowed drop of the pass rate (a share: 0.05 = 5 points); a larger drop fails only when it is not noise |
 | `--parallel` | 4 | trials running at once |
 | `--accept` | off | write `scenarios-baseline.json` / `.md` |
 
@@ -39,7 +39,7 @@ variants in `evals/prompts/<name>/` (commit one if it is worth discussing) or an
   `known` are not hidden: they have a pass rate too, so a known issue that is almost fixed shows. The summary gives
   the rate with and without them.
 - **Which checks fail**, how often, a few distinct problems and the task texts that came out.
-- **Parse latency**: model time of the step's answered calls, median and p90. **Provider errors** (HTTP errors, timeouts) are counted apart: the step still fails, but an outage doesn't read as a bad prompt.
+- **Parse latency**: model time of the step's answered calls, median and p90. **Provider errors** (HTTP errors, timeouts) are retried and counted apart, so an outage doesn't read as a bad prompt.
 - **Tokens and price**: input (cached), output, cost from `prices.json`. Check the prices there: they were not taken
   from OpenAI's own page.
 
@@ -59,10 +59,27 @@ Each run is compared with:
 - **the baseline** — the same model and prompt label in `scenarios-baseline.json`;
 - **the previous run** in `runs/`.
 
-The report lists the overall change and the steps that got better or worse. A drop of more than `--max-drop` against
-the reference or the baseline fails the profile. The previous run is reported only: it may have been an experiment.
-With 5 runs one step moves in steps of 20%, so look at the overall rate and rerun with more runs before trusting a
-single step's change.
+The report lists the overall change and the steps that got better or worse. A drop against the reference or the
+baseline fails the profile when it is both over `--max-drop` and unlikely to be noise (a one-sided two-proportion
+z-test, p < 0.05); a bigger drop that is within noise is marked as such. The previous run is reported only: it may
+have been an experiment. Why: with 75 samples (5 runs) two runs of the same model and prompt differ by about ±5
+points, so a bare threshold would fail every sixth run for nothing. The summary gives the 95% interval of each rate.
+For a decision (a new model, a prompt change) use `--runs 10` or more; one step moves in steps of `1/runs`, so judge
+by the overall rate, not by a single step.
+
+## Making results predictable
+
+- **Network failures are retried.** A network error, 408, 429 or 5xx is retried twice with a pause (the eval
+  measures the model and the prompt, not the network); every failed call is still counted in *provider errors*.
+- **Checks are about behavior, not wording.** A check says what the app must do: the addressee, a new or the same
+  conversation, a parallel start, words the agent's task must keep. `instructionHas: ["меня|мне"]` accepts either
+  word for the same meaning. Where two intents lead to the same behavior (with nothing running, `refine` continues
+  the conversation like `instruct`), the step checks the behavior and not the label.
+- **Scripted steps must land.** `agentAnswers` waits until the agent actually has the task (the orchestrator prepares
+  a worktree first) and checks that the task ended; if not, the next step fails with a `setup` check instead of
+  silently running in another situation.
+- Loosening a check is fine only when the old one tested something the user doesn't care about. A check the model
+  fails for a real reason stays, and the step gets `known` (AGENTS.md: no fitting).
 
 ## Adding a suite (voice providers, ROADMAP 10)
 

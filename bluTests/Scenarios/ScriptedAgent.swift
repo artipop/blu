@@ -38,11 +38,15 @@ actor ScriptedAgent: AgentAdapter {
         continuation.yield(.progress("работаю над: \(request.instruction)"))
     }
 
-    /// Ends the task's turn with an answer (which may end with a question to the user).
-    func finish(_ taskId: UUID, summary: String) {
-        guard let turn = turns.removeValue(forKey: taskId) else { return }
+    /// Ends the task's turn with an answer (which may end with a question to the user). Waits up to five seconds
+    /// for the turn to start; false if it never did.
+    @discardableResult
+    func finish(_ taskId: UUID, summary: String) async -> Bool {
+        for _ in 0..<100 where turns[taskId] == nil { try? await Task.sleep(for: .milliseconds(50)) }
+        guard let turn = turns.removeValue(forKey: taskId) else { return false }
         turn.continuation.yield(.completed(summary: summary, artifacts: []))
         turn.continuation.finish()
+        return true
     }
 
     func isWorking(on taskId: UUID) -> Bool { turns[taskId] != nil }

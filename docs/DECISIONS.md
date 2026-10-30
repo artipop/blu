@@ -529,9 +529,16 @@ now gives `shutdown_date`, and `gpt-4.1-mini` has one (2027-01-14): it is old.
   times is almost fixed, and a known step at 100% is a mark to re-check.
 - **Comparisons and the gate.** Against the run's first configuration (the reference), against the committed
   baseline (`evals/scenarios-baseline.json`, the same model and prompt label, or the old reference for a new
-  default model) and against the previous run. A drop of the overall pass rate by more than `--max-drop` (5 points)
-  against the reference or the baseline fails the profile; the previous run is only reported (it may have been an
-  experiment). The gate looks at the overall rate: with 5 runs one step moves in 20% steps.
+  default model) and against the previous run. A drop of the overall pass rate against the reference or the
+  baseline fails the profile when it is over `--max-drop` (5 points) and not noise (a one-sided two-proportion
+  z-test, p < 0.05): with 75 samples two runs of the same thing differ by about ±5 points. The previous run is only
+  reported (it may have been an experiment). The report gives 95% intervals.
+- **Predictability.** Network failures, 408, 429 and 5xx are retried by the eval (and counted). Checks test behavior,
+  not wording: `instructionHas` takes alternatives (`"a|b"`), and a step whose two possible intents act the same
+  checks the behavior only. The harness's `agentAnswers` used to fire before the scripted agent had the task (the
+  orchestrator prepares a worktree first), so the answer was lost and later steps ran in another situation than the
+  scenario's; it now waits, and a lost answer fails the next step as `setup`. Cassettes match by utterance only, so
+  the replay didn't notice; they were re-recorded.
 - **What is committed.** The baseline (`.json` and `.md`) and the prices; per-run reports in `evals/runs/` are
   git-ignored. A prompt or model change commits a re-accepted baseline with it, so the diff shows its effect.
 - **Measuring, not fitting.** The eval never changes a prompt; prompts change by general rules only (AGENTS.md).

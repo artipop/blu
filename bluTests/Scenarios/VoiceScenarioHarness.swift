@@ -42,6 +42,8 @@ nonisolated struct Expect: Sendable {
     var intent: Intent?
     var conversation: Conversation?
     var runs: Run?
+    /// Words the task text must have (case-insensitive substrings); "a|b" is either of them, for the same
+    /// meaning in other words ("меня|мне").
     var instructionHas: [String] = []
     var instructionLacks: [String] = []
     /// Seen going wrong in a real session and not fixed yet: the step's failures are reported as a known issue.
@@ -196,6 +198,7 @@ final class ScenarioHarness {
     private(set) var stepTasks: [Int: UUID] = [:]
     /// Called after every `say` step; evals put the step's latency and tokens here.
     var measureStep: (() -> [String: Double])?
+    private var setupProblems: [String] = []
 
     init(languageModel: any LanguageModel, agent: (any AgentAdapter)?, language: String,
          rules: @escaping @Sendable () -> String = { BuiltInPrompts.text(.commands) }) async throws {
@@ -249,11 +252,23 @@ final class ScenarioHarness {
             case .say(let words, let expect):
                 var outcome = await say(words, expect: expect, step: index)
                 outcome.metrics = measureStep?() ?? [:]
+                // A scripted step before this one failed: the situation is not the scenario's, say so here.
+                for problem in setupProblems { outcome.checks.append(StepCheck(name: "setup", passed: false, problem: problem)) }
+                setupProblems = []
                 outcomes.append(outcome)
             case .agentAnswers(let step, let summary):
-                guard let taskId = stepTasks[step], let scripted else { continue }
-                await scripted.finish(taskId, summary: summary)
-                _ = await waitUntil(timeout: .seconds(5)) { self.model.orchestrator.tasks[taskId]?.status.isTerminal == true }
+                guard let scripted else { continue }
+                // The agent gets a task only after the orchestrator has prepared its folder (a worktree): wait for
+                // that, or the answer would go nowhere and the next steps would see the task still running.
+                let answered: Bool
+                if let taskId = stepTasks[step], await scripted.finish(taskId, summary: summary) {
+                    answered = await waitUntil(timeout: .seconds(5)) {
+                        self.model.orchestrator.tasks[taskId]?.status.isTerminal == true
+                    }
+                } else {
+                    answered = false
+                }
+                if !answered { setupProblems.append("the agent's answer to step \(step) didn't land") }
                 // Conversations are ordered by their last activity: keep that order the same on every run.
                 try? await Task.sleep(for: .milliseconds(300))
             }
@@ -294,7 +309,8 @@ final class ScenarioHarness {
         if let task {
             let instruction = task.instruction.lowercased()
             for word in expect.instructionHas {
-                check("has “\(word)”", instruction.contains(word.lowercased()), "the task “\(task.instruction)” lacks “\(word)”")
+                let any = word.lowercased().split(separator: "|").contains { instruction.contains($0) }
+                check("has “\(word)”", any, "the task “\(task.instruction)” lacks “\(word)”")
             }
             for word in expect.instructionLacks {
                 check("lacks “\(word)”", !instruction.contains(word.lowercased()), "the task “\(task.instruction)” has an extra “\(word)”")

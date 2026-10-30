@@ -1,11 +1,11 @@
 {
   "entries" : [
     {
-      "response" : "{\"command\":\"Update the Vite version\",\"conversation\":\"new\",\"new_blob_name\":null,\"question\":null,\"intent\":\"instruct\",\"project_ids\":[\"p2\"]}",
+      "response" : "{\"command\":\"Update the Vite version.\",\"conversation\":\"new\",\"new_blob_name\":null,\"question\":null,\"intent\":\"instruct\",\"project_ids\":[\"p2\"]}",
       "utterance" : "Cyan, update the Vite version"
     },
     {
-      "response" : "{\"command\":\"How is the Vite version update going?\",\"conversation\":\"continue\",\"new_blob_name\":null,\"question\":null,\"intent\":\"status\",\"project_ids\":[\"p2\"]}",
+      "response" : "{\"command\":\"How is the Vite update going?\",\"conversation\":\"continue\",\"new_blob_name\":null,\"question\":null,\"intent\":\"status\",\"project_ids\":[\"p2\"]}",
       "utterance" : "How is it going?"
     },
     {
@@ -13,11 +13,11 @@
       "utterance" : "Leadheat, separately: add a section about running the tests to the README"
     },
     {
-      "response" : "{\"command\":\"Cancel adding the section about running the tests to the README.\",\"conversation\":\"continue\",\"new_blob_name\":null,\"question\":null,\"intent\":\"cancel_task\",\"project_ids\":[\"p1\"]}",
+      "response" : "{\"command\":\"Cancel the task of adding a section about running the tests to the README.\",\"conversation\":\"continue\",\"new_blob_name\":null,\"question\":null,\"intent\":\"cancel_task\",\"project_ids\":[\"p1\"]}",
       "utterance" : "Blue, cancel that"
     }
   ],
   "model" : "gpt-6.1-terra",
-  "recordedAt" : "2026-10-29T17:12:10Z",
+  "recordedAt" : "2026-10-30T03:33:19Z",
   "scenario" : "english-basics"
 }

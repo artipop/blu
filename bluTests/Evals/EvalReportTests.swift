@@ -39,11 +39,15 @@ struct EvalReportTests {
         #expect(MetricStats([]) == nil)
     }
 
+    /// `trials` runs of two steps; step 1 passes `passing` times.
+    static func run(_ prompt: PromptVariant, subject: String = "m", trials: Int = 20, passing: Int) -> ConfigResult {
+        let samples = (0..<trials).flatMap { i in [sample("s#0", true), sample("s#1", i < passing)] }
+        return ConfigResult(config: EvalConfig(subject: subject, prompt: prompt), samples: samples)
+    }
+
     @Test func comparesAgainstReferenceBaselineAndPrevious() {
-        let reference = ConfigResult(config: EvalConfig(subject: "m", prompt: Self.builtin),
-                                     samples: [Self.sample("s#0", true), Self.sample("s#1", true)])
-        let worse = ConfigResult(config: EvalConfig(subject: "m", prompt: Self.variant),
-                                 samples: [Self.sample("s#0", true), Self.sample("s#1", false)])
+        let reference = Self.run(Self.builtin, passing: 20)
+        let worse = Self.run(Self.variant, passing: 10)
         let report = EvalReport(suite: "s", startedAt: "now", trials: 1, configs: [reference, worse])
         let old = EvalReport(suite: "s", startedAt: "before", trials: 1, configs: [worse])
         let comparisons = evalComparisons(report, baseline: nil, previous: old)
@@ -62,11 +66,28 @@ struct EvalReportTests {
         #expect(markdown.contains("worse: `s#1`"))
     }
 
+    @Test func aDropWithinNoiseIsNotARegression() {
+        // 75 samples at 89% against 83%: six points down, but two runs of the same thing differ that much.
+        let old = Self.run(Self.builtin, trials: 50, passing: 39)   // 89/100
+        let new = Self.run(Self.builtin, trials: 50, passing: 33)   // 83/100
+        let comparison = EvalComparison(new, against: old, name: "baseline")
+        #expect(comparison.droppedOver(0.05))
+        #expect(!comparison.regressed(maxDrop: 0.05))
+        let markdown = EvalMarkdown.render(EvalReport(suite: "s", startedAt: "now", trials: 50, configs: [new]),
+                                           comparisons: [comparison], maxDrop: 0.05)
+        #expect(markdown.contains("within noise"))
+    }
+
+    @Test func wilsonIntervalBracketsTheRate() throws {
+        let (low, high) = try #require(wilsonInterval(passed: 67, of: 75))
+        #expect(low > 0.79 && low < 0.82)
+        #expect(high > 0.94 && high < 0.96)
+        #expect(wilsonInterval(passed: 0, of: 0) == nil)
+    }
+
     @Test func aNewDefaultModelIsComparedWithTheOldReference() {
-        let old = ConfigResult(config: EvalConfig(subject: "old-model", prompt: Self.builtin),
-                               samples: [Self.sample("s#0", true)])
-        let new = ConfigResult(config: EvalConfig(subject: "new-model", prompt: Self.builtin),
-                               samples: [Self.sample("s#0", false)])
+        let old = Self.run(Self.builtin, subject: "old-model", passing: 20)
+        let new = Self.run(Self.builtin, subject: "new-model", passing: 5)
         let comparisons = evalComparisons(EvalReport(suite: "s", startedAt: "now", trials: 1, configs: [new]),
                                           baseline: EvalReport(suite: "s", startedAt: "b", trials: 1, configs: [old]),
                                           previous: nil)
@@ -99,6 +120,14 @@ struct EvalReportTests {
         #expect(store.baseline("s") == nil)
         try store.accept(EvalReport(suite: "s", startedAt: "b", trials: 1, configs: [result]), markdown: "# b")
         #expect(store.baseline("s")?.config("m · builtin") != nil)
+    }
+
+    @Test func onlyTransientProviderErrorsAreRetried() {
+        #expect(MeteredModel.isTransient(URLError(.networkConnectionLost)))
+        #expect(MeteredModel.isTransient(CommandParseError(message: "x", statusCode: 503)))
+        #expect(MeteredModel.isTransient(CommandParseError(message: "x", statusCode: 429)))
+        #expect(!MeteredModel.isTransient(CommandParseError(message: "x", statusCode: 400)))
+        #expect(!MeteredModel.isTransient(CommandParseError(message: "The model refused")))
     }
 
     @Test func openAIUsageIsRead() {

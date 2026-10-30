@@ -58,7 +58,7 @@ nonisolated struct OpenAIResponsesModel: LanguageModel {
         let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
         guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
             let message = ((object?["error"] as? [String: Any])?["message"] as? String) ?? "HTTP \((response as? HTTPURLResponse)?.statusCode ?? 0)"
-            throw CommandParseError(message: "OpenAI: \(message)")
+            throw CommandParseError(message: "OpenAI: \(message)", statusCode: (response as? HTTPURLResponse)?.statusCode)
         }
         memory.remember(sampling, for: model, effort: effort)
         // output[] → message → content[] → output_text

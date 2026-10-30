@@ -84,17 +84,32 @@ nonisolated final class MeteredModel: LanguageModel, @unchecked Sendable {
         try await respondWithUsage(instructions: instructions, input: input, schemaName: schemaName, schema: schema).text
     }
 
+    /// A network failure, a rate limit or a server error is retried (up to `retries` times, with a pause): the eval
+    /// measures the model and the prompt, not the network. Every failed call is still counted.
     func respondWithUsage(instructions: String, input: String, schemaName: String, schema: String) async throws -> LanguageModelReply {
         let clock = ContinuousClock()
-        let start = clock.now
-        do {
-            let reply = try await base.respondWithUsage(instructions: instructions, input: input, schemaName: schemaName, schema: schema)
-            record(Call(milliseconds: Self.ms(clock.now - start), usage: reply.usage))
-            return reply
-        } catch {
-            record(Call(milliseconds: Self.ms(clock.now - start), usage: nil, failed: true))
-            throw error
+        var attempt = 0
+        while true {
+            let start = clock.now
+            do {
+                let reply = try await base.respondWithUsage(instructions: instructions, input: input, schemaName: schemaName, schema: schema)
+                record(Call(milliseconds: Self.ms(clock.now - start), usage: reply.usage))
+                return reply
+            } catch {
+                record(Call(milliseconds: Self.ms(clock.now - start), usage: nil, failed: true))
+                guard attempt < retries, Self.isTransient(error) else { throw error }
+                attempt += 1
+                try? await Task.sleep(for: .seconds(attempt))
+            }
         }
+    }
+
+    var retries = 2
+
+    static func isTransient(_ error: any Error) -> Bool {
+        if error is URLError { return true }
+        guard let status = (error as? CommandParseError)?.statusCode else { return false }
+        return status == 408 || status == 429 || status >= 500
     }
 
     private func record(_ call: Call) { lock.withLock { calls.append(call) } }

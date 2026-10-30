@@ -15,12 +15,13 @@ nonisolated enum VoiceScenarios {
         steps: [
             .say("Логарифм, посмотри, какие задачи есть на мне",
                  Expect(project: "логарифм", intent: .instruct, conversation: .new, runs: .now,
-                        instructionHas: ["меня"], instructionLacks: ["логарифм"],
-                        known: "“на мне” is lost when the wording is cleaned up")),
+                        instructionHas: ["меня|мне"], instructionLacks: ["логарифм"])),
             .agentAnswers(step: 0, summary: "Нашёл 199 активных карточек на тебе в Kaiten. Если нужна конкретная "
                           + "доска или эпик — скажи название, посмотрю"),
+            // No intent check: with nothing running, instruct and refine both continue the conversation with this
+            // text; what matters is the conversation and the task.
             .say("Те, что на доске спринты 2026",
-                 Expect(project: "логарифм", intent: .instruct, conversation: .sameAs(step: 0), instructionHas: ["2026"])),
+                 Expect(project: "логарифм", conversation: .sameAs(step: 0), instructionHas: ["2026"])),
         ])
 
     /// 29.10, 14:37–14:42: a new conversation for Vite, then the Kaiten board while Vite is still running —

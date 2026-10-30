@@ -5,7 +5,7 @@
       "utterance" : "Логарифм, создай новую задачу в новой сессии и обнови версии вайт"
     },
     {
-      "response" : "{\"command\":\"Как продвигаются наши задачи?\",\"conversation\":\"continue\",\"new_blob_name\":null,\"question\":null,\"intent\":\"status\",\"project_ids\":[\"p2\"]}",
+      "response" : "{\"command\":\"Как продвигаются задачи?\",\"conversation\":\"continue\",\"new_blob_name\":null,\"question\":null,\"intent\":\"status\",\"project_ids\":[\"p2\"]}",
       "utterance" : "Как там наши задачи двигаются?"
     },
     {
@@ -13,11 +13,11 @@
       "utterance" : "А пока посмотри, какие карточки есть на доске 2026"
     },
     {
-      "response" : "{\"command\":\"Карточки на доске 2026 проверяются в отдельной сессии параллельно с обновлением версий Vite?\",\"conversation\":\"continue\",\"new_blob_name\":null,\"question\":null,\"intent\":\"status\",\"project_ids\":[\"p2\"]}",
+      "response" : "{\"command\":\"Эта задача выполняется в соседней сессии, параллельно с другой задачей?\",\"conversation\":\"continue\",\"new_blob_name\":null,\"question\":null,\"intent\":\"status\",\"project_ids\":[\"p2\"]}",
       "utterance" : "Это идёт в соседней сессии, параллельно?"
     }
   ],
   "model" : "gpt-6.1-terra",
-  "recordedAt" : "2026-10-29T17:11:51Z",
+  "recordedAt" : "2026-10-30T03:32:59Z",
   "scenario" : "vite-and-board-in-parallel"
 }

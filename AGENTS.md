@@ -70,7 +70,7 @@ processes of test runs).
 `scripts/test.sh eval [--runs 5] [--models a,b] [--prompts builtin,<folder>] [--accept]` runs the same scenarios
 through the real model many times and counts every check, `known` steps included: pass rates, failing checks,
 latency, tokens, price, and the change against the run's reference, the committed baseline and the previous run. A
-drop over `--max-drop` fails the profile. Changing a prompt or the model: run the eval, and commit the re-accepted
+drop over `--max-drop` that is not noise fails the profile. Changing a prompt or the model: run the eval, and commit the re-accepted
 baseline (`--accept`) with the change. Details in `evals/README.md` (D41).
 
 ## Rules

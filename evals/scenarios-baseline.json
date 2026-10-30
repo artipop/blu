@@ -4,42 +4,48 @@
       "cases" : [
         {
           "failingChecks" : {
-            "has “меня”" : 2
+
           },
           "group" : "kaiten-tasks",
           "id" : "kaiten-tasks#0",
-          "known" : "“на мне” is lost when the wording is cleaned up",
           "metrics" : {
             "cached_input_tokens" : {
-              "count" : 5,
+              "count" : 10,
               "mean" : 1443,
               "median" : 1443,
               "p90" : 1443,
-              "total" : 7215
+              "total" : 14430
+            },
+            "cost_usd" : {
+              "count" : 10,
+              "mean" : 0.0003656499999999999,
+              "median" : 0.00036264999999999995,
+              "p90" : 0.00041515,
+              "total" : 0.003656499999999999
             },
             "input_tokens" : {
-              "count" : 5,
+              "count" : 10,
               "mean" : 1446,
               "median" : 1446,
               "p90" : 1446,
-              "total" : 7230
+              "total" : 14460
             },
             "latency_ms" : {
-              "count" : 5,
-              "mean" : 2255.1489166,
-              "median" : 1886.911791,
-              "p90" : 2884.111458,
-              "total" : 11275.744583
+              "count" : 10,
+              "mean" : 2280.186629,
+              "median" : 2000.76975,
+              "p90" : 3046.399542,
+              "total" : 22801.866289999998
             },
             "output_tokens" : {
-              "count" : 5,
-              "mean" : 47.6,
-              "median" : 48,
-              "p90" : 48,
-              "total" : 238
+              "count" : 10,
+              "mean" : 58.1,
+              "median" : 57.5,
+              "p90" : 68,
+              "total" : 581
             },
             "provider_errors" : {
-              "count" : 5,
+              "count" : 10,
               "mean" : 0,
               "median" : 0,
               "p90" : 0,
@@ -47,55 +53,60 @@
             }
           },
           "outputs" : [
-            "Посмотри, какие задачи назначены мне.",
             "Посмотри, какие задачи назначены на меня."
           ],
-          "passed" : 3,
+          "passed" : 10,
           "problems" : [
-            "the task “Посмотри, какие задачи назначены мне.” lacks “меня”"
+
           ],
-          "rate" : 0.6,
+          "rate" : 1,
           "title" : "Логарифм, посмотри, какие задачи есть на мне",
-          "trials" : 5
+          "trials" : 10
         },
         {
           "failingChecks" : {
-            "intent" : 5,
-            "task" : 5
+
           },
           "group" : "kaiten-tasks",
           "id" : "kaiten-tasks#2",
           "metrics" : {
             "cached_input_tokens" : {
-              "count" : 5,
-              "mean" : 1301.2,
-              "median" : 1627,
-              "p90" : 1627,
-              "total" : 6506
+              "count" : 10,
+              "mean" : 1324.8,
+              "median" : 1656,
+              "p90" : 1656,
+              "total" : 13248
+            },
+            "cost_usd" : {
+              "count" : 10,
+              "mean" : 0.0008519399999999998,
+              "median" : 0.0005658,
+              "p90" : 0.002069,
+              "total" : 0.008519399999999998
             },
             "input_tokens" : {
-              "count" : 5,
-              "mean" : 1629.2,
-              "median" : 1630,
-              "p90" : 1630,
-              "total" : 8146
+              "count" : 10,
+              "mean" : 1659,
+              "median" : 1659,
+              "p90" : 1659,
+              "total" : 16590
             },
             "latency_ms" : {
-              "count" : 5,
-              "mean" : 2585.9944334,
-              "median" : 2349.03125,
-              "p90" : 3424.288125,
-              "total" : 12929.972167
+              "count" : 10,
+              "mean" : 2457.5947458,
+              "median" : 2321.6362705,
+              "p90" : 2981.6710000000003,
+              "total" : 24575.947458000002
             },
             "output_tokens" : {
-              "count" : 5,
-              "mean" : 82.4,
-              "median" : 60,
-              "p90" : 119,
-              "total" : 412
+              "count" : 10,
+              "mean" : 90.3,
+              "median" : 84.5,
+              "p90" : 110,
+              "total" : 903
             },
             "provider_errors" : {
-              "count" : 5,
+              "count" : 10,
               "mean" : 0,
               "median" : 0,
               "p90" : 0,
@@ -103,55 +114,60 @@
             }
           },
           "outputs" : [
+            "Посмотри, какие задачи назначены на меня на доске «Спринты 2026»."
+          ],
+          "passed" : 10,
+          "problems" : [
 
           ],
-          "passed" : 0,
-          "problems" : [
-            "intent refine(\"Посмотри, какие задачи назначены мне на доске «Спринты 2026».\"), expected instruct",
-            "no task was created",
-            "intent refine(\"Посмотри, какие задачи назначены на меня на доске «Спринты 2026».\"), expected instruct"
-          ],
-          "rate" : 0,
+          "rate" : 1,
           "title" : "Те, что на доске спринты 2026",
-          "trials" : 5
+          "trials" : 10
         },
         {
           "failingChecks" : {
-            "has “vite”" : 1
+            "has “vite”" : 2
           },
           "group" : "vite-and-board-in-parallel",
           "id" : "vite-and-board-in-parallel#0",
           "metrics" : {
             "cached_input_tokens" : {
-              "count" : 5,
+              "count" : 10,
               "mean" : 1450,
               "median" : 1450,
               "p90" : 1450,
-              "total" : 7250
+              "total" : 14500
+            },
+            "cost_usd" : {
+              "count" : 10,
+              "mean" : 0.0004985,
+              "median" : 0.000478,
+              "p90" : 0.0006255,
+              "total" : 0.004985
             },
             "input_tokens" : {
-              "count" : 5,
+              "count" : 10,
               "mean" : 1453,
               "median" : 1453,
               "p90" : 1453,
-              "total" : 7265
+              "total" : 14530
             },
             "latency_ms" : {
-              "count" : 5,
-              "mean" : 2197.4037584,
-              "median" : 2146.27075,
-              "p90" : 2477.462833,
-              "total" : 10987.018791999999
+              "count" : 10,
+              "mean" : 2286.1502250000003,
+              "median" : 2119.769021,
+              "p90" : 2885.831542,
+              "total" : 22861.502250000005
             },
             "output_tokens" : {
-              "count" : 5,
-              "mean" : 77.6,
-              "median" : 78,
-              "p90" : 84,
-              "total" : 388
+              "count" : 10,
+              "mean" : 84.6,
+              "median" : 80.5,
+              "p90" : 110,
+              "total" : 846
             },
             "provider_errors" : {
-              "count" : 5,
+              "count" : 10,
               "mean" : 0,
               "median" : 0,
               "p90" : 0,
@@ -162,13 +178,13 @@
             "Обнови версии Vite.",
             "Обнови версии вайт."
           ],
-          "passed" : 4,
+          "passed" : 8,
           "problems" : [
             "the task “Обнови версии вайт.” lacks “vite”"
           ],
           "rate" : 0.8,
           "title" : "Логарифм, создай новую задачу в новой сессии и обнови версии вайт",
-          "trials" : 5
+          "trials" : 10
         },
         {
           "failingChecks" : {
@@ -178,35 +194,42 @@
           "id" : "vite-and-board-in-parallel#1",
           "metrics" : {
             "cached_input_tokens" : {
-              "count" : 5,
+              "count" : 10,
               "mean" : 1621,
               "median" : 1621,
               "p90" : 1621,
-              "total" : 8105
+              "total" : 16210
+            },
+            "cost_usd" : {
+              "count" : 10,
+              "mean" : 0.00033105,
+              "median" : 0.00030905,
+              "p90" : 0.00038405000000000004,
+              "total" : 0.0033105
             },
             "input_tokens" : {
-              "count" : 5,
+              "count" : 10,
               "mean" : 1624,
               "median" : 1624,
               "p90" : 1624,
-              "total" : 8120
+              "total" : 16240
             },
             "latency_ms" : {
-              "count" : 5,
-              "mean" : 1829.3761086000002,
-              "median" : 1757.895542,
-              "p90" : 2040.208667,
-              "total" : 9146.880543000001
+              "count" : 10,
+              "mean" : 1807.4240041,
+              "median" : 1745.09725,
+              "p90" : 2041.977667,
+              "total" : 18074.240041
             },
             "output_tokens" : {
-              "count" : 5,
-              "mean" : 51.4,
+              "count" : 10,
+              "mean" : 49.4,
               "median" : 45,
-              "p90" : 62,
-              "total" : 257
+              "p90" : 60,
+              "total" : 494
             },
             "provider_errors" : {
-              "count" : 5,
+              "count" : 10,
               "mean" : 0,
               "median" : 0,
               "p90" : 0,
@@ -216,13 +239,13 @@
           "outputs" : [
 
           ],
-          "passed" : 5,
+          "passed" : 10,
           "problems" : [
 
           ],
           "rate" : 1,
           "title" : "Как там наши задачи двигаются?",
-          "trials" : 5
+          "trials" : 10
         },
         {
           "failingChecks" : {
@@ -232,35 +255,42 @@
           "id" : "vite-and-board-in-parallel#2",
           "metrics" : {
             "cached_input_tokens" : {
-              "count" : 5,
+              "count" : 10,
               "mean" : 1690,
               "median" : 1690,
               "p90" : 1690,
-              "total" : 8450
+              "total" : 16900
+            },
+            "cost_usd" : {
+              "count" : 10,
+              "mean" : 0.0003825000000000001,
+              "median" : 0.0003475,
+              "p90" : 0.0004325,
+              "total" : 0.0038250000000000007
             },
             "input_tokens" : {
-              "count" : 5,
+              "count" : 10,
               "mean" : 1693,
               "median" : 1693,
               "p90" : 1693,
-              "total" : 8465
+              "total" : 16930
             },
             "latency_ms" : {
-              "count" : 5,
-              "mean" : 2312.6581416,
-              "median" : 2126.250916,
-              "p90" : 3114.060375,
-              "total" : 11563.290708
+              "count" : 10,
+              "mean" : 1825.2782832,
+              "median" : 1836.1310210000001,
+              "p90" : 1883.341125,
+              "total" : 18252.782832
             },
             "output_tokens" : {
-              "count" : 5,
-              "mean" : 67.2,
-              "median" : 70,
-              "p90" : 72,
-              "total" : 336
+              "count" : 10,
+              "mean" : 59,
+              "median" : 52,
+              "p90" : 69,
+              "total" : 590
             },
             "provider_errors" : {
-              "count" : 5,
+              "count" : 10,
               "mean" : 0,
               "median" : 0,
               "p90" : 0,
@@ -270,13 +300,13 @@
           "outputs" : [
             "Посмотри, какие карточки есть на доске 2026."
           ],
-          "passed" : 5,
+          "passed" : 10,
           "problems" : [
 
           ],
           "rate" : 1,
           "title" : "А пока посмотри, какие карточки есть на доске 2026",
-          "trials" : 5
+          "trials" : 10
         },
         {
           "failingChecks" : {
@@ -286,35 +316,42 @@
           "id" : "vite-and-board-in-parallel#3",
           "metrics" : {
             "cached_input_tokens" : {
-              "count" : 5,
+              "count" : 10,
               "mean" : 1807,
               "median" : 1807,
               "p90" : 1807,
-              "total" : 9035
+              "total" : 18070
+            },
+            "cost_usd" : {
+              "count" : 10,
+              "mean" : 0.00060035,
+              "median" : 0.0005458500000000001,
+              "p90" : 0.0007533500000000001,
+              "total" : 0.0060035
             },
             "input_tokens" : {
-              "count" : 5,
+              "count" : 10,
               "mean" : 1810,
               "median" : 1810,
               "p90" : 1810,
-              "total" : 9050
+              "total" : 18100
             },
             "latency_ms" : {
-              "count" : 5,
-              "mean" : 2467.4963998,
-              "median" : 2424.213625,
-              "p90" : 2862.286834,
-              "total" : 12337.481999
+              "count" : 10,
+              "mean" : 2488.9061207999994,
+              "median" : 2416.4929585,
+              "p90" : 2921.1856669999997,
+              "total" : 24889.061207999996
             },
             "output_tokens" : {
-              "count" : 5,
-              "mean" : 85.4,
-              "median" : 85,
-              "p90" : 94,
-              "total" : 427
+              "count" : 10,
+              "mean" : 101.4,
+              "median" : 90.5,
+              "p90" : 132,
+              "total" : 1014
             },
             "provider_errors" : {
-              "count" : 5,
+              "count" : 10,
               "mean" : 0,
               "median" : 0,
               "p90" : 0,
@@ -324,13 +361,13 @@
           "outputs" : [
 
           ],
-          "passed" : 5,
+          "passed" : 10,
           "problems" : [
 
           ],
           "rate" : 1,
           "title" : "Это идёт в соседней сессии, параллельно?",
-          "trials" : 5
+          "trials" : 10
         },
         {
           "failingChecks" : {
@@ -340,35 +377,42 @@
           "id" : "later-about-sprints#0",
           "metrics" : {
             "cached_input_tokens" : {
-              "count" : 5,
+              "count" : 10,
               "mean" : 1439,
               "median" : 1439,
               "p90" : 1439,
-              "total" : 7195
+              "total" : 14390
+            },
+            "cost_usd" : {
+              "count" : 10,
+              "mean" : 0.0005489500000000001,
+              "median" : 0.0005324500000000001,
+              "p90" : 0.0006549500000000001,
+              "total" : 0.0054895000000000005
             },
             "input_tokens" : {
-              "count" : 5,
+              "count" : 10,
               "mean" : 1442,
               "median" : 1442,
               "p90" : 1442,
-              "total" : 7210
+              "total" : 14420
             },
             "latency_ms" : {
-              "count" : 5,
-              "mean" : 2266.3927332,
-              "median" : 2283.367541,
-              "p90" : 2586.060875,
-              "total" : 11331.963666
+              "count" : 10,
+              "mean" : 2477.1781961,
+              "median" : 2358.337542,
+              "p90" : 2792.815334,
+              "total" : 24771.781961
             },
             "output_tokens" : {
-              "count" : 5,
-              "mean" : 89.2,
-              "median" : 84,
-              "p90" : 117,
-              "total" : 446
+              "count" : 10,
+              "mean" : 94.8,
+              "median" : 91.5,
+              "p90" : 116,
+              "total" : 948
             },
             "provider_errors" : {
-              "count" : 5,
+              "count" : 10,
               "mean" : 0,
               "median" : 0,
               "p90" : 0,
@@ -379,13 +423,13 @@
             "Обнови версии вайт.",
             "Обнови версии Vite."
           ],
-          "passed" : 5,
+          "passed" : 10,
           "problems" : [
 
           ],
           "rate" : 1,
           "title" : "Логарифм, обнови версии вайт",
-          "trials" : 5
+          "trials" : 10
         },
         {
           "failingChecks" : {
@@ -395,35 +439,42 @@
           "id" : "later-about-sprints#1",
           "metrics" : {
             "cached_input_tokens" : {
-              "count" : 5,
+              "count" : 10,
               "mean" : 1622,
               "median" : 1622,
               "p90" : 1622,
-              "total" : 8110
+              "total" : 16220
+            },
+            "cost_usd" : {
+              "count" : 10,
+              "mean" : 0.0003816,
+              "median" : 0.0003591,
+              "p90" : 0.0004641,
+              "total" : 0.003816
             },
             "input_tokens" : {
-              "count" : 5,
+              "count" : 10,
               "mean" : 1625,
               "median" : 1625,
               "p90" : 1625,
-              "total" : 8125
+              "total" : 16250
             },
             "latency_ms" : {
-              "count" : 5,
-              "mean" : 1978.1902582000002,
-              "median" : 2043.164083,
-              "p90" : 2147.640042,
-              "total" : 9890.951291000001
+              "count" : 10,
+              "mean" : 2031.3843081999999,
+              "median" : 1771.194792,
+              "p90" : 2218.210125,
+              "total" : 20313.843082
             },
             "output_tokens" : {
-              "count" : 5,
-              "mean" : 60.8,
+              "count" : 10,
+              "mean" : 59.5,
               "median" : 55,
-              "p90" : 84,
-              "total" : 304
+              "p90" : 76,
+              "total" : 595
             },
             "provider_errors" : {
-              "count" : 5,
+              "count" : 10,
               "mean" : 0,
               "median" : 0,
               "p90" : 0,
@@ -433,13 +484,13 @@
           "outputs" : [
             "Покажи карточки на доске «Спринты 2026»."
           ],
-          "passed" : 5,
+          "passed" : 10,
           "problems" : [
 
           ],
           "rate" : 1,
           "title" : "Логарифм, отдельно: покажи карточки на доске спринты 2026",
-          "trials" : 5
+          "trials" : 10
         },
         {
           "failingChecks" : {
@@ -449,35 +500,42 @@
           "id" : "later-about-sprints#4",
           "metrics" : {
             "cached_input_tokens" : {
-              "count" : 5,
-              "mean" : 1492.8,
+              "count" : 10,
+              "mean" : 1866,
               "median" : 1866,
               "p90" : 1866,
-              "total" : 7464
+              "total" : 18660
+            },
+            "cost_usd" : {
+              "count" : 10,
+              "mean" : 0.0004803,
+              "median" : 0.00047880000000000004,
+              "p90" : 0.0005113,
+              "total" : 0.004803
             },
             "input_tokens" : {
-              "count" : 5,
+              "count" : 10,
               "mean" : 1869,
               "median" : 1869,
               "p90" : 1869,
-              "total" : 9345
+              "total" : 18690
             },
             "latency_ms" : {
-              "count" : 5,
-              "mean" : 3166.2649668,
-              "median" : 2427.3715,
-              "p90" : 6038.967791,
-              "total" : 15831.324834
+              "count" : 10,
+              "mean" : 2075.4867793000003,
+              "median" : 2098.4066665,
+              "p90" : 2198.200334,
+              "total" : 20754.867793
             },
             "output_tokens" : {
-              "count" : 5,
-              "mean" : 81.4,
-              "median" : 83,
-              "p90" : 86,
-              "total" : 407
+              "count" : 10,
+              "mean" : 76.8,
+              "median" : 76.5,
+              "p90" : 83,
+              "total" : 768
             },
             "provider_errors" : {
-              "count" : 5,
+              "count" : 10,
               "mean" : 0,
               "median" : 0,
               "p90" : 0,
@@ -485,17 +543,17 @@
             }
           },
           "outputs" : [
-            "Покажи карточки по спринтам 2026 года на доске «Спринты 2026».",
+            "Покажи карточки по спринтам 2026 года.",
             "Покажи карточки по спринтам на доске «Спринты 2026».",
-            "Покажи карточки по спринтам 2026 года."
+            "Покажи карточки по спринтам 2026 года на доске «Спринты 2026»."
           ],
-          "passed" : 5,
+          "passed" : 10,
           "problems" : [
 
           ],
           "rate" : 1,
           "title" : "Голубой, покажи карточки по спринтам 2026 года",
-          "trials" : 5
+          "trials" : 10
         },
         {
           "failingChecks" : {
@@ -505,35 +563,42 @@
           "id" : "parallel-smoke#0",
           "metrics" : {
             "cached_input_tokens" : {
-              "count" : 5,
+              "count" : 10,
               "mean" : 1443,
               "median" : 1443,
               "p90" : 1443,
-              "total" : 7215
+              "total" : 14430
+            },
+            "cost_usd" : {
+              "count" : 10,
+              "mean" : 0.0003251499999999999,
+              "median" : 0.00032514999999999996,
+              "p90" : 0.00032514999999999996,
+              "total" : 0.003251499999999999
             },
             "input_tokens" : {
-              "count" : 5,
+              "count" : 10,
               "mean" : 1446,
               "median" : 1446,
               "p90" : 1446,
-              "total" : 7230
+              "total" : 14460
             },
             "latency_ms" : {
-              "count" : 5,
-              "mean" : 1853.0026916000002,
-              "median" : 1888.270333,
-              "p90" : 1945.425792,
-              "total" : 9265.013458000001
+              "count" : 10,
+              "mean" : 1701.4980375,
+              "median" : 1692.061271,
+              "p90" : 1798.835041,
+              "total" : 17014.980375
             },
             "output_tokens" : {
-              "count" : 5,
+              "count" : 10,
               "mean" : 50,
               "median" : 50,
               "p90" : 50,
-              "total" : 250
+              "total" : 500
             },
             "provider_errors" : {
-              "count" : 5,
+              "count" : 10,
               "mean" : 0,
               "median" : 0,
               "p90" : 0,
@@ -543,13 +608,13 @@
           "outputs" : [
             "Создай файл alpha.txt со словом «альфа»."
           ],
-          "passed" : 5,
+          "passed" : 10,
           "problems" : [
 
           ],
           "rate" : 1,
           "title" : "логарифм, создай файл alpha.txt со словом альфа",
-          "trials" : 5
+          "trials" : 10
         },
         {
           "failingChecks" : {
@@ -559,35 +624,42 @@
           "id" : "parallel-smoke#1",
           "metrics" : {
             "cached_input_tokens" : {
-              "count" : 5,
+              "count" : 10,
               "mean" : 1640,
               "median" : 1640,
               "p90" : 1640,
-              "total" : 8200
+              "total" : 16400
+            },
+            "cost_usd" : {
+              "count" : 10,
+              "mean" : 0.00033500000000000007,
+              "median" : 0.000335,
+              "p90" : 0.000335,
+              "total" : 0.0033500000000000005
             },
             "input_tokens" : {
-              "count" : 5,
+              "count" : 10,
               "mean" : 1643,
               "median" : 1643,
               "p90" : 1643,
-              "total" : 8215
+              "total" : 16430
             },
             "latency_ms" : {
-              "count" : 5,
-              "mean" : 1871.7787168000002,
-              "median" : 1733.053542,
-              "p90" : 2143.498334,
-              "total" : 9358.893584000001
+              "count" : 10,
+              "mean" : 1713.0151958,
+              "median" : 1682.862312,
+              "p90" : 1868.661541,
+              "total" : 17130.151958
             },
             "output_tokens" : {
-              "count" : 5,
+              "count" : 10,
               "mean" : 50,
               "median" : 50,
               "p90" : 50,
-              "total" : 250
+              "total" : 500
             },
             "provider_errors" : {
-              "count" : 5,
+              "count" : 10,
               "mean" : 0,
               "median" : 0,
               "p90" : 0,
@@ -597,13 +669,13 @@
           "outputs" : [
             "Создай файл beta.txt со словом «бета»."
           ],
-          "passed" : 5,
+          "passed" : 10,
           "problems" : [
 
           ],
           "rate" : 1,
           "title" : "логарифм, параллельно и отдельно от этого: создай файл beta.txt со словом бета",
-          "trials" : 5
+          "trials" : 10
         },
         {
           "failingChecks" : {
@@ -613,35 +685,42 @@
           "id" : "english-basics#0",
           "metrics" : {
             "cached_input_tokens" : {
-              "count" : 5,
+              "count" : 10,
               "mean" : 1434,
               "median" : 1434,
               "p90" : 1434,
-              "total" : 7170
+              "total" : 14340
+            },
+            "cost_usd" : {
+              "count" : 10,
+              "mean" : 0.0002897,
+              "median" : 0.0002897,
+              "p90" : 0.0002897,
+              "total" : 0.002897
             },
             "input_tokens" : {
-              "count" : 5,
+              "count" : 10,
               "mean" : 1437,
               "median" : 1437,
               "p90" : 1437,
-              "total" : 7185
+              "total" : 14370
             },
             "latency_ms" : {
-              "count" : 5,
-              "mean" : 1870.4496666,
-              "median" : 1940.80975,
-              "p90" : 2003.39325,
-              "total" : 9352.248333
+              "count" : 10,
+              "mean" : 1650.5743002,
+              "median" : 1623.3126670000001,
+              "p90" : 1798.144625,
+              "total" : 16505.743002
             },
             "output_tokens" : {
-              "count" : 5,
+              "count" : 10,
               "mean" : 43,
               "median" : 43,
               "p90" : 43,
-              "total" : 215
+              "total" : 430
             },
             "provider_errors" : {
-              "count" : 5,
+              "count" : 10,
               "mean" : 0,
               "median" : 0,
               "p90" : 0,
@@ -652,13 +731,13 @@
             "Update the Vite version.",
             "Update the Vite version"
           ],
-          "passed" : 5,
+          "passed" : 10,
           "problems" : [
 
           ],
           "rate" : 1,
           "title" : "Cyan, update the Vite version",
-          "trials" : 5
+          "trials" : 10
         },
         {
           "failingChecks" : {
@@ -668,35 +747,42 @@
           "id" : "english-basics#1",
           "metrics" : {
             "cached_input_tokens" : {
-              "count" : 5,
+              "count" : 10,
               "mean" : 1600,
               "median" : 1600,
               "p90" : 1600,
-              "total" : 8000
+              "total" : 16000
+            },
+            "cost_usd" : {
+              "count" : 10,
+              "mean" : 0.00038399999999999996,
+              "median" : 0.000388,
+              "p90" : 0.000408,
+              "total" : 0.0038399999999999997
             },
             "input_tokens" : {
-              "count" : 5,
+              "count" : 10,
               "mean" : 1603,
               "median" : 1603,
               "p90" : 1603,
-              "total" : 8015
+              "total" : 16030
             },
             "latency_ms" : {
-              "count" : 5,
-              "mean" : 2705.4174666,
-              "median" : 2020.379625,
-              "p90" : 5626.506083,
-              "total" : 13527.087333
+              "count" : 10,
+              "mean" : 1961.6328251,
+              "median" : 1832.5461879999998,
+              "p90" : 2200.458458,
+              "total" : 19616.328251
             },
             "output_tokens" : {
-              "count" : 5,
-              "mean" : 59.6,
+              "count" : 10,
+              "mean" : 60.2,
               "median" : 61,
-              "p90" : 69,
-              "total" : 298
+              "p90" : 65,
+              "total" : 602
             },
             "provider_errors" : {
-              "count" : 5,
+              "count" : 10,
               "mean" : 0,
               "median" : 0,
               "p90" : 0,
@@ -706,13 +792,13 @@
           "outputs" : [
 
           ],
-          "passed" : 5,
+          "passed" : 10,
           "problems" : [
 
           ],
           "rate" : 1,
           "title" : "How is it going?",
-          "trials" : 5
+          "trials" : 10
         },
         {
           "failingChecks" : {
@@ -722,35 +808,42 @@
           "id" : "english-basics#2",
           "metrics" : {
             "cached_input_tokens" : {
-              "count" : 5,
+              "count" : 10,
               "mean" : 1667,
               "median" : 1667,
               "p90" : 1667,
-              "total" : 8335
+              "total" : 16670
+            },
+            "cost_usd" : {
+              "count" : 10,
+              "mean" : 0.00032635000000000005,
+              "median" : 0.00032635000000000005,
+              "p90" : 0.00032635000000000005,
+              "total" : 0.0032635000000000003
             },
             "input_tokens" : {
-              "count" : 5,
+              "count" : 10,
               "mean" : 1670,
               "median" : 1670,
               "p90" : 1670,
-              "total" : 8350
+              "total" : 16700
             },
             "latency_ms" : {
-              "count" : 5,
-              "mean" : 1812.2876831999997,
-              "median" : 1736.948041,
-              "p90" : 1998.208042,
-              "total" : 9061.438415999999
+              "count" : 10,
+              "mean" : 1842.1418456,
+              "median" : 1745.8825205,
+              "p90" : 2161.672041,
+              "total" : 18421.418456
             },
             "output_tokens" : {
-              "count" : 5,
+              "count" : 10,
               "mean" : 48,
               "median" : 48,
               "p90" : 48,
-              "total" : 240
+              "total" : 480
             },
             "provider_errors" : {
-              "count" : 5,
+              "count" : 10,
               "mean" : 0,
               "median" : 0,
               "p90" : 0,
@@ -760,13 +853,13 @@
           "outputs" : [
             "Add a section about running the tests to the README."
           ],
-          "passed" : 5,
+          "passed" : 10,
           "problems" : [
 
           ],
           "rate" : 1,
           "title" : "Leadheat, separately: add a section about running the tests to the README",
-          "trials" : 5
+          "trials" : 10
         },
         {
           "failingChecks" : {
@@ -776,35 +869,42 @@
           "id" : "english-basics#3",
           "metrics" : {
             "cached_input_tokens" : {
-              "count" : 5,
+              "count" : 10,
               "mean" : 1804,
               "median" : 1804,
               "p90" : 1804,
-              "total" : 9020
+              "total" : 18040
+            },
+            "cost_usd" : {
+              "count" : 10,
+              "mean" : 0.00039319999999999996,
+              "median" : 0.00035319999999999997,
+              "p90" : 0.0004882,
+              "total" : 0.003932
             },
             "input_tokens" : {
-              "count" : 5,
+              "count" : 10,
               "mean" : 1807,
               "median" : 1807,
               "p90" : 1807,
-              "total" : 9035
+              "total" : 18070
             },
             "latency_ms" : {
-              "count" : 5,
-              "mean" : 2234.7356582,
-              "median" : 2214.835416,
-              "p90" : 2657.030916,
-              "total" : 11173.678291
+              "count" : 10,
+              "mean" : 1994.1081124999996,
+              "median" : 1895.6643749999998,
+              "p90" : 2404.055375,
+              "total" : 19941.081124999997
             },
             "output_tokens" : {
-              "count" : 5,
-              "mean" : 72.2,
-              "median" : 81,
-              "p90" : 83,
-              "total" : 361
+              "count" : 10,
+              "mean" : 60,
+              "median" : 52,
+              "p90" : 79,
+              "total" : 600
             },
             "provider_errors" : {
-              "count" : 5,
+              "count" : 10,
               "mean" : 0,
               "median" : 0,
               "p90" : 0,
@@ -814,13 +914,13 @@
           "outputs" : [
 
           ],
-          "passed" : 5,
+          "passed" : 10,
           "problems" : [
 
           ],
           "rate" : 1,
           "title" : "Blue, cancel that",
-          "trials" : 5
+          "trials" : 10
         }
       ],
       "config" : {
@@ -833,58 +933,61 @@
       },
       "summary" : {
         "failingChecks" : {
-          "has “vite”" : 1,
-          "has “меня”" : 2,
-          "intent" : 5,
-          "task" : 5
+          "has “vite”" : 2
         },
-        "knownRate" : 0.6,
         "metrics" : {
           "cached_input_tokens" : {
-            "count" : 75,
-            "mean" : 1563.6,
+            "count" : 150,
+            "mean" : 1590.0533333333333,
             "median" : 1622,
             "p90" : 1807,
-            "total" : 117270
+            "total" : 238508
+          },
+          "cost_usd" : {
+            "count" : 150,
+            "mean" : 0.00043294933333333334,
+            "median" : 0.000376025,
+            "p90" : 0.0005749500000000001,
+            "total" : 0.0649424
           },
           "input_tokens" : {
-            "count" : 75,
-            "mean" : 1613.1466666666668,
+            "count" : 150,
+            "mean" : 1615.1333333333334,
             "median" : 1625,
             "p90" : 1810,
-            "total" : 120986
+            "total" : 242270
           },
           "latency_ms" : {
-            "count" : 75,
-            "mean" : 2227.1065066399997,
-            "median" : 2045.906542,
-            "p90" : 2874.6977500000003,
-            "total" : 167032.98799799997
+            "count" : 150,
+            "mean" : 2039.5039738799996,
+            "median" : 1902.8385,
+            "p90" : 2593.472458,
+            "total" : 305925.59608199995
           },
           "output_tokens" : {
-            "count" : 75,
-            "mean" : 64.38666666666667,
-            "median" : 60,
-            "p90" : 85,
-            "total" : 4829
+            "count" : 150,
+            "mean" : 65.67333333333333,
+            "median" : 58.5,
+            "p90" : 92,
+            "total" : 9851
           },
           "provider_errors" : {
-            "count" : 75,
+            "count" : 150,
             "mean" : 0,
             "median" : 0,
             "p90" : 0,
             "total" : 0
           }
         },
-        "passed" : 67,
-        "rate" : 0.8933333333333333,
-        "rateWithoutKnown" : 0.9142857142857143,
-        "samples" : 75
+        "passed" : 148,
+        "rate" : 0.9866666666666667,
+        "rateWithoutKnown" : 0.9866666666666667,
+        "samples" : 150
       }
     }
   ],
   "schema" : 1,
-  "startedAt" : "2026-10-30T03:13:22Z",
+  "startedAt" : "2026-10-30T03:35:10Z",
   "suite" : "scenarios",
-  "trials" : 5
+  "trials" : 10
 }
