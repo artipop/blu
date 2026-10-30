@@ -50,13 +50,13 @@ final class BlobAnimator {
     private(set) var frames: [UUID: BlobFrame] = [:]
 
     /// Advances all blobs to `time` and returns the shader parameter array.
-    /// `fixedHome` puts every blob at the same home (floating mode: one blob per window, local coordinates).
+    /// `fixedHomes` gives every blob its own home (floating mode: one blob per window, local coordinates).
     func update(time: Double, now: Date, area: CGRect, blobs: [BlobInput], reduceMotion: Bool,
-                hovered: UUID?, fixedHome: BlobFrame? = nil) -> [Float] {
+                hovered: UUID?, fixedHomes: [UUID: BlobFrame]? = nil) -> [Float] {
         let dt = min(max(time - (lastTime ?? time), 0), 0.1)
         lastTime = time
         let blobs = Array(blobs.prefix(Self.maxBlobs))
-        let homes = fixedHome.map { Array(repeating: $0, count: blobs.count) }
+        let homes = fixedHomes.map { homes in blobs.map { homes[$0.id] ?? BlobFrame(center: .zero, radius: 1) } }
             ?? Self.layout(count: blobs.count, in: area, seeds: blobs.map { Self.seed(for: $0.id) })
 
         var values: [Float] = []
@@ -161,6 +161,12 @@ final class BlobAnimator {
         frames = newFrames
         if values.isEmpty { values = Array(repeating: 0, count: Self.stride) }
         return values
+    }
+
+    /// Moves a blob without animation (its window was resized around it).
+    func translate(_ id: UUID, by delta: CGPoint) {
+        anims[id]?.position.x += delta.x
+        anims[id]?.position.y += delta.y
     }
 
     // MARK: State parameters

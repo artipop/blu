@@ -12,6 +12,7 @@ struct ProjectEditor: View {
     @State private var draft: Project
     @State private var aliasesText: String
     @State private var previewCommand: String
+    @State private var previewURL: String
     @State private var typedSecrets: [String: [String: String]] = [:]
     private let originalMCPServers: [MCPServerDefinition]
 
@@ -26,6 +27,7 @@ struct ProjectEditor: View {
         _draft = State(initialValue: project)
         _aliasesText = State(initialValue: project.aliases.joined(separator: ", "))
         _previewCommand = State(initialValue: project.settings.previewCommand ?? "")
+        _previewURL = State(initialValue: project.settings.previewURL ?? "")
         originalMCPServers = project.settings.mcpServers
     }
 
@@ -39,6 +41,8 @@ struct ProjectEditor: View {
             .filter { !$0.isEmpty }
         let command = previewCommand.trimmingCharacters(in: .whitespacesAndNewlines)
         project.settings.previewCommand = command.isEmpty ? nil : command
+        let address = previewURL.trimmingCharacters(in: .whitespacesAndNewlines)
+        project.settings.previewURL = address.isEmpty ? nil : address
         return project
     }
 
@@ -135,6 +139,10 @@ struct ProjectEditor: View {
                 }
 
                 TextField("Preview command", text: $previewCommand, prompt: Text("npm run dev"))
+                TextField(text: $previewURL, prompt: Text("localhost:5173")) {
+                    Text("Preview address")
+                    Text("What to show when the blob scatters. Without an address: a localhost link from the agent's answer, a changed HTML file or index.html in the main folder")
+                }
             }
             .formStyle(.grouped)
 

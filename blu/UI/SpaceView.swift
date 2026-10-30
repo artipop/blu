@@ -175,6 +175,11 @@ struct SettingsPopover: View {
             Toggle("Sounds", isOn: $model.soundsEnabled)
             Toggle("Floating blobs", isOn: $floating.isEnabled)
                 .help("Every blob is its own transparent window above all apps. Command bar: \(floating.hotKeyTitle ?? "⌥Space")")
+            Picker("Blob style", selection: $floating.style) {
+                ForEach(BlobStyle.allCases) { Text($0.displayName).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            .help("Liquid is one body; murmuration is a flock of hundreds of birds. Either way the blob scatters around the result's preview")
         }
         .toggleStyle(.switch)
         .padding(16)

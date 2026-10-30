@@ -76,7 +76,13 @@ actor MockAgentAdapter: AgentAdapter {
         }
         let artifact = ArtifactDraft(type: .text, uri: "mock://\(turnId)/summary",
                                      metadata: ["title": String(localized: "Mock summary"), "body": summary])
-        finish(turnId, .completed(summary: summary, artifacts: [artifact]))
+        var artifacts = [artifact]
+        // A page that builds itself, so the blob has something to scatter around (D37).
+        if let page = DemoPreview.write(instruction: request.instruction, id: turnId) {
+            artifacts.append(ArtifactDraft(type: .webPreview, uri: page.absoluteString,
+                                           metadata: ["title": String(localized: "Demo page")]))
+        }
+        finish(turnId, .completed(summary: summary, artifacts: artifacts))
     }
 
     func steer(turnId: String, revision: Int, instruction: String) async throws {

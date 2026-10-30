@@ -38,6 +38,8 @@ final class BlobHostView: NSView {
     var contextMenu: () -> NSMenu? = { nil }
     /// Folders dragged from Finder and dropped on the blob.
     var onDropFolders: ([URL]) -> Void = { _ in }
+    /// Scroll or pinch over the blob: multiply its size by the factor.
+    var onResize: (CGFloat) -> Void = { _ in }
 
     init(content: some View, size: CGSize) {
         super.init(frame: NSRect(origin: .zero, size: size))
@@ -92,6 +94,15 @@ final class BlobHostView: NSView {
         guard !urls.isEmpty else { return false }
         onDropFolders(urls)
         return true
+    }
+
+    override func scrollWheel(with event: NSEvent) {
+        let dy = event.hasPreciseScrollingDeltas ? event.scrollingDeltaY * 0.004 : event.scrollingDeltaY * 0.05
+        if dy != 0 { onResize(exp(dy)) }
+    }
+
+    override func magnify(with event: NSEvent) {
+        onResize(max(1 + event.magnification, 0.2))
     }
 
     override func rightMouseDown(with event: NSEvent) {

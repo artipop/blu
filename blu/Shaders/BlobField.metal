@@ -207,3 +207,78 @@ static BlobSample sampleBlob(float2 p, device const float *b) {
     col += (hash12(position) - 0.5) / 255.0 * 1.5;
     return half4(half3(clamp(col, 0.0, 1.0)), 1.0h);
 }
+
+// --- Liquid sheet: the blob spreading into a rounded rectangle around the preview (D37).
+//
+// A rounded box whose half size equals its corner radius is a circle, so animating the half size from (r, r)
+// to the window's and the corner from r down to a small radius morphs the blob into a liquid frame without a seam.
+// `v` holds SHEET_STRIDE floats (see BlobStageView.swift, keep in sync):
+//  0 x, 1 y     center in points       2, 3 half size       4 corner radius
+//  5 rim        thickness of the rounded edge used for shading (points)
+//  6..8 rgb     body color             9 wobble amplitude (points)
+//  10 phase     integrated wobble phase                     11 seed
+//  12 glow      outer glow strength
+
+static float sdRoundBox(float2 p, float2 b, float r) {
+    float2 q = abs(p) - b + r;
+    return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
+}
+
+static float sheetSD(float2 p, device const float *v) {
+    float2 d = p - float2(v[0], v[1]);
+    float corner = min(v[4], min(v[2], v[3]));
+    float ang = atan2(d.y, d.x);
+    return sdRoundBox(d, float2(v[2], v[3]), corner) - v[9] * contour(ang, v[10], v[11]);
+}
+
+[[ stitchable ]] half4 blobSheet(float2 position, half4 color, float2 size, float time,
+                                 device const float *v, int count) {
+    if (count < 13) return half4(0.0h);
+    float sd = sheetSD(position, v);
+    float rim = max(v[5], 1.0);
+    float3 base = float3(v[6], v[7], v[8]);
+    float3 col = float3(0.0);
+    float alpha = 0.0;
+
+    // Glow around the sheet.
+    float out = max(sd, 0.0);
+    float glow = v[12] * (exp(-out / (rim * 0.5)) * 0.55 + exp(-out / (rim * 2.2)) * 0.2);
+    col += base * glow;
+    alpha += min(glow * 0.9, 1.0);
+
+    if (sd < 2.0) {
+        float e = 1.0;
+        float2 g = float2(sheetSD(position + float2(e, 0.0), v) - sheetSD(position - float2(e, 0.0), v),
+                          sheetSD(position + float2(0.0, e), v) - sheetSD(position - float2(0.0, e), v));
+        float2 dir = length(g) > 0.0001 ? normalize(g) : float2(0.0, -1.0);
+        float q = clamp(1.0 + sd / rim, 0.0, 1.0);
+        float z = sqrt(max(1.0 - q * q, 0.0));
+        float3 nrm = normalize(float3(dir * q, z + 0.0001));
+        float3 L = normalize(float3(-0.42, -0.62, 0.66));
+        float3 H = normalize(L + float3(0.0, 0.0, 1.0));
+        float diff = max(dot(nrm, L), 0.0);
+
+        float3 deep = base * float3(0.32, 0.30, 0.42);
+        float3 lit = mix(base, float3(1.0), 0.18);
+        float3 body = mix(deep, lit, smoothstep(0.0, 1.0, diff));
+        body += base * 0.22 * pow(1.0 - q, 2.0);
+        float rimLight = pow(q, 6.0) * max(dot(dir, normalize(float2(0.65, 0.75))), 0.0);
+        body += mix(base, float3(1.0), 0.35) * rimLight * 0.55;
+        // A slow sheen travelling along the edge.
+        float sheen = pow(0.5 + 0.5 * sin(atan2(dir.y, dir.x) * 2.0 - time * 0.6 + v[11]), 18.0);
+        body += mix(base, float3(1.0), 0.6) * sheen * 0.25 * smoothstep(0.3, 0.95, q);
+        float nh = max(dot(nrm, H), 0.0);
+        body += float3(1.0) * (pow(nh, 60.0) * 0.85 + pow(nh, 9.0) * 0.12);
+
+        float aa = 1.0 - smoothstep(-1.4, 1.4, sd);
+        col = mix(col, body, aa);
+        alpha = mix(alpha, 1.0, aa);
+    }
+
+    col = col / (1.0 + max(col - 0.85, 0.0) * 0.9);
+    alpha = clamp(max(alpha, max(col.r, max(col.g, col.b))), 0.0, 1.0);
+    float2 edge = min(position, size - position);
+    float fade = smoothstep(0.0, 26.0, min(edge.x, edge.y));
+    col = clamp(col, 0.0, 1.0) * fade;
+    return half4(half3(min(col, float3(alpha * fade))), half(alpha * fade));
+}

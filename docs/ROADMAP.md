@@ -9,10 +9,11 @@ The user's list as of 2026-10-29. The order is not final; the decisions on each 
 2. ~~**Addressing.**~~ Done (D30, D32): an LLM (OpenAI) parses the commands: the name in any grammatical case, the
    color, the place on the screen ("top left", "the one on the right"), answers to the agent's questions.
 3. **Media generation.** APIs for images, video, later music.
-4. **A window under the blob.** The blob sometimes "dissolves" and opens a window under itself. In it (or in a
-   view built into it): WKWebView, a terminal (libghostty) and so on.
-5. **Full-screen blobs.** The windows under the blobs adapt to the task: for example, they widen when a web view
-   with the result has to be shown.
+4. **A window under the blob.** Partly done (D37): the blob scatters (liquid or a flock) around a WKWebView with
+   the result. Next: a terminal (libghostty), images, diffs; running the preview command (a dev server);
+   scattering by itself when the result is ready (a setting).
+5. **Full-screen blobs.** Partly done (D37): the stage takes about three quarters of the screen. Next: a size that
+   fits the task, the blob style in the main window (only liquid there for now).
 6. **Computer use and/or browser use.**
 7. **On-device command parsing: Apple Intelligence** (Foundation Models, generation by schema). This is one more
    implementation of `LanguageModel` (D32). Check Russian, the quality on live transcripts

@@ -12,12 +12,36 @@ import SwiftUI
 /// through to the apps below.
 @Observable
 final class FloatingBlobsController: NSObject {
-    static let blobWindowSize = CGSize(width: 220, height: 260)
-    /// Blob home inside its window (top-left origin, like SwiftUI).
-    static let blobHome = BlobFrame(center: CGPoint(x: 110, y: 108), radius: 56)
-    /// Name + state label under the blob, in window coordinates.
-    static let labelRect = CGRect(x: 25, y: 188, width: 170, height: 46)
+    /// Window, blob and label of a blob at its normal size.
+    static let blobWindowSize = BlobGeometry(scale: 1).size
+    static let blobHome = BlobGeometry(scale: 1).home
     static let enabledKey = "floatingBlobs"
+    static let styleKey = "blobStyle"
+    /// Birds in one flock (D37). Not all of them are in the cloud at once.
+    static let flockSize = 1100
+    static let scaleRange: ClosedRange<CGFloat> = 0.6...2.6
+
+    /// Each blob's size, set by the user: scroll or pinch over the blob, or its menu (D37).
+    private(set) var scales: [UUID: CGFloat] = [:]
+
+    func geometry(_ id: UUID) -> BlobGeometry { BlobGeometry(scale: scale(id)) }
+
+    private func scale(_ id: UUID) -> CGFloat { scales[id] ?? 1 }
+
+    private func loadScale(_ id: UUID) {
+        let saved = defaults.double(forKey: Self.scaleKey(id))
+        if saved > 0 { scales[id] = min(max(CGFloat(saved), Self.scaleRange.lowerBound), Self.scaleRange.upperBound) }
+    }
+
+    private static func scaleKey(_ id: UUID) -> String { "floatingBlobScale.\(id.uuidString)" }
+
+    /// Liquid body or a murmuration (D37).
+    var style: BlobStyle {
+        didSet { defaults.set(style.rawValue, forKey: Self.styleKey) }
+    }
+
+    /// The open stage: the blob scattered around a preview of its result (D37).
+    private(set) var stage: BlobStage?
 
     var isEnabled: Bool {
         didSet {
@@ -50,6 +74,11 @@ final class FloatingBlobsController: NSObject {
     @ObservationIgnored private var hovered: UUID?
     @ObservationIgnored private var hotKey: GlobalHotKey?
     @ObservationIgnored private var editorWindow: NSWindow?
+    @ObservationIgnored private var flocks: [UUID: Flock] = [:]
+    @ObservationIgnored private var stagePanel: FloatingPanel?
+    @ObservationIgnored private var lastFrame: Double?
+    /// "Scatter (demo)": the page to show instead of the project's own result.
+    @ObservationIgnored private var demoTargets: [UUID: PreviewTarget] = [:]
 
     init(model: AppModel, voiceControls: VoiceControls, defaults: UserDefaults = .standard) {
         self.model = model
@@ -59,6 +88,7 @@ final class FloatingBlobsController: NSObject {
         // The unit-test host never shows floating windows or grabs the hotkey.
         let underTests = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
         self.isEnabled = !underTests && (defaults.object(forKey: Self.enabledKey) as? Bool ?? true)
+        self.style = defaults.string(forKey: Self.styleKey).flatMap(BlobStyle.init(rawValue:)) ?? .liquid
         super.init()
         if isEnabled {
             // Windows can't be created before NSApplication has finished launching.
@@ -92,6 +122,14 @@ final class FloatingBlobsController: NSObject {
         model.floatingPositions = { [weak self] in self?.blobCenters() ?? [:] }
         model.onBlobCreated = { [weak self] id in self?.blobCreated(id) }
         syncPanels()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { PreviewWebView.prewarm() }
+        // `-stageDemo YES` on the command line: every blob scatters in turn around the demo page (D37).
+        if defaults.bool(forKey: "stageDemo") {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { [weak self] in
+                guard let self else { return }
+                self.runStageDemo(self.sortedProjects.map(\.id))
+            }
+        }
         let link = (NSScreen.main ?? NSScreen.screens.first)?.displayLink(target: self, selector: #selector(tick))
         link?.add(to: .main, forMode: .common)
         displayLink = link
@@ -103,9 +141,12 @@ final class FloatingBlobsController: NSObject {
         model.floatingPositions = nil
         model.onBlobCreated = nil
         closeQuickSetup()
+        closeResultPanel()
+        finishStage()
         for panel in panels.values { panel.orderOut(nil) }
         panels = [:]
-        closeResultPanel()
+        flocks = [:]
+        lastFrame = nil
         hideCommandBar()
         hotKey = nil
         hotKeyTitle = nil
@@ -131,15 +172,19 @@ final class FloatingBlobsController: NSObject {
         let reduceMotion = model.reduceMotion || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         if reduceMotion, t - lastTick < 1.0 / 20 { return }
         lastTick = t
+        let dt = min(max(t - (lastFrame ?? t), 0), 0.1)
+        lastFrame = t
 
         syncPanels()
         let projects = sortedProjects
         let inputs = projects.map {
             BlobInput(id: $0.id, color: $0.color, state: model.blobState($0.id), addressedAt: model.addressedAt[$0.id])
         }
+        var homes: [UUID: BlobFrame] = [:]
+        for project in projects { homes[project.id] = geometry(project.id).home }
         let flat = animator.update(time: t, now: now, area: CGRect(origin: .zero, size: Self.blobWindowSize),
                                    blobs: inputs, reduceMotion: reduceMotion, hovered: hovered,
-                                   fixedHome: Self.blobHome)
+                                   fixedHomes: homes)
         var next: [UUID: [Float]] = [:]
         let stride = BlobAnimator.stride
         for (index, project) in projects.prefix(BlobAnimator.maxBlobs).enumerated()
@@ -149,8 +194,64 @@ final class FloatingBlobsController: NSObject {
         values = next
         time = t.truncatingRemainder(dividingBy: 10_000)
 
+        tickStage(dt: dt, reduceMotion: reduceMotion)
+        if style == .flock || stage != nil { stepFlocks(projects, dt: dt, now: now, reduceMotion: reduceMotion) }
         updateMouse()
         syncResultPanel()
+    }
+
+    // MARK: Flocks (D37)
+
+    func flock(_ id: UUID) -> Flock? { flocks[id] }
+
+    private func makeFlock(_ id: UUID) -> Flock {
+        if let flock = flocks[id] { return flock }
+        let home = geometry(id).home
+        let flock = Flock(count: Self.flockSize, center: home.center, radius: Double(home.radius) * 0.8,
+                          seed: BlobAnimator.seed(for: id))
+        flocks[id] = flock
+        return flock
+    }
+
+    private func stepFlocks(_ projects: [Project], dt: Double, now: Date, reduceMotion: Bool) {
+        let alive = Set(projects.map(\.id))
+        flocks = flocks.filter { alive.contains($0.key) }
+        for project in projects.prefix(BlobAnimator.maxBlobs) {
+            let flock = makeFlock(project.id)
+            if stage?.projectId != project.id {
+                // Follows the blob's size (the stage moves the flock into its own coordinates).
+                let home = geometry(project.id).home
+                flock.center = SIMD2(Double(home.center.x), Double(home.center.y))
+                flock.radius = Double(home.radius) * 0.8
+            }
+            let state = model.blobState(project.id)
+            let energy: Double = switch state {
+            case .working: 1
+            case .addressed: 0.75
+            case .acknowledging: 0.6
+            case .needsApproval: 0.45
+            case .resultReady, .error: 0.35
+            case .idle: 0.22
+            }
+            var burst = 0.0
+            if let addressed = model.addressedAt[project.id] {
+                let age = now.timeIntervalSince(addressed)
+                if age >= 0, age < 0.8 { burst = min(age / 0.07, 1) * pow(1 - age / 0.8, 2) }
+            }
+            flock.step(dt: dt, energy: energy, burst: burst, jitter: state == .error ? 0.25 : 0,
+                       reduceMotion: reduceMotion)
+        }
+    }
+
+    /// Birds of another color for states that need attention: amber — approval, red — error, white — result.
+    func flockTint(_ state: BlobState) -> ((red: Double, green: Double, blue: Double)?, Double) {
+        let pulse = 0.5 + 0.5 * sin(time * 3)
+        return switch state {
+        case .needsApproval: ((1, 0.78, 0.3), 0.2 + 0.25 * pulse)
+        case .error: ((1, 0.35, 0.3), 0.45)
+        case .resultReady: ((1, 1, 1), 0.1 + 0.15 * pulse)
+        default: (nil, 0)
+        }
     }
 
     private var sortedProjects: [Project] { model.projects.sorted { $0.sortIndex < $1.sortIndex } }
@@ -165,6 +266,7 @@ final class FloatingBlobsController: NSObject {
             panels[id] = nil
         }
         for (index, project) in projects.enumerated() where panels[project.id] == nil {
+            loadScale(project.id)
             let panel = makeBlobPanel(project.id)
             panel.setFrameOrigin(savedOrigin(project.id) ?? defaultOrigin(index: index, count: projects.count))
             panel.orderFrontRegardless()
@@ -173,7 +275,7 @@ final class FloatingBlobsController: NSObject {
     }
 
     private func makeBlobPanel(_ id: UUID) -> FloatingPanel {
-        let size = Self.blobWindowSize
+        let size = geometry(id).size
         let panel = FloatingPanel(size: size)
         panel.ignoresMouseEvents = true
         let content = FloatingBlobView(projectId: id)
@@ -187,6 +289,10 @@ final class FloatingBlobsController: NSObject {
             self?.positionResultPanel()
         }
         host.contextMenu = { [weak self] in self?.menu(for: id) }
+        host.onResize = { [weak self] factor in
+            guard let self else { return }
+            self.setScale(self.scale(id) * factor, for: id)
+        }
         host.onDropFolders = { [weak self] urls in
             guard let self else { return }
             for url in urls { self.model.addFolder(url, to: id) }
@@ -199,12 +305,12 @@ final class FloatingBlobsController: NSObject {
     private func updateMouse() {
         let mouse = NSEvent.mouseLocation
         var newHovered: UUID?
-        for (id, panel) in panels {
+        for (id, panel) in panels where panel.isVisible {
             let frame = panel.frame
             let local = CGPoint(x: mouse.x - frame.minX, y: frame.maxY - mouse.y)
-            let blob = animator.frames[id] ?? Self.blobHome
+            let blob = animator.frames[id] ?? geometry(id).home
             let inside = hypot(local.x - blob.center.x, local.y - blob.center.y) < blob.radius * 1.08
-                || Self.labelRect.contains(local)
+                || geometry(id).labelRect.contains(local)
             if inside { newHovered = id }
             let ignore = !(inside || dragging == id)
             if panel.ignoresMouseEvents != ignore { panel.ignoresMouseEvents = ignore }
@@ -215,8 +321,8 @@ final class FloatingBlobsController: NSObject {
     /// Blob centers as fractions of their screen, from the left and from the top (AppKit is y up).
     private func blobCenters() -> [UUID: CGPoint] {
         var result: [UUID: CGPoint] = [:]
-        for (id, panel) in panels where panel.isVisible {
-            let home = animator.frames[id] ?? Self.blobHome
+        for (id, panel) in panels where panel.isVisible || stage?.projectId == id {
+            let home = animator.frames[id] ?? geometry(id).home
             let screen = (panel.screen ?? NSScreen.main)?.frame ?? CGRect(x: 0, y: 0, width: 1440, height: 900)
             let x = panel.frame.minX + home.center.x, y = panel.frame.maxY - home.center.y
             result[id] = CGPoint(x: (x - screen.minX) / screen.width, y: (screen.maxY - y) / screen.height)
@@ -224,13 +330,21 @@ final class FloatingBlobsController: NSObject {
         return result
     }
 
-    private static func originKey(_ id: UUID) -> String { "floatingBlobOrigin.\(id.uuidString)" }
+    private static func originKey(_ id: UUID) -> String { "floatingBlobOrigin2.\(id.uuidString)" }
 
     private func savedOrigin(_ id: UUID) -> CGPoint? {
-        guard let xy = defaults.array(forKey: Self.originKey(id)) as? [Double], xy.count == 2 else { return nil }
-        let point = CGPoint(x: xy[0], y: xy[1])
+        var point: CGPoint
+        if let xy = defaults.array(forKey: Self.originKey(id)) as? [Double], xy.count == 2 {
+            point = CGPoint(x: xy[0], y: xy[1])
+        } else if let xy = defaults.array(forKey: "floatingBlobOrigin.\(id.uuidString)") as? [Double], xy.count == 2 {
+            // Saved for the smaller 220×260 window with the blob at (110, 108): keep the blob where it was.
+            point = CGPoint(x: xy[0] + 110 - Self.blobHome.center.x,
+                            y: xy[1] + (260 - 108) - (Self.blobWindowSize.height - Self.blobHome.center.y))
+        } else {
+            return nil
+        }
         // Ignore positions on a screen that is no longer attached.
-        let rect = CGRect(origin: point, size: Self.blobWindowSize)
+        let rect = CGRect(origin: point, size: geometry(id).size)
         return NSScreen.screens.contains { $0.frame.intersects(rect) } ? point : nil
     }
 
@@ -262,6 +376,18 @@ final class FloatingBlobsController: NSObject {
             self?.model.orchestrator.cancel(projectId: id)
         })
         menu.addItem(ClosureMenuItem("Delete…") { [weak self] in self?.confirmDelete(id) })
+        menu.addItem(ClosureMenuItem("Scatter (demo)") { [weak self] in self?.showDemoStage(id) })
+        menu.addItem(.separator())
+        let current = scale(id)
+        menu.addItem(ClosureMenuItem("Bigger", enabled: current < Self.scaleRange.upperBound) { [weak self] in
+            self?.setScale(current * 1.25, for: id)
+        })
+        menu.addItem(ClosureMenuItem("Smaller", enabled: current > Self.scaleRange.lowerBound) { [weak self] in
+            self?.setScale(current / 1.25, for: id)
+        })
+        menu.addItem(ClosureMenuItem("Normal size", enabled: abs(current - 1) > 0.01) { [weak self] in
+            self?.setScale(1, for: id)
+        })
         menu.addItem(.separator())
         menu.addItem(ClosureMenuItem("New blob") { [weak self] in self?.createBlob() })
         menu.addItem(ClosureMenuItem("Command bar") { [weak self] in self?.toggleCommandBar() })
@@ -282,6 +408,28 @@ final class FloatingBlobsController: NSObject {
         guard alert.runModal() == .alertFirstButtonReturn else { return }
         if quickSetupProjectId == id { closeQuickSetup() }
         model.delete(id)
+    }
+
+    // MARK: Size (D37)
+
+    /// Resizes the blob's window around the blob, so it grows and shrinks in place.
+    func setScale(_ value: CGFloat, for id: UUID) {
+        let newScale = min(max(value, Self.scaleRange.lowerBound), Self.scaleRange.upperBound)
+        let old = geometry(id)
+        guard abs(newScale - old.scale) > 0.001 else { return }
+        scales[id] = newScale
+        defaults.set(Double(newScale), forKey: Self.scaleKey(id))
+        let new = geometry(id)
+        guard let panel = panels[id] else { return }
+        let center = CGPoint(x: panel.frame.minX + old.home.center.x, y: panel.frame.maxY - old.home.center.y)
+        let frame = NSRect(x: center.x - new.home.center.x, y: center.y + new.home.center.y - new.size.height,
+                           width: new.size.width, height: new.size.height)
+        panel.setFrame(frame, display: true)
+        // Blob and birds stay where they are on screen; only their size eases to the new one.
+        let delta = CGPoint(x: new.home.center.x - old.home.center.x, y: new.home.center.y - old.home.center.y)
+        animator.translate(id, by: delta)
+        if stage?.projectId != id { flocks[id]?.translate(by: delta) }
+        defaults.set([frame.minX, frame.minY], forKey: Self.originKey(id))
     }
 
     // MARK: New blob (D31)
@@ -386,6 +534,7 @@ final class FloatingBlobsController: NSObject {
         closeResultPanel()
         guard let id = wanted else { return }
         resultProjectId = id
+        if let target = previewTarget(for: id), openStage(id, target: target) { return }
 
         let panel = FloatingPanel(size: Self.resultSize, allowsKey: true)
         panel.onCancel = { [weak self] in self?.model.collapse() }
@@ -405,6 +554,110 @@ final class FloatingBlobsController: NSObject {
         resultPanel?.orderOut(nil)
         resultPanel = nil
         resultProjectId = nil
+        if let stage, stage.isOpening {
+            // Fold back into the blob; `tickStage` removes the stage at the end.
+            stage.isOpening = false
+            stagePanel?.ignoresMouseEvents = true
+        }
+    }
+
+    // MARK: Stage (D37)
+
+    private func previewTarget(for id: UUID) -> PreviewTarget? {
+        if let demo = demoTargets.removeValue(forKey: id) { return demo }
+        guard let project = model.project(id) else { return nil }
+        let orchestrator = model.orchestrator
+        let artifacts = orchestrator.tasks(for: id).reversed().flatMap { (orchestrator.artifacts[$0.id] ?? []).reversed() }
+        return PreviewTarget.find(project: project, artifacts: artifacts)
+    }
+
+    /// Scatters the blob around a page that builds itself, without a task.
+    func showDemoStage(_ id: UUID) {
+        guard let project = model.project(id),
+              let page = DemoPreview.write(instruction: String(localized: "\(project.name): a new home page"), id: "stage-\(id.uuidString)")
+        else { return }
+        if model.expandedProjectId != nil { model.collapse() }
+        syncResultPanel()
+        finishStage()
+        demoTargets[id] = PreviewTarget(url: page)
+        model.open(id)
+    }
+
+    private func runStageDemo(_ ids: [UUID]) {
+        guard isEnabled, let id = ids.first else { return }
+        showDemoStage(id)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 9) { [weak self] in
+            guard let self, self.model.expandedProjectId == id else { return }
+            self.model.collapse()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) { self.runStageDemo(Array(ids.dropFirst())) }
+        }
+    }
+
+    /// The blob scatters into a big window around the preview. False if the blob is not on screen.
+    private func openStage(_ id: UUID, target: PreviewTarget) -> Bool {
+        if let stage, let panel = stagePanel, stage.projectId == id {
+            stage.target = target
+            stage.isOpening = true
+            panel.ignoresMouseEvents = false
+            panel.makeKeyAndOrderFront(nil)
+            return true
+        }
+        finishStage()
+        guard let blobPanel = panels[id], blobPanel.isVisible else { return false }
+        let screen = (blobPanel.screen ?? NSScreen.main)?.visibleFrame ?? CGRect(x: 0, y: 0, width: 1440, height: 900)
+        let size = CGSize(width: (min(1240, screen.width * 0.74)).rounded(), height: (min(860, screen.height * 0.82)).rounded())
+        let home = animator.frames[id] ?? Self.blobHome
+        let blobCenter = CGPoint(x: blobPanel.frame.minX + home.center.x, y: blobPanel.frame.maxY - home.center.y)
+        let origin = CGPoint(x: min(max(blobCenter.x - size.width / 2, screen.minX), screen.maxX - size.width),
+                             y: min(max(blobCenter.y - size.height / 2, screen.minY), screen.maxY - size.height))
+        let frame = NSRect(origin: origin, size: size)
+        // Stage coordinates (top-left) = blob window coordinates + offset.
+        let offset = CGPoint(x: blobPanel.frame.minX - frame.minX, y: frame.maxY - blobPanel.frame.maxY)
+
+        let stage = BlobStage(projectId: id, size: size, target: target,
+                              blob: BlobFrame(center: CGPoint(x: home.center.x + offset.x, y: home.center.y + offset.y),
+                                              radius: home.radius),
+                              offset: offset)
+        let flock = makeFlock(id)
+        flock.translate(by: offset)
+        flock.frame = stage.contentRect.insetBy(dx: -4, dy: -4)
+        stage.flock = flock
+
+        let panel = FloatingPanel(size: size, allowsKey: true)
+        panel.onCancel = { [weak self] in self?.model.collapse() }
+        let content = BlobStageView(stage: stage, onEdit: { [weak self] in self?.showEditor(.edit($0)) })
+            .environment(model)
+            .environment(self)
+        let hosting = NSHostingView(rootView: content)
+        hosting.frame = NSRect(origin: .zero, size: size)
+        panel.contentView = hosting
+        panel.setFrame(frame, display: false)
+        self.stage = stage
+        stagePanel = panel
+        panel.makeKeyAndOrderFront(nil)
+        blobPanel.orderOut(nil)
+        return true
+    }
+
+    private func tickStage(dt: Double, reduceMotion: Bool) {
+        guard let stage else { return }
+        let duration = reduceMotion ? 0.3 : stage.isOpening ? 1.2 : 0.85
+        stage.progress = min(max(stage.progress + (stage.isOpening ? dt : -dt) / duration, 0), 1)
+        stage.flock?.spread = stage.eased
+        if !stage.isOpening, stage.progress <= 0 { finishStage() }
+    }
+
+    /// Removes the stage at once and puts the blob (and its birds) back into its own window.
+    private func finishStage() {
+        guard let stage else { return }
+        if let flock = stage.flock {
+            flock.translate(by: CGPoint(x: -stage.offset.x, y: -stage.offset.y))
+            flock.spread = 0
+        }
+        stagePanel?.orderOut(nil)
+        stagePanel = nil
+        self.stage = nil
+        panels[stage.projectId]?.orderFrontRegardless()
     }
 
     /// Next to the blob: on its left if there is room, otherwise on its right.

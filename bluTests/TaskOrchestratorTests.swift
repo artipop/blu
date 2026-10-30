@@ -31,8 +31,7 @@ struct TaskOrchestratorTests {
         #expect(h.events(for: red.id).isEmpty)
 
         let artifacts = try #require(h.orchestrator.artifacts[id])
-        #expect(artifacts.count == 1)
-        #expect(artifacts.first?.type == .text)
+        #expect(artifacts.map(\.type) == [.text, .webPreview])
         #expect(artifacts.first?.taskId == id)
         #expect(artifacts.first?.projectId == blue.id)
         // SQLite keeps dates with millisecond precision; compare identity and payload.

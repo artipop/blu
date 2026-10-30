@@ -403,6 +403,35 @@ project settings (`ProjectSettings.approvals`) and lives longer than the agent's
 - On a permission request the voice says what exactly the agent asks for.
 - Removing a rule: "Allowed without asking" in the project editor.
 
+### D37. The blob scatters around the result; two blob styles
+The blobs got bigger (a 300×330 window, radius 82). If there's something to show, a click on the blob or "show the
+result" doesn't open the text panel: the blob scatters into a big window, and in its frame is a WKWebView with the
+result.
+- What to show (`PreviewTarget.find`): a web preview artifact, the project's "Preview address", a localhost address
+  from the agent's last answer, the last HTML file the agent changed, `index.html` in the main folder. Nothing: the
+  old text panel.
+- The blob style is in the settings and the menu: "Liquid" (one body; in the stage it flows from a circle into a
+  rounded frame, the `blobSheet` shader) or "Murmuration", a flock of hundreds of birds (`Flock`). The flock's cloud
+  bends in waves; when scattering, every bird flies off with its own delay, and on the frame several dense small
+  flocks hold them, flowing along the edge. States: work, livelier; a call, the cloud swells; a permission and an
+  error, some of the birds in another color.
+- In the stage: reload, open in the browser, the agent's answer (the text panel over the preview), collapse (Esc or
+  a click on the frame). The blob gathers back into its window.
+- WebKit warms up when the floating blobs start, and the web view is created right away when scattering (hidden):
+  otherwise the first WKWebView stalls the animation.
+- Every flock has its own character from the project's seed: tempo, turn, proportions, folds. The small flocks on
+  the frame (3–6 of them) have their own speed and direction, length, thickness and rare "bursts" off the edge. A
+  flock has up to 1100 birds, but not all at once: the number slowly goes in waves (each flock its own), extra birds
+  fly off and fade, then come back. During work there are more birds, when scattering, all of them.
+- The user sets the blob's size; it doesn't grow by itself: scroll or pinch over the blob, "Bigger", "Smaller",
+  "Normal size" in the menu (from 0.6 to 2.6). The window changes around the blob, the size is remembered per blob.
+- Simulation: "Scatter (demo)" in the blob's menu opens a page that builds itself before your eyes. The test (mock)
+  agent puts the same page into the result as a web preview, so after its task the blob scatters too. Launching
+  with `-stageDemo YES` scatters all blobs around the demo page in turn and collapses them after 9 s.
+- The saved places of the blobs moved to a new key with a correction, so the blobs stay where they were.
+- The preview command (launching a dev server) doesn't run yet: the server's address has to be given, or the agent
+  names it.
+
 ### D38. Prompts: the standard ones are files in English, your own are in the database, everything else is data
 
 The models get exactly two texts of rules: "Command parsing" (`blu/Prompts/commands.md`) and "Voice"

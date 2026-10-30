@@ -90,7 +90,10 @@ the language you speak, and a task for an agent is written in the language of th
 
 ### Floating blobs (default)
 
-The blobs live right on the screen, above all apps: each is its own transparent window. A click on the ball opens
+The blobs live right on the screen, above all apps: each is its own transparent window. The style, "Liquid" or
+"Murmuration" (a flock of birds), is in the settings. If the agent has something to show (a preview address,
+localhost from its answer, an HTML file), a click scatters the blob around a web view with the result (D37);
+otherwise a click on the ball opens
 the result next to it. The ball can be dragged; a right click opens the menu (edit, cancel the task, delete, new blob).
 "New blob" appears right under the cursor with a temporary name after its color. Next to it is a panel with the name
 and the folder, and a folder can simply be dropped from Finder onto the blob: the first becomes the main one (and

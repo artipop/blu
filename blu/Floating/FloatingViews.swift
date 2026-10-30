@@ -8,9 +8,18 @@ struct FloatingBlobView: View {
     let projectId: UUID
 
     var body: some View {
-        let size = FloatingBlobsController.blobWindowSize
+        let geometry = floating.geometry(projectId)
+        let size = geometry.size
         ZStack(alignment: .topLeading) {
-            if let values = floating.values[projectId] {
+            if floating.style == .flock, let flock = floating.flock(projectId), let project = model.project(projectId) {
+                let time = floating.time
+                Canvas { context, _ in
+                    _ = time
+                    let (tint, amount) = floating.flockTint(model.blobState(projectId))
+                    flock.draw(in: &context, color: project.color.rgb, tint: tint, tintAmount: amount,
+                               glow: 1 - flock.spread)
+                }
+            } else if let values = floating.values[projectId] {
                 Rectangle()
                     .fill(.black)
                     .colorEffect(ShaderLibrary.blobField(
@@ -23,9 +32,8 @@ struct FloatingBlobView: View {
             if let project = model.project(projectId) {
                 satellites(project)
                 label(project)
-                    .frame(width: FloatingBlobsController.labelRect.width,
-                           height: FloatingBlobsController.labelRect.height)
-                    .offset(x: FloatingBlobsController.labelRect.minX, y: FloatingBlobsController.labelRect.minY)
+                    .frame(width: geometry.labelRect.width, height: geometry.labelRect.height)
+                    .offset(x: geometry.labelRect.minX, y: geometry.labelRect.minY)
             }
         }
         .frame(width: size.width, height: size.height, alignment: .topLeading)
@@ -37,7 +45,7 @@ struct FloatingBlobView: View {
     private func satellites(_ project: Project) -> some View {
         let busy = model.orchestrator.conversations(for: project.id).filter(\.hasWork)
         if busy.count > 1 {
-            let home = FloatingBlobsController.blobHome
+            let home = floating.geometry(project.id).home
             ForEach(Array(busy.prefix(6).enumerated()), id: \.element.id) { index, conversation in
                 let angle = (-40.0 + Double(index) * 30.0) * .pi / 180
                 let status = conversation.active?.status
@@ -185,6 +193,9 @@ struct FloatingMenu: View {
         Text(VoiceStatusPill.describe(voice.state, reason: voice.unavailableReason))
         Divider()
         Toggle("Floating blobs", isOn: $floating.isEnabled)
+        Picker("Blob style", selection: $floating.style) {
+            ForEach(BlobStyle.allCases) { Text($0.displayName).tag($0) }
+        }
         let shortcut = floating.hotKeyTitle.map { " (\($0))" } ?? ""
         Button((floating.isCommandBarVisible ? String(localized: "Hide the command bar") : String(localized: "Command bar")) + shortcut) {
             floating.toggleCommandBar()
