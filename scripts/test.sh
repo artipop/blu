@@ -7,6 +7,9 @@
 #   scripts/test.sh record     like parser, and rewrite bluTests/Scenarios/Cassettes/*.json
 #   scripts/test.sh claude     the realAgent scenarios with the real Claude over ACP (needs claude-agent-acp + login)
 #   scripts/test.sh live       everything live: parser, voice, agents
+#   scripts/test.sh eval       voice scenarios N times on models × prompt versions, a report in evals/runs (evals/README.md)
+#       --runs 5  --models gpt-a,gpt-b  --prompts builtin,evals/prompts/<variant>  --scenarios a,b
+#       --max-drop 0.05  --parallel 4  --accept (the run becomes evals/scenarios-baseline.*)
 #
 #   BLU_COMMAND_MODEL=gpt-… scripts/test.sh record   the live runs and cassettes on another model
 #
@@ -29,7 +32,21 @@ case "$profile" in
           only=('-only-testing:bluTests/VoiceScenarioTests/scenarioWithClaude(_:)') ;;
   live) envs=(TEST_RUNNER_BLU_LIVE_PARSER=1 TEST_RUNNER_BLU_LIVE_CLAUDE=1 TEST_RUNNER_BLU_LIVE_AGENTS=1
               TEST_RUNNER_BLU_LIVE_VOICE=1) ;;
-  *) echo "Profiles: fast scenarios parser record claude live" >&2; exit 2 ;;
+  eval) envs=(TEST_RUNNER_BLU_EVAL=1)
+        only=(-only-testing:bluTests/ScenarioEvalTests)
+        while [[ $# -gt 0 ]]; do
+          case "$1" in
+            --runs) envs+=(TEST_RUNNER_BLU_EVAL_RUNS="$2"); shift 2 ;;
+            --models) envs+=(TEST_RUNNER_BLU_EVAL_MODELS="$2"); shift 2 ;;
+            --prompts) envs+=(TEST_RUNNER_BLU_EVAL_PROMPTS="$2"); shift 2 ;;
+            --scenarios) envs+=(TEST_RUNNER_BLU_EVAL_SCENARIOS="$2"); shift 2 ;;
+            --max-drop) envs+=(TEST_RUNNER_BLU_EVAL_MAX_DROP="$2"); shift 2 ;;
+            --parallel) envs+=(TEST_RUNNER_BLU_EVAL_PARALLEL="$2"); shift 2 ;;
+            --accept) envs+=(TEST_RUNNER_BLU_EVAL_ACCEPT=1); shift ;;
+            *) break ;;
+          esac
+        done ;;
+  *) echo "Profiles: fast scenarios parser record claude live eval" >&2; exit 2 ;;
 esac
 
 # The models of live runs and recordings: BLU_COMMAND_MODEL / BLU_VOICE_MODEL, else the ones picked in the app's
@@ -45,6 +62,16 @@ if [[ "$profile" != fast && "$profile" != scenarios && -z "${OPENAI_API_KEY:-}" 
 fi
 
 # English UI whatever the system language: tests check the app's own words in the source language.
+started="$(mktemp)"
+code=0
 env "${envs[@]}" xcodebuild -project blu.xcodeproj -scheme blu -destination 'platform=macOS' -testLanguage en -testRegion US \
   test "${only[@]}" "$@" 2>&1 \
-  | grep -vE "remoteObjectProxy|Process Instance Registry"
+  | grep -vE "remoteObjectProxy|Process Instance Registry" || code=$?
+
+# The eval's report, if this run wrote one (a regression fails the run, the report says which).
+if [[ "$profile" == eval ]]; then
+  report="$(find evals/runs -name 'scenarios-*.md' -newer "$started" 2>/dev/null | sort | tail -1)"
+  [[ -n "$report" ]] && { echo; echo "── $report"; cat "$report"; }
+fi
+rm -f "$started"
+exit $code

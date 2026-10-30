@@ -32,7 +32,9 @@ The user's list as of 2026-10-29. The order is not final; the decisions on each 
    implementation, with the provider and the voice picked in the settings. GPT-Live delegates to the app with
    client delegation, the others with a tool call (function calling); the "delegating the user's words" event
    should become common. The voice prompt and the events (D38) no longer depend on the provider. Compare by evals:
-   understanding Russian speech, latency to the first sound, interruption, price per minute.
+   understanding Russian speech, latency to the first sound, interruption, price per minute. The eval (D41,
+   `evals/README.md`) has a place for it: a voice suite over the same report, with `first_audio_ms`, `barge_in_ms`
+   and cost as metrics.
 11. ~~**Localization.**~~ Done (D39): English is the source language of everything, Russian is a localization of
    the UI, and the voice and command language is a setting of its own. Next: more English scenarios from real
    sessions; a language hint for speech recognition once GPT-Live (or another provider) has one.

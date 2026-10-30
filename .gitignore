@@ -5,3 +5,6 @@ build/
 DerivedData/
 .build/
 .claude/worktrees/
+
+# Eval runs (evals/README.md): local; the baseline is committed
+evals/runs/

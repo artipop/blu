@@ -104,7 +104,7 @@ struct VoiceScenarioTests {
             languageModel = CassetteModel(replaying: cassette)
         }
         let harness = try await ScenarioHarness(languageModel: languageModel, agent: nil, language: scenario.language)
-        await harness.run(scenario, live: live)
+        await harness.runAsTest(scenario, live: live)
 
         if ScenarioProfile.record {
             let stamp = ISO8601DateFormatter().string(from: Date())
@@ -127,7 +127,7 @@ struct VoiceScenarioTests {
         let claude = ACPAgentAdapter(.claude)
         defer { Task { await claude.shutdown() } }
         let harness = try await ScenarioHarness(languageModel: languageModel, agent: claude, language: scenario.language)
-        await harness.run(scenario, live: true)
+        await harness.runAsTest(scenario, live: true)
 
         let orchestrator = harness.model.orchestrator
         let finished = await waitUntil(timeout: .seconds(240)) {

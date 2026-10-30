@@ -44,6 +44,7 @@ Test profiles (`scripts/test.sh`). Live profiles spend OpenAI or Claude quota an
 | `record` | like `parser`, and the model's answers rewrite `bluTests/Scenarios/Cassettes/*.json` |
 | `claude` | `realAgent` scenarios with the real Claude over ACP in a throwaway git repository |
 | `live` | everything live: parser, voice, agents |
+| `eval` | the voice scenarios N times on models × prompt versions, a report in `evals/runs/` (`evals/README.md`) |
 
 Tests run with an English UI (`-testLanguage en` in `scripts/test.sh`); running them from Xcode on a non-English
 system needs the scheme's test language set to English.
@@ -63,6 +64,14 @@ A step marked `known` is a known issue: the run stays green and reports it; when
 "Known issue was not recorded" — drop the mark. Real phrases for new scenarios come from the app log
 (`log show --predicate 'subsystem == "org.deffun.blu"' --info`, lines `delegated words:` / `parsed «…» → …`; skip
 processes of test runs).
+
+### Evals (`evals/`, `bluTests/Evals`)
+
+`scripts/test.sh eval [--runs 5] [--models a,b] [--prompts builtin,<folder>] [--accept]` runs the same scenarios
+through the real model many times and counts every check, `known` steps included: pass rates, failing checks,
+latency, tokens, price, and the change against the run's reference, the committed baseline and the previous run. A
+drop over `--max-drop` fails the profile. Changing a prompt or the model: run the eval, and commit the re-accepted
+baseline (`--accept`) with the change. Details in `evals/README.md` (D41).
 
 ## Rules
 

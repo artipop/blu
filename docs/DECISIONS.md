@@ -512,3 +512,32 @@ now gives `shutdown_date`, and `gpt-4.1-mini` has one (2027-01-14): it is old.
   it. The cassettes were re-recorded on `gpt-6.1-terra`; two `known` steps of `vite-and-board-in-parallel` pass on
   it and lost the mark. The live check of "the one at the top, what's up?" no longer compares the conversation:
   for a status question it doesn't change what is reported.
+
+### D41. Evals over the voice scenarios, in Swift, no outside library
+
+- **Why our own.** There is no usable eval library for Swift, and the checks are about the app's behavior — a new
+  conversation, a parallel start, the task text the agent gets — which exist only inside `AppModel` and the
+  orchestrator. So the eval reuses the scenarios and their harness: a step returns its checks (`StepOutcome`), the
+  test profiles turn failures into issues, the eval counts them. One set of scenarios, two ways to run it.
+- **The profile.** `scripts/test.sh eval` runs every scenario N times (5) on each model × prompt version;
+  `ScenarioEvalTests` (`BLU_EVAL=1`). Prompt versions are folders laid out like `BLU_PROMPTS_DIR`, but the eval reads
+  them itself and hands the rules to `ModelCommandParser.rules`, so several versions compare in one process.
+- **What is measured.** The pass rate per step and overall, which checks fail, parse latency (median, p90), tokens
+  and price. `LanguageModel.respondWithUsage` returns the provider's `usage` (a default implementation for backends
+  that don't report it); prices are data in `evals/prices.json`, not code. Provider errors are counted apart.
+- **Known steps are measured too**, with the rate shown with and without them: a known issue that passes 4 of 5
+  times is almost fixed, and a known step at 100% is a mark to re-check.
+- **Comparisons and the gate.** Against the run's first configuration (the reference), against the committed
+  baseline (`evals/scenarios-baseline.json`, the same model and prompt label, or the old reference for a new
+  default model) and against the previous run. A drop of the overall pass rate by more than `--max-drop` (5 points)
+  against the reference or the baseline fails the profile; the previous run is only reported (it may have been an
+  experiment). The gate looks at the overall rate: with 5 runs one step moves in 20% steps.
+- **What is committed.** The baseline (`.json` and `.md`) and the prices; per-run reports in `evals/runs/` are
+  git-ignored. A prompt or model change commits a re-accepted baseline with it, so the diff shows its effect.
+- **Measuring, not fitting.** The eval never changes a prompt; prompts change by general rules only (AGENTS.md).
+- **Voice providers (ROADMAP 10)** plug in as another suite over the same report: the provider as the subject,
+  `voice.md` variants as prompts, spoken phrases as cases, `first_audio_ms`, `barge_in_ms` and cost as metrics
+  (`evals/README.md`).
+- **promptfoo** was considered for comparing models in a browser and left out for now: it would see only the parse
+  JSON (intent, addressee), not the app-level checks. If wanted, an export of a run's recorded (instructions, input)
+  pairs with assertions on the parse fields is an add-on, not a replacement.

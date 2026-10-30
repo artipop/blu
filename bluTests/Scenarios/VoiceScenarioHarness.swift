@@ -68,6 +68,43 @@ nonisolated struct VoiceScenario: Sendable, CustomTestStringConvertible {
     var testDescription: String { name }
 }
 
+/// One check of a step: its name (the same on every run, for evals) and what went wrong.
+nonisolated struct StepCheck: Sendable {
+    var name: String
+    var passed: Bool
+    var problem: String?
+}
+
+/// What a `say` step did, check by check.
+nonisolated struct StepOutcome: Sendable {
+    var step: Int
+    var words: String
+    var known: String?
+    var checks: [StepCheck]
+    /// The task text the agent got, if a task was created.
+    var instruction: String?
+    var metrics: [String: Double] = [:]
+
+    var passed: Bool { checks.allSatisfy(\.passed) }
+    var problems: [String] { checks.compactMap(\.problem) }
+
+    /// As a test: failures are issues; on a `known` step, known issues, and in replay a fixed `known` step
+    /// fails with "known issue was not recorded" — time to drop the mark.
+    func report(live: Bool) {
+        let label = "step \(step) “\(words)”"
+        guard !passed else {
+            if let known, !live { withKnownIssue(Comment(rawValue: "\(label): \(known)")) {} }
+            return
+        }
+        let message = Comment(rawValue: "\(label): " + problems.joined(separator: "; "))
+        if let known {
+            withKnownIssue(Comment(rawValue: known), isIntermittent: live) { Issue.record(message) }
+        } else {
+            Issue.record(message)
+        }
+    }
+}
+
 // MARK: Cassettes
 
 /// The language model's answers for one scenario, in order.
@@ -157,8 +194,11 @@ final class ScenarioHarness {
     let scripted: ScriptedAgent?
     let projects: [Project]
     private(set) var stepTasks: [Int: UUID] = [:]
+    /// Called after every `say` step; evals put the step's latency and tokens here.
+    var measureStep: (() -> [String: Double])?
 
-    init(languageModel: any LanguageModel, agent: (any AgentAdapter)?, language: String) async throws {
+    init(languageModel: any LanguageModel, agent: (any AgentAdapter)?, language: String,
+         rules: @escaping @Sendable () -> String = { BuiltInPrompts.text(.commands) }) async throws {
         let base = try makeTempDirectory("blu-scenario")
         let loga = base.appendingPathComponent("loga", isDirectory: true)
         let lead = base.appendingPathComponent("leadheat", isDirectory: true)
@@ -184,7 +224,7 @@ final class ScenarioHarness {
 
         let scripted = agent == nil ? ScriptedAgent(kind) : nil
         self.scripted = scripted
-        parser = RecordingParser(ModelCommandParser(model: languageModel))
+        parser = RecordingParser(ModelCommandParser(model: languageModel, rules: rules))
         let store = try DatabaseStore.inMemory()
         for p in projects { try store.upsert(p) }
         let defaults = UserDefaults(suiteName: UUID().uuidString)!
@@ -200,11 +240,16 @@ final class ScenarioHarness {
 
     func project(named name: String) -> Project? { projects.first { $0.name == name } }
 
-    func run(_ scenario: VoiceScenario, live: Bool) async {
+    /// Runs every step; `say` steps come back with their checks, in order.
+    @discardableResult
+    func run(_ scenario: VoiceScenario) async -> [StepOutcome] {
+        var outcomes: [StepOutcome] = []
         for (index, step) in scenario.steps.enumerated() {
             switch step {
             case .say(let words, let expect):
-                await say(words, expect: expect, step: index, live: live)
+                var outcome = await say(words, expect: expect, step: index)
+                outcome.metrics = measureStep?() ?? [:]
+                outcomes.append(outcome)
             case .agentAnswers(let step, let summary):
                 guard let taskId = stepTasks[step], let scripted else { continue }
                 await scripted.finish(taskId, summary: summary)
@@ -213,9 +258,15 @@ final class ScenarioHarness {
                 try? await Task.sleep(for: .milliseconds(300))
             }
         }
+        return outcomes
     }
 
-    private func say(_ words: String, expect: Expect, step: Int, live: Bool) async {
+    /// Runs the scenario as a test: failed checks become issues, `known` steps known issues.
+    func runAsTest(_ scenario: VoiceScenario, live: Bool) async {
+        for outcome in await run(scenario) { outcome.report(live: live) }
+    }
+
+    private func say(_ words: String, expect: Expect, step: Int) async -> StepOutcome {
         let before = Set(model.orchestrator.tasks.keys)
         let conversationsBefore = Set(model.orchestrator.tasks.values.map(\.conversationId))
         parser.reset()
@@ -225,33 +276,37 @@ final class ScenarioHarness {
         let task = created.last
         if let task { stepTasks[step] = task.id }
 
-        var problems: [String] = []
-        let label = "step \(step) “\(words)”"
-        if parsed == nil { problems.append("parsing failed (answer: \(voice.said.last?.text ?? "—"))") }
+        var checks: [StepCheck] = []
+        func check(_ name: String, _ passed: Bool, _ problem: @autoclosure () -> String) {
+            checks.append(StepCheck(name: name, passed: passed, problem: passed ? nil : problem()))
+        }
+        check("parsed", parsed != nil, "parsing failed (answer: \(self.voice.said.last?.text ?? "—"))")
         if let name = expect.project {
             let id = project(named: name)?.id
             let got = parsed?.projectIds.compactMap { pid in projects.first { $0.id == pid }?.name } ?? []
-            if parsed?.projectIds != [id].compactMap({ $0 }) { problems.append("addressee \(got), expected [\(name)]") }
+            check("project", parsed?.projectIds == [id].compactMap({ $0 }), "addressee \(got), expected [\(name)]")
         }
-        if let intent = expect.intent, let parsed, Self.kind(parsed.intent) != intent {
-            problems.append("intent \(parsed.intent), expected \(intent.rawValue)")
+        if let intent = expect.intent, let parsed {
+            check("intent", Self.kind(parsed.intent) == intent, "intent \(parsed.intent), expected \(intent.rawValue)")
         }
         let needsTask = expect.conversation != nil || expect.runs != nil || !expect.instructionHas.isEmpty || !expect.instructionLacks.isEmpty
-        if needsTask, task == nil { problems.append("no task was created") }
+        if needsTask { check("task", task != nil, "no task was created") }
         if let task {
             let instruction = task.instruction.lowercased()
-            for word in expect.instructionHas where !instruction.contains(word.lowercased()) {
-                problems.append("the task “\(task.instruction)” lacks “\(word)”")
+            for word in expect.instructionHas {
+                check("has “\(word)”", instruction.contains(word.lowercased()), "the task “\(task.instruction)” lacks “\(word)”")
             }
-            for word in expect.instructionLacks where instruction.contains(word.lowercased()) {
-                problems.append("the task “\(task.instruction)” has an extra “\(word)”")
+            for word in expect.instructionLacks {
+                check("lacks “\(word)”", !instruction.contains(word.lowercased()), "the task “\(task.instruction)” has an extra “\(word)”")
             }
             switch expect.conversation {
             case .new?:
-                if conversationsBefore.contains(task.conversationId) { problems.append("an old conversation went on, expected a new one") }
+                check("conversation", !conversationsBefore.contains(task.conversationId),
+                      "an old conversation went on, expected a new one")
             case .sameAs(let other)?:
                 let otherConversation = stepTasks[other].flatMap { model.orchestrator.tasks[$0]?.conversationId }
-                if task.conversationId != otherConversation { problems.append("another conversation, expected the one of step \(other)") }
+                check("conversation", task.conversationId == otherConversation,
+                      "another conversation, expected the one of step \(other)")
             case nil: break
             }
             switch expect.runs {
@@ -260,24 +315,15 @@ final class ScenarioHarness {
                     let status = self.model.orchestrator.tasks[task.id]?.status
                     return status == .running || status == .needsApproval || status?.isTerminal == true
                 }
-                if !started { problems.append("the task waits in the queue, expected a parallel start") }
+                check("runs", started, "the task waits in the queue, expected a parallel start")
             case .queued?:
                 try? await Task.sleep(for: .milliseconds(300))
-                if model.orchestrator.tasks[task.id]?.status != .queued { problems.append("the task is not queued") }
+                check("runs", model.orchestrator.tasks[task.id]?.status == .queued, "the task is not queued")
             case nil: break
             }
         }
-        guard !problems.isEmpty else {
-            // Fixed: in replay this fails with "known issue was not recorded" — time to drop `known`.
-            if let known = expect.known, !live { withKnownIssue(Comment(rawValue: "\(label): \(known)")) {} }
-            return
-        }
-        let message = Comment(rawValue: "\(label): " + problems.joined(separator: "; "))
-        if let known = expect.known {
-            withKnownIssue(Comment(rawValue: known), isIntermittent: live) { Issue.record(message) }
-        } else {
-            Issue.record(message)
-        }
+        return StepOutcome(step: step, words: words, known: expect.known, checks: checks,
+                           instruction: task?.instruction)
     }
 
     static func kind(_ intent: CommandIntent) -> Expect.Intent {
