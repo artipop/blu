@@ -628,3 +628,20 @@ Development environment). Everything else is derived from the bundle identifier 
 (`Application Support/blu.dev`), the Keychain services (`org.deffun.blu.dev.openai`, `….mcp`) and the log subsystem.
 Release keeps `org.deffun.blu` and `Application Support/blu`. `scripts/install.sh` builds Release into
 /Applications. Tests run inside the Debug app, so they read the dev app's settings and model list.
+
+### D45. Test profiles are Xcode test plans
+
+- **Why.** The profiles lived only in `scripts/test.sh` as environment variables, so Xcode could run them only by
+  hand-editing the scheme. Test plans are Xcode's own way to keep "which tests, with what environment, language
+  and options".
+- **The format.** The new JSON project (`project.xcproj`) has no schemes or test plans: its vocabulary in Xcode
+  27.2's `DevToolsCore` has nothing for them. So the shared scheme is the classic
+  `blu.xcodeproj/xcshareddata/xcschemes/blu.xcscheme`, and the plans are `TestPlans/*.xctestplan` (outside `bluTests/`,
+  a synchronized folder, so they don't become test resources).
+- **One plan per profile:** `Fast` (default), `Parser`, `Record`, `Claude`, `Live`, `Evals`. Not one plan with
+  configurations: a plan runs all its configurations on ⌘U, and `Record` or an accepting eval must never run by
+  accident. Each plan sets its `BLU_*` variables, `en`/`US` and no coverage, and runs every test: test selection in
+  a plan (`selectedTests`) runs nothing for Swift Testing, and the offline tests take seconds. `scripts/test.sh`
+  maps a profile to its plan (`-testPlan`), narrows with `-only-testing` (`scenarios` is `Fast` narrowed) and passes
+  per-run options as `TEST_RUNNER_*`, which merge with the plan's environment.
+

@@ -19,35 +19,35 @@ cd "$(dirname "$0")/.."
 
 profile="${1:-fast}"
 [[ $# -gt 0 ]] && shift
+# Each profile is a test plan in TestPlans/ (the same choice in Xcode: Product ▸ Test Plan). A plan holds the tests
+# it runs, its environment (BLU_LIVE_*, BLU_EVAL), the English UI and no coverage; here only per-run options are added.
+# A plan runs every test (the live ones are off without their variables); the profiles narrow it down for speed.
 only=()
-envs=()
 case "$profile" in
-  fast) ;;
-  scenarios) only=(-only-testing:bluTests/VoiceScenarioTests) ;;
-  parser) envs=(TEST_RUNNER_BLU_LIVE_PARSER=1)
-          only=(-only-testing:bluTests/VoiceScenarioTests -only-testing:bluTests/LiveCommandParsingTests) ;;
-  record) envs=(TEST_RUNNER_BLU_LIVE_PARSER=1 TEST_RUNNER_BLU_RECORD=1)
-          only=(-only-testing:bluTests/VoiceScenarioTests) ;;
-  claude) envs=(TEST_RUNNER_BLU_LIVE_CLAUDE=1)
-          only=('-only-testing:bluTests/VoiceScenarioTests/scenarioWithClaude(_:)') ;;
-  live) envs=(TEST_RUNNER_BLU_LIVE_PARSER=1 TEST_RUNNER_BLU_LIVE_CLAUDE=1 TEST_RUNNER_BLU_LIVE_AGENTS=1
-              TEST_RUNNER_BLU_LIVE_VOICE=1) ;;
-  eval) envs=(TEST_RUNNER_BLU_EVAL=1)
-        only=(-only-testing:bluTests/ScenarioEvalTests)
-        while [[ $# -gt 0 ]]; do
-          case "$1" in
-            --runs) envs+=(TEST_RUNNER_BLU_EVAL_RUNS="$2"); shift 2 ;;
-            --models) envs+=(TEST_RUNNER_BLU_EVAL_MODELS="$2"); shift 2 ;;
-            --prompts) envs+=(TEST_RUNNER_BLU_EVAL_PROMPTS="$2"); shift 2 ;;
-            --scenarios) envs+=(TEST_RUNNER_BLU_EVAL_SCENARIOS="$2"); shift 2 ;;
-            --max-drop) envs+=(TEST_RUNNER_BLU_EVAL_MAX_DROP="$2"); shift 2 ;;
-            --parallel) envs+=(TEST_RUNNER_BLU_EVAL_PARALLEL="$2"); shift 2 ;;
-            --accept) envs+=(TEST_RUNNER_BLU_EVAL_ACCEPT=1); shift ;;
-            *) break ;;
-          esac
-        done ;;
+  fast) plan=Fast ;;
+  scenarios) plan=Fast; only=(-only-testing:bluTests/VoiceScenarioTests) ;;
+  parser) plan=Parser; only=(-only-testing:bluTests/VoiceScenarioTests -only-testing:bluTests/LiveCommandParsingTests) ;;
+  record) plan=Record; only=(-only-testing:bluTests/VoiceScenarioTests) ;;
+  claude) plan=Claude; only=('-only-testing:bluTests/VoiceScenarioTests/scenarioWithClaude(_:)') ;;
+  live) plan=Live ;;
+  eval) plan=Evals; only=(-only-testing:bluTests/ScenarioEvalTests) ;;
   *) echo "Profiles: fast scenarios parser record claude live eval" >&2; exit 2 ;;
 esac
+envs=()
+if [[ "$profile" == eval ]]; then
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --runs) envs+=(TEST_RUNNER_BLU_EVAL_RUNS="$2"); shift 2 ;;
+      --models) envs+=(TEST_RUNNER_BLU_EVAL_MODELS="$2"); shift 2 ;;
+      --prompts) envs+=(TEST_RUNNER_BLU_EVAL_PROMPTS="$2"); shift 2 ;;
+      --scenarios) envs+=(TEST_RUNNER_BLU_EVAL_SCENARIOS="$2"); shift 2 ;;
+      --max-drop) envs+=(TEST_RUNNER_BLU_EVAL_MAX_DROP="$2"); shift 2 ;;
+      --parallel) envs+=(TEST_RUNNER_BLU_EVAL_PARALLEL="$2"); shift 2 ;;
+      --accept) envs+=(TEST_RUNNER_BLU_EVAL_ACCEPT=1); shift ;;
+      *) break ;;
+    esac
+  done
+fi
 
 # The models of live runs and recordings: BLU_COMMAND_MODEL / BLU_VOICE_MODEL, else the ones picked in the app's
 # Settings ▸ Models, else "automatic" over the app's cached model list (bluTests/TestModels.swift, D40).
@@ -61,12 +61,10 @@ if [[ "$profile" != fast && "$profile" != scenarios && -z "${OPENAI_API_KEY:-}" 
   [[ -n "$key" ]] && envs+=(TEST_RUNNER_OPENAI_API_KEY="$key")
 fi
 
-# English UI whatever the system language: tests check the app's own words in the source language.
-# No coverage: nothing uses it, and an instrumented app leaves default.profraw wherever it is started.
 started="$(mktemp)"
 code=0
-env "${envs[@]}" xcodebuild -project blu.xcodeproj -scheme blu -destination 'platform=macOS' -testLanguage en -testRegion US \
-  -enableCodeCoverage NO test "${only[@]}" "$@" 2>&1 \
+env "${envs[@]}" xcodebuild -project blu.xcodeproj -scheme blu -testPlan "$plan" -destination 'platform=macOS' \
+  test "${only[@]}" "$@" 2>&1 \
   | grep -vE "remoteObjectProxy|Process Instance Registry" || code=$?
 
 # The eval's report, if this run wrote one (a regression fails the run, the report says which).

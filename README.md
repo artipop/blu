@@ -36,8 +36,8 @@ The key comes from `OPENAI_API_KEY` or `.env`.
 | `claude` | scenarios marked `realAgent` with the real Claude over ACP in a throwaway git repository |
 | `live` | everything live at once: parser, voice, agents |
 
-Tests run with an English UI (`-testLanguage en` in `scripts/test.sh`) and check the app's own words in English,
-whatever the system language.
+Each profile is also a test plan in `TestPlans/`: in Xcode pick it in Product ▸ Test Plan and press ⌘U. Tests run
+with an English UI (set in the plans) and check the app's own words in English, whatever the system language.
 
 Voice scenarios (`bluTests/Scenarios`) are phrases from real GPT-Live sessions, lightly cleaned up. Each goes into
 `AppModel` exactly as the voice hands it over, through the real parsing prompt, into the orchestrator and to an agent

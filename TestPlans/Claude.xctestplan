@@ -1,0 +1,30 @@
+{
+  "configurations": [
+    {
+      "id": "7C7C9A0C-5F6E-49CF-A5BD-85972F045A05",
+      "name": "Configuration 1",
+      "options": {}
+    }
+  ],
+  "defaultOptions": {
+    "codeCoverage": false,
+    "environmentVariableEntries": [
+      {
+        "key": "BLU_LIVE_CLAUDE",
+        "value": "1"
+      }
+    ],
+    "language": "en",
+    "region": "US"
+  },
+  "testTargets": [
+    {
+      "target": {
+        "containerPath": "container:blu.xcodeproj",
+        "identifier": "ACFB39DA30924D490082E5A0",
+        "name": "bluTests"
+      }
+    }
+  ],
+  "version": 1
+}

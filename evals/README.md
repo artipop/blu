@@ -9,6 +9,9 @@ code or prompts to tests").
 
 ## Running
 
+From Xcode: Product ▸ Test Plan ▸ Evals, then ⌘U (5 runs, the default model; change `BLU_EVAL_*` in the plan's
+configuration for one run, without committing it). From the terminal:
+
 ```sh
 scripts/test.sh eval                                   # the default model, the built-in prompt, 5 runs
 scripts/test.sh eval --runs 10 --models gpt-a,gpt-b    # two models; the first is the reference

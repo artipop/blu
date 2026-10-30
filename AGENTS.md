@@ -54,8 +54,13 @@ Test profiles (`scripts/test.sh`). Live profiles spend OpenAI or Claude quota an
 | `live` | everything live: parser, voice, agents |
 | `eval` | the voice scenarios N times on models × prompt versions, a report in `evals/runs/` (`evals/README.md`) |
 
-Tests run with an English UI (`-testLanguage en` in `scripts/test.sh`); running them from Xcode on a non-English
-system needs the scheme's test language set to English.
+Each profile is a test plan in `TestPlans/` (`Fast`, `Parser`, `Record`, `Claude`, `Live`, `Evals`; the shared
+scheme `blu.xcodeproj/xcshareddata/xcschemes/blu.xcscheme` lists them, `Fast` is the default), so Xcode runs the
+same profiles: Product ▸ Test Plan, then ⌘U. A plan holds the environment (`BLU_LIVE_*`, `BLU_EVAL`), the English
+UI and no coverage, and runs every test — the live ones are off without their variables; `scripts/test.sh` adds
+`-only-testing` for speed and per-run options (`--runs`, `--models`…) as `TEST_RUNNER_*`. The new JSON project
+format has no schemes or test plans (checked in Xcode 27.2), so they stay classic files (D45). Test selection inside
+a plan doesn't work for Swift Testing (nothing runs), hence no `selectedTests` in the plans.
 
 The OpenAI key for live profiles comes from `OPENAI_API_KEY` or `.env` (`API_KEY=` / `OPENAI_API_KEY=`; `.env` is
 git-ignored). Older live tests use `TEST_RUNNER_BLU_LIVE_AGENTS/CLAUDE/VOICE/PARSER=1` directly.
