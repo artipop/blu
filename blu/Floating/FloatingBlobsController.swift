@@ -17,8 +17,13 @@ final class FloatingBlobsController: NSObject {
     static let blobHome = BlobGeometry(scale: 1).home
     static let enabledKey = "floatingBlobs"
     static let styleKey = "blobStyle"
-    /// Birds in one flock (D37). Not all of them are in the cloud at once.
+    /// Birds in a flock at normal size (D37), growing with the blob's area up to `maxFlockSize` (the simulation
+    /// runs on the main thread: ~6 ms a frame for 4000 birds in a debug build). Not all are in the cloud at once.
     static let flockSize = 1100
+    static let maxFlockSize = 4000
+    static func flockCount(scale: CGFloat) -> Int {
+        min(Int((Double(flockSize) * Double(scale * scale)).rounded()), maxFlockSize)
+    }
     static let scaleRange: ClosedRange<CGFloat> = 0.6...2.6
 
     /// Each blob's size, set by the user: scroll or pinch over the blob, or its menu (D37).
@@ -207,7 +212,7 @@ final class FloatingBlobsController: NSObject {
     private func makeFlock(_ id: UUID) -> Flock {
         if let flock = flocks[id] { return flock }
         let home = geometry(id).home
-        let flock = Flock(count: Self.flockSize, center: home.center, radius: Double(home.radius) * 0.8,
+        let flock = Flock(count: Self.flockCount(scale: scale(id)), center: home.center, radius: Double(home.radius) * 0.8,
                           seed: BlobAnimator.seed(for: id))
         flocks[id] = flock
         return flock
@@ -223,6 +228,7 @@ final class FloatingBlobsController: NSObject {
                 let home = geometry(project.id).home
                 flock.center = SIMD2(Double(home.center.x), Double(home.center.y))
                 flock.radius = Double(home.radius) * 0.8
+                flock.count = Self.flockCount(scale: scale(project.id))
             }
             let state = model.blobState(project.id)
             let energy: Double = switch state {

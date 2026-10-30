@@ -57,6 +57,9 @@ final class Flock {
     }
 
     private(set) var birds: [Bird] = []
+    /// How many birds the flock should have, so a bigger blob keeps the same density (D37). Birds beyond it
+    /// fly off and are dropped once gone; new ones fade in at random slots.
+    var count: Int
     /// Cloud center and radius, in the coordinates of the view that draws the flock (top-left origin).
     var center: SIMD2<Double>
     var radius: Double
@@ -95,10 +98,12 @@ final class Flock {
     private var rimPhase = 0.0
     private var energy = 0.3
     private var time = 0.0
+    private var rng: SplitMix
 
     init(count: Int, center: CGPoint, radius: Double, seed: Double) {
         self.center = SIMD2(Double(center.x), Double(center.y))
         self.radius = radius
+        self.count = count
         var rng = SplitMix(seed: UInt64(seed * 1_000_000) &+ 0x9E37_79B9)
         func range(_ a: Double, _ b: Double) -> Double { a + (b - a) * rng.next() }
         personality = Personality(
@@ -121,25 +126,40 @@ final class Flock {
                 churn: range(0.5, 1.4), phase: range(0, 2 * .pi)))
         }
         self.clusters = clusters
+        self.rng = rng
         birds.reserveCapacity(count)
         for i in 0..<count {
             // Sunflower spiral, denser towards the middle (a power above the even-disk 0.5): a dark core.
             let k = Double(i) + 0.5
-            let r = pow(k / Double(count), 0.62) * (0.88 + 0.12 * rng.next())
-            let a = k * 2.399_963 + rng.next() * 0.3
-            let slot = SIMD2(cos(a), sin(a)) * r
-            let shadeRoll = rng.next()
-            let line = rng.next() < 0.07
-            // Offsets inside a small flock bunch up towards its middle.
-            let spreadRoll = rng.next() * 2 - 1
-            birds.append(Bird(p: self.center + slot * radius, slot: slot,
-                              rim: (Double(i) + rng.next()) / Double(count), band: rng.next() * 2 - 1,
-                              delay: rng.next(),
-                              cluster: line ? -1 : Int(rng.next() * Double(clusterCount)) % clusterCount,
-                              clusterOffset: spreadRoll * abs(spreadRoll).squareRoot(), seed: rng.next(),
-                              rank: rng.next(), away: SIMD2(cos(a + 0.4), sin(a + 0.4)),
-                              shade: shadeRoll < 0.28 ? 0 : shadeRoll < 0.82 ? 1 : 2))
+            let r = pow(k / Double(count), 0.62) * (0.88 + 0.12 * self.rng.next())
+            birds.append(makeBird(radius: r, angle: k * 2.399_963, rim: (Double(i) + self.rng.next()) / Double(count)))
         }
+    }
+
+    /// A bird at `radius` (0…1) and `angle` in the unit disk, everything else at random.
+    private func makeBird(radius r: Double, angle: Double, rim: Double) -> Bird {
+        let a = angle + rng.next() * 0.3
+        let slot = SIMD2(cos(a), sin(a)) * r
+        let shadeRoll = rng.next()
+        let line = rng.next() < 0.07
+        // Offsets inside a small flock bunch up towards its middle.
+        let spreadRoll = rng.next() * 2 - 1
+        return Bird(p: center + slot * radius, slot: slot, rim: rim, band: rng.next() * 2 - 1, delay: rng.next(),
+                    cluster: line ? -1 : Int(rng.next() * Double(clusters.count)) % clusters.count,
+                    clusterOffset: spreadRoll * abs(spreadRoll).squareRoot(), seed: rng.next(),
+                    rank: rng.next(), away: SIMD2(cos(a + 0.4), sin(a + 0.4)),
+                    shade: shadeRoll < 0.28 ? 0 : shadeRoll < 0.82 ? 1 : 2)
+    }
+
+    /// Adds birds up to `count` (they fade in where they belong) and drops the ones past it that have flown off.
+    private func matchCount() {
+        while birds.count < count {
+            // Same density profile as the spiral: radius = u^0.62 for an even u.
+            var bird = makeBird(radius: pow(rng.next(), 0.62), angle: rng.next() * 2 * .pi, rim: rng.next())
+            bird.presence = 0
+            birds.append(bird)
+        }
+        while birds.count > count, let last = birds.last, last.presence < 0.03 { birds.removeLast() }
     }
 
     /// Moves every bird (and keeps the shape) by `delta`, when the flock changes windows.
@@ -153,6 +173,7 @@ final class Flock {
     func step(dt rawDt: Double, energy target: Double, burst: Double, jitter: Double, reduceMotion: Bool) {
         let dt = min(max(rawDt, 0), 1.0 / 20)
         guard dt > 0 else { return }
+        matchCount()
         energy += (target - energy) * (1 - exp(-dt * 2))
         let motion = reduceMotion ? 0.35 : 1.0
         time += dt
@@ -201,7 +222,7 @@ final class Flock {
             let shape: SIMD2<Double> = axis * along + perp * across
             var target: SIMD2<Double> = center + sway + shape * scale
             // Out of the flock: fly off outwards (and fade), come back when the population rises.
-            let wanted: Double = min(max((population - b.rank) / 0.08 + 0.5, 0), 1)
+            let wanted: Double = i >= count ? 0 : min(max((population - b.rank) / 0.08 + 0.5, 0), 1)
             b.presence += (wanted - b.presence) * presenceRate
             if b.presence < 0.999 {
                 target += b.away * ((1 - b.presence) * radius * 0.95)

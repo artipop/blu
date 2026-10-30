@@ -425,6 +425,9 @@ result.
   fly off and fade, then come back. During work there are more birds, when scattering, all of them.
 - The user sets the blob's size; it doesn't grow by itself: scroll or pinch over the blob, "Bigger", "Smaller",
   "Normal size" in the menu (from 0.6 to 2.6). The window changes around the blob, the size is remembered per blob.
+  The flock's bird count follows the blob's area (1100 × scale², at most 4000: the simulation runs on the main
+  thread), so a bigger blob is as dense as a small one up to about 1.9×: new birds fade in, extra ones fly off and
+  are dropped.
 - Simulation: "Scatter (demo)" in the blob's menu opens a page that builds itself before your eyes. The test (mock)
   agent puts the same page into the result as a web preview, so after its task the blob scatters too. Launching
   with `-stageDemo YES` scatters all blobs around the demo page in turn and collapses them after 9 s.
