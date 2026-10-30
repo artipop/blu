@@ -2,16 +2,57 @@
   "sourceLanguage" : "en",
   "strings" : {
     "CFBundleDisplayName" : {
+      "comment" : "Bundle display name",
       "extractionState" : "extracted_with_value",
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "new", "value" : "blu" } }
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "blu"
+          }
+        }
+      }
+    },
+    "CFBundleName" : {
+      "comment" : "Bundle name",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "blu"
+          }
+        }
+      }
+    },
+    "NSHumanReadableCopyright" : {
+      "comment" : "Copyright (human-readable)",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : ""
+          }
+        }
       }
     },
     "NSMicrophoneUsageDescription" : {
+      "comment" : "Privacy - Microphone Usage Description",
       "extractionState" : "extracted_with_value",
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "new", "value" : "The microphone lets you talk to your projects. Audio goes to GPT-Live only while the voice is on and is never saved." } },
-        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Микрофон нужен, чтобы говорить с проектами голосом. Аудио передаётся в GPT-Live только пока включён голосовой режим и нигде не сохраняется." } }
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "The microphone lets you talk to your projects. Audio goes to GPT-Live only while the voice is on and is never saved."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Микрофон нужен, чтобы говорить с проектами голосом. Аудио передаётся в GPT-Live только пока включён голосовой режим и нигде не сохраняется."
+          }
+        }
       }
     }
   },
