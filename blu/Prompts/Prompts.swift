@@ -23,8 +23,8 @@ nonisolated enum PromptKind: String, CaseIterable, Identifiable, Sendable {
 
     var summary: String {
         switch self {
-        case .commands: String(localized: "How a phrase becomes a command: who it is for, what to do, in which conversation and with what task text for the agent. Applies from the next phrase.")
-        case .voice: String(localized: "How the voice dispatcher talks and what it does with the app's events. Applies the next time the voice connects.")
+        case .commands: String(localized: "How a phrase becomes a command: who it's for, what to do, which conversation it goes to and what the agent is told. Takes effect from the next phrase.")
+        case .voice: String(localized: "How the voice dispatcher talks and what it does with the app's events. Takes effect the next time the voice connects.")
         }
     }
 

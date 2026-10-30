@@ -10,7 +10,7 @@ nonisolated struct RuleCommandParser: CommandParser {
         let router = ProjectRouter()
 
         let normalized = TextNormalizer.normalizePhrase(utterance)
-        for prefix in ["создай проект", "новое пятно", "создай пятно"] where normalized.hasPrefix(prefix) {
+        for prefix in ["create a project called", "create a project", "new blob", "create a blob"] where normalized.hasPrefix(prefix) {
             let name = String(utterance.dropFirst(prefix.count)).trimmingCharacters(in: .whitespaces)
             return ParsedCommand(.newBlob(name: name))
         }
@@ -21,7 +21,7 @@ nonisolated struct RuleCommandParser: CommandParser {
             case .routed(let id, let rest, _):
                 return ParsedCommand(rest.isEmpty ? .attention : RuleIntents.interpret(rest), projectIds: [id])
             case .ambiguous(let ids, _, _):
-                return ParsedCommand(.attention, projectIds: ids, question: "Всё ещё не ясно")
+                return ParsedCommand(.attention, projectIds: ids, question: "Still not sure which one")
             default:
                 break
             }
@@ -36,7 +36,7 @@ nonisolated struct RuleCommandParser: CommandParser {
             return intent == .stopSpeaking ? ParsedCommand(.stopSpeaking) : ParsedCommand(intent)
         case .ambiguous(let ids, let command, let term):
             return ParsedCommand(RuleIntents.interpret(command), projectIds: ids,
-                                 question: "«\(term)» — это \(ids.compactMap { id in projects.first { $0.id == id }?.name }.joined(separator: " или "))?")
+                                 question: "“\(term)”: \(ids.compactMap { id in projects.first { $0.id == id }?.name }.joined(separator: " or "))?")
         case .routed(let id, let command, _):
             return ParsedCommand(RuleIntents.interpret(command), projectIds: [id])
         }

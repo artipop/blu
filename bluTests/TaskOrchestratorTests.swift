@@ -5,8 +5,8 @@ import Testing
 @Suite("TaskOrchestrator")
 @MainActor
 struct TaskOrchestratorTests {
-    let blue = Project(name: "LEDFIT", color: .blue)
-    let red = Project(name: "Портфолио", color: .red)
+    let blue = Project(name: "Lantern", color: .blue)
+    let red = Project(name: "Portfolio", color: .red)
 
     func makeHarness(store: DatabaseStore? = nil) throws -> OrchestratorHarness {
         try OrchestratorHarness(store: store, projects: [blue, red])
@@ -14,7 +14,7 @@ struct TaskOrchestratorTests {
 
     @Test func submitRunsToCompletion() async throws {
         let h = try makeHarness()
-        let outcome = h.orchestrator.submit(projectId: blue.id, instruction: "сделай меню")
+        let outcome = h.orchestrator.submit(projectId: blue.id, instruction: "make a menu")
         guard case .started(let id) = outcome else {
             Issue.record("expected started, got \(outcome)")
             return
@@ -24,7 +24,7 @@ struct TaskOrchestratorTests {
 
         #expect(await waitUntil { h.status(id) == .completed })
         let task = try #require(h.task(id))
-        #expect(task.resultSummary?.contains("сделай меню") == true)
+        #expect(task.resultSummary?.contains("make a menu") == true)
         #expect(task.startedAt != nil && task.finishedAt != nil)
         #expect(task.agentSessionId != nil)
         #expect(h.events(for: blue.id) == [.taskStarted, .taskCompleted])
@@ -46,8 +46,8 @@ struct TaskOrchestratorTests {
 
     @Test func twoProjectsRunConcurrently() async throws {
         let h = try makeHarness()
-        let a = try #require(h.orchestrator.submit(projectId: blue.id, instruction: "сделай меню").taskId)
-        let b = try #require(h.orchestrator.submit(projectId: red.id, instruction: "сделай меню").taskId)
+        let a = try #require(h.orchestrator.submit(projectId: blue.id, instruction: "make a menu").taskId)
+        let b = try #require(h.orchestrator.submit(projectId: red.id, instruction: "make a menu").taskId)
         #expect(h.status(a) == .running)
         #expect(h.status(b) == .running)
         #expect(await waitUntil { h.status(a) == .completed && h.status(b) == .completed })
@@ -59,8 +59,8 @@ struct TaskOrchestratorTests {
 
     @Test func secondInstructionIsQueuedThenStarts() async throws {
         let h = try makeHarness()
-        let first = h.orchestrator.submit(projectId: blue.id, instruction: "сделай меню")
-        let second = h.orchestrator.submit(projectId: blue.id, instruction: "добавь футер")
+        let first = h.orchestrator.submit(projectId: blue.id, instruction: "make a menu")
+        let second = h.orchestrator.submit(projectId: blue.id, instruction: "add a footer")
         let firstId = try #require(first.taskId)
         let secondId = try #require(second.taskId)
         #expect(first == .started(firstId))
@@ -78,9 +78,9 @@ struct TaskOrchestratorTests {
 
     @Test func cancelStopsOnlyThatProjectsTask() async throws {
         let h = try makeHarness()
-        // "удали" parks the mock in needsApproval so the turn is reliably in flight.
-        let a = try #require(h.orchestrator.submit(projectId: blue.id, instruction: "удали старые файлы").taskId)
-        let b = try #require(h.orchestrator.submit(projectId: red.id, instruction: "удали старые файлы").taskId)
+        // "delete" parks the mock in needsApproval so the turn is reliably in flight.
+        let a = try #require(h.orchestrator.submit(projectId: blue.id, instruction: "delete the old files").taskId)
+        let b = try #require(h.orchestrator.submit(projectId: red.id, instruction: "delete the old files").taskId)
         #expect(await waitUntil { h.status(a) == .needsApproval && h.status(b) == .needsApproval })
 
         #expect(h.orchestrator.cancel(projectId: blue.id) == a)
@@ -99,8 +99,8 @@ struct TaskOrchestratorTests {
 
     @Test func cancelImmediatelyAfterSubmit() async throws {
         let h = try makeHarness()
-        let a = try #require(h.orchestrator.submit(projectId: blue.id, instruction: "сделай меню").taskId)
-        let b = try #require(h.orchestrator.submit(projectId: red.id, instruction: "сделай меню").taskId)
+        let a = try #require(h.orchestrator.submit(projectId: blue.id, instruction: "make a menu").taskId)
+        let b = try #require(h.orchestrator.submit(projectId: red.id, instruction: "make a menu").taskId)
         #expect(h.orchestrator.cancel(projectId: blue.id) == a)
         #expect(h.status(a) == .cancelled)
         #expect(h.events(for: blue.id) == [.taskStarted, .taskCancelled])
@@ -117,8 +117,8 @@ struct TaskOrchestratorTests {
 
     @Test func cancelActiveStartsNextQueued() async throws {
         let h = try makeHarness()
-        let a = try #require(h.orchestrator.submit(projectId: blue.id, instruction: "удали файлы").taskId)
-        let b = try #require(h.orchestrator.submit(projectId: blue.id, instruction: "сделай меню").taskId)
+        let a = try #require(h.orchestrator.submit(projectId: blue.id, instruction: "delete the files").taskId)
+        let b = try #require(h.orchestrator.submit(projectId: blue.id, instruction: "make a menu").taskId)
         #expect(h.status(b) == .queued)
         h.orchestrator.cancel(projectId: blue.id)
         #expect(h.status(a) == .cancelled)
@@ -127,37 +127,37 @@ struct TaskOrchestratorTests {
 
     @Test func refineBumpsRevisionWithoutNewTask() async throws {
         let h = try makeHarness()
-        let id = try #require(h.orchestrator.submit(projectId: blue.id, instruction: "удали лишнее и сделай меню").taskId)
+        let id = try #require(h.orchestrator.submit(projectId: blue.id, instruction: "delete the unused files and make a menu").taskId)
         #expect(await waitUntil { h.status(id) == .needsApproval })
 
-        let outcome = h.orchestrator.refine(projectId: blue.id, text: "меню слева")
+        let outcome = h.orchestrator.refine(projectId: blue.id, text: "menu on the left")
         #expect(outcome == .refined(id, revision: 2))
         #expect(h.orchestrator.tasks.count == 1)
         #expect(h.task(id)?.revision == 2)
         // The mock confirms the steer in the transcript.
-        #expect(await waitUntil { h.task(id)?.transcript.contains { $0.text.contains("took the refinement") } == true })
+        #expect(await waitUntil { h.task(id)?.transcript.contains { $0.text.contains("got the refinement") } == true })
 
         h.orchestrator.respondToApproval(taskId: id, decision: .approve)
         #expect(await waitUntil { h.status(id) == .completed })
         #expect(h.orchestrator.tasks.count == 1)
-        #expect(h.task(id)?.resultSummary?.contains("меню слева") == true)
+        #expect(h.task(id)?.resultSummary?.contains("menu on the left") == true)
         #expect(try h.store.loadTasks().count == 1)
     }
 
     @Test func refineTargetsActiveTaskNotQueued() throws {
         let h = try makeHarness()
-        _ = h.orchestrator.submit(projectId: blue.id, instruction: "удали файлы")
-        let queued = try #require(h.orchestrator.submit(projectId: blue.id, instruction: "сделай меню").taskId)
+        _ = h.orchestrator.submit(projectId: blue.id, instruction: "delete the files")
+        let queued = try #require(h.orchestrator.submit(projectId: blue.id, instruction: "make a menu").taskId)
         // Refine targets the active task first.
         let active = try #require(h.orchestrator.activeTask(for: blue.id))
-        #expect(h.orchestrator.refine(projectId: blue.id, text: "меню слева") == .refined(active.id, revision: 2))
+        #expect(h.orchestrator.refine(projectId: blue.id, text: "menu on the left") == .refined(active.id, revision: 2))
         #expect(h.task(queued)?.revision == 1)
         #expect(h.orchestrator.tasks.count == 2)
     }
 
     @Test func refineWithoutTaskSubmitsNewOne() throws {
         let h = try makeHarness()
-        let outcome = h.orchestrator.refine(projectId: blue.id, text: "сделай меню")
+        let outcome = h.orchestrator.refine(projectId: blue.id, text: "make a menu")
         guard case .started = outcome else {
             Issue.record("expected started, got \(outcome)")
             return
@@ -166,21 +166,21 @@ struct TaskOrchestratorTests {
 
     @Test func duplicateUtteranceIdIgnored() throws {
         let h = try makeHarness()
-        let first = h.orchestrator.submit(projectId: blue.id, instruction: "сделай меню", utteranceId: "u1")
+        let first = h.orchestrator.submit(projectId: blue.id, instruction: "make a menu", utteranceId: "u1")
         #expect(first.taskId != nil)
-        #expect(h.orchestrator.submit(projectId: blue.id, instruction: "добавь футер", utteranceId: "u1") == .duplicate)
-        #expect(h.orchestrator.refine(projectId: blue.id, text: "слева", utteranceId: "u1") == .duplicate)
+        #expect(h.orchestrator.submit(projectId: blue.id, instruction: "add a footer", utteranceId: "u1") == .duplicate)
+        #expect(h.orchestrator.refine(projectId: blue.id, text: "on the left", utteranceId: "u1") == .duplicate)
         #expect(h.orchestrator.tasks.count == 1)
         #expect(h.task(try #require(first.taskId))?.revision == 1)
     }
 
     @Test func sameInstructionWithinWindowIsDuplicate() throws {
         let h = try makeHarness()
-        _ = h.orchestrator.submit(projectId: blue.id, instruction: "Сделай меню")
-        #expect(h.orchestrator.submit(projectId: blue.id, instruction: "сделай меню!") == .duplicate)
+        _ = h.orchestrator.submit(projectId: blue.id, instruction: "Make a menu")
+        #expect(h.orchestrator.submit(projectId: blue.id, instruction: "make a menu!") == .duplicate)
         #expect(h.orchestrator.tasks.count == 1)
         // Another project is not affected.
-        #expect(h.orchestrator.submit(projectId: red.id, instruction: "сделай меню").taskId != nil)
+        #expect(h.orchestrator.submit(projectId: red.id, instruction: "make a menu").taskId != nil)
     }
 
     @Test func sameInstructionAfterWindowIsAccepted() throws {
@@ -191,14 +191,14 @@ struct TaskOrchestratorTests {
                                             now: { clock })
         let project = blue
         orchestrator.projectLookup = { $0 == project.id ? project : nil }
-        _ = orchestrator.submit(projectId: blue.id, instruction: "сделай меню")
+        _ = orchestrator.submit(projectId: blue.id, instruction: "make a menu")
         clock = clock.addingTimeInterval(6)
-        #expect(orchestrator.submit(projectId: blue.id, instruction: "сделай меню").taskId != nil)
+        #expect(orchestrator.submit(projectId: blue.id, instruction: "make a menu").taskId != nil)
     }
 
     @Test func approvalApproveCompletes() async throws {
         let h = try makeHarness()
-        let id = try #require(h.orchestrator.submit(projectId: blue.id, instruction: "удали старые файлы").taskId)
+        let id = try #require(h.orchestrator.submit(projectId: blue.id, instruction: "delete the old files").taskId)
         #expect(await waitUntil { h.status(id) == .needsApproval })
         #expect(h.orchestrator.pendingApprovals[id] != nil)
         #expect(h.events(for: blue.id) == [.taskStarted, .approvalRequested])
@@ -223,17 +223,17 @@ struct TaskOrchestratorTests {
 
     @Test func unimplementedAgentIsRejected() throws {
         let codex = Project(name: "Codex", color: .orange, agentKind: .codex)
-        let none = Project(name: "Пусто", color: .pink, agentKind: .none)
+        let none = Project(name: "Empty", color: .pink, agentKind: .none)
         let h = try OrchestratorHarness(projects: [codex, none])
-        guard case .rejected = h.orchestrator.submit(projectId: codex.id, instruction: "сделай меню") else {
+        guard case .rejected = h.orchestrator.submit(projectId: codex.id, instruction: "make a menu") else {
             Issue.record("codex must be rejected")
             return
         }
-        guard case .rejected = h.orchestrator.submit(projectId: none.id, instruction: "сделай меню") else {
+        guard case .rejected = h.orchestrator.submit(projectId: none.id, instruction: "make a menu") else {
             Issue.record("agentless project must be rejected")
             return
         }
-        guard case .rejected = h.orchestrator.submit(projectId: UUID(), instruction: "сделай меню") else {
+        guard case .rejected = h.orchestrator.submit(projectId: UUID(), instruction: "make a menu") else {
             Issue.record("unknown project must be rejected")
             return
         }
@@ -247,11 +247,11 @@ struct TaskOrchestratorTests {
 
     @Test func restoreFailsInterruptedAndStartsQueued() async throws {
         let store = try DatabaseStore.inMemory()
-        let running = AgentTask(projectId: blue.id, agentTurnId: "old", instruction: "старое",
+        let running = AgentTask(projectId: blue.id, agentTurnId: "old", instruction: "old",
                                 status: .running, createdAt: fixedDate(1), startedAt: fixedDate(2))
-        let approval = AgentTask(projectId: red.id, instruction: "удали", status: .needsApproval, createdAt: fixedDate(1))
-        let queued = AgentTask(projectId: blue.id, instruction: "новое", status: .queued, createdAt: fixedDate(3))
-        let done = AgentTask(projectId: red.id, instruction: "готово", status: .completed, createdAt: fixedDate(0))
+        let approval = AgentTask(projectId: red.id, instruction: "delete", status: .needsApproval, createdAt: fixedDate(1))
+        let queued = AgentTask(projectId: blue.id, instruction: "new", status: .queued, createdAt: fixedDate(3))
+        let done = AgentTask(projectId: red.id, instruction: "done", status: .completed, createdAt: fixedDate(0))
         for t in [running, approval, queued, done] { try store.upsert(t) }
 
         let h = try makeHarness(store: store)

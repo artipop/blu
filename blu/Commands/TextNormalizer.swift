@@ -1,9 +1,9 @@
 import Foundation
 
 nonisolated enum TextNormalizer {
-    /// Lowercases, folds "ё" → "е", strips punctuation from the edges.
+    /// Lowercases, drops diacritics ("é" → "e"), strips punctuation from the edges.
     static func normalizeWord(_ word: some StringProtocol) -> String {
-        let lowered = word.lowercased().replacingOccurrences(of: "ё", with: "е")
+        let lowered = String(word).folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
         return lowered.trimmingCharacters(in: CharacterSet.punctuationCharacters.union(.symbols).union(.whitespaces))
     }
 

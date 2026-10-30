@@ -83,16 +83,15 @@ struct PromptsTests {
         try prompts.save(.commands, text: "My rules.")
         let model = CommandParsingTests.CannedModel(#"{"intent":"status","project_ids":[],"command":"","conversation":"continue","new_blob_name":null,"question":null}"#)
         let parser = ModelCommandParser(model: model, rules: { prompts.rules(.commands) })
-        _ = try await parser.parse("как дела", scene: CommandScene(blobs: [], lastAddressed: nil, clarification: nil, recent: []))
+        _ = try await parser.parse("how is it going", scene: CommandScene(blobs: [], lastAddressed: nil, clarification: nil, recent: []))
         #expect(model.instructions.hasPrefix("My rules.\n\nSituation:\n"))
     }
 
-    /// The color is named in the voice's language, from the app's catalog, whatever the UI language (D39).
     @Test func voiceEventsAreJSONWithoutEmptyFields() {
-        var event = VoiceEvent(.taskCompleted, project: Project(name: "логарифм", color: .cyan), language: "ru")
-        event.task = "Обнови Vite"
-        event.summary = "Обновил. Поставить тег?"
-        #expect(event.json == #"{"color":"голубой","event":"task_completed","project":"логарифм","summary":"Обновил. Поставить тег?","task":"Обнови Vite"}"#)
+        var event = VoiceEvent(.taskCompleted, project: Project(name: "Pebble", color: .cyan), language: "en")
+        event.task = "Update Vite"
+        event.summary = "Updated. Should I tag it?"
+        #expect(event.json == #"{"color":"cyan","event":"task_completed","project":"Pebble","summary":"Updated. Should I tag it?","task":"Update Vite"}"#)
         var missed = VoiceEvent(.missedWhileVoiceOff)
         missed.events = [VoiceEvent(.emptyCommand)]
         #expect(missed.json == #"{"event":"missed_while_voice_off","events":[{"event":"empty_command"}]}"#)

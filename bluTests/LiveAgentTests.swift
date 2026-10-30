@@ -15,8 +15,8 @@ nonisolated enum LiveAgents {
             ?? makeTempDirectory("blu-e2e")
         let a = base.appendingPathComponent("e2e-a", isDirectory: true)
         let b = base.appendingPathComponent("e2e-b", isDirectory: true)
-        for (dir, readme) in [(a, "# Проект Альфа\n\nЭто калькулятор налогов для фрилансеров, написанный на Rust.\n"),
-                              (b, "# Проект Бета\n\nЭто телеграм-бот для заказа пиццы, написанный на Python.\n")] {
+        for (dir, readme) in [(a, "# Project Alpha\n\nA tax calculator for freelancers, written in Rust.\n"),
+                              (b, "# Project Beta\n\nA Telegram bot for ordering pizza, written in Python.\n")] {
             try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
             try readme.write(to: dir.appendingPathComponent("README.md"), atomically: true, encoding: .utf8)
         }
@@ -41,7 +41,7 @@ extension ACPAgentAdapterTests {
         let dir = try makeTempDirectory("blu-live-\(kind.rawValue)")
         let events = EventCollector.start(adapter.run(AgentTurnRequest(
             taskId: UUID(), projectId: UUID(), sessionId: nil, workingDirectory: dir,
-            instruction: "Ответь одним словом OK. Не создавай и не меняй файлы.")))
+            instruction: "Just reply OK. Don't create or change any files.")))
         #expect(await events.waitFinished(timeout: .seconds(150)))
         let last = await events.last
         print("live \(kind.rawValue) progress:", await events.progress)
@@ -62,11 +62,11 @@ extension ACPAgentAdapterTests {
         let (dirA, dirB) = try LiveAgents.e2eProjects()
         let adapter = ACPAgentAdapter(.codex)
         defer { Task { await adapter.shutdown() } }
-        let a = Project(name: "Альфа", color: .blue, rootURL: dirA, agentKind: .codex)
-        let b = Project(name: "Бета", color: .red, rootURL: dirB, agentKind: .codex)
+        let a = Project(name: "Alpha", color: .blue, rootURL: dirA, agentKind: .codex)
+        let b = Project(name: "Beta", color: .red, rootURL: dirB, agentKind: .codex)
         let h = try OrchestratorHarness(projects: [a, b], adapters: [adapter])
-        let question = "Прочитай README.md в текущей папке и ответь одной фразой по-русски: что это за проект? "
-            + "Не создавай и не меняй файлы."
+        let question = "Read README.md in the current folder and say in one sentence what this project is. "
+            + "Don't create or change any files."
         let ta = try #require(h.orchestrator.submit(projectId: a.id, instruction: question).taskId)
         let tb = try #require(h.orchestrator.submit(projectId: b.id, instruction: question).taskId)
         #expect(h.status(ta) == .running && h.status(tb) == .running)
@@ -84,8 +84,8 @@ extension ACPAgentAdapterTests {
         #expect(h.status(tb) == .completed)
         let summaryA = h.task(ta)?.resultSummary?.lowercased() ?? ""
         let summaryB = h.task(tb)?.resultSummary?.lowercased() ?? ""
-        #expect(summaryA.contains("налог") || summaryA.contains("калькулятор"))
-        #expect(summaryB.contains("пицц") || summaryB.contains("бот"))
+        #expect(summaryA.contains("tax") || summaryA.contains("calculator"))
+        #expect(summaryB.contains("pizza") || summaryB.contains("bot"))
         #expect(h.task(ta)?.agentSessionId != h.task(tb)?.agentSessionId)
     }
 }

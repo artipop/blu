@@ -19,7 +19,7 @@ struct ACPAgentAdapterTests {
         defer { Task { await adapter.shutdown() } }
         #expect(adapter.capabilities == AgentCapabilities(supportsSteering: false, supportsApprovals: true, isMock: false))
 
-        let events = EventCollector.start(adapter.run(request("расскажи", cwd: dir)))
+        let events = EventCollector.start(adapter.run(request("tell me", cwd: dir)))
         #expect(await events.waitFinished())
         let all = await events.events
         guard case .sessionReady = all.first, case .turnStarted = all.dropFirst().first else {
@@ -27,16 +27,16 @@ struct ACPAgentAdapterTests {
             return
         }
         let progress = await events.progress
-        #expect(progress.contains("Plan: ✓ Прочитать README; → Ответить"))
+        #expect(progress.contains("Plan: ✓ Read the README; → Answer"))
         #expect(progress.contains("▸ Read README.md (running)"))
         #expect(progress.contains("▸ Read README.md (done)"))
-        #expect(progress.contains("Привет. Это ответ фейкового агента."))
-        #expect(progress.contains("Итог: всё готово"))
+        #expect(progress.contains("Hello. This is the fake agent's answer."))
+        #expect(progress.contains("Result: all done"))
         guard case .completed(let summary, let artifacts) = await events.last else {
             Issue.record("expected completed, got \(String(describing: await events.last))")
             return
         }
-        #expect(summary == "Привет. Это ответ фейкового агента.\nИтог: всё готово")
+        #expect(summary == "Hello. This is the fake agent's answer.\nResult: all done")
         #expect(artifacts.first?.type == .text)
         #expect(artifacts.first?.metadata["title"] == "Agent's answer")
         #expect(artifacts.first?.metadata["body"] == summary)
@@ -44,7 +44,7 @@ struct ACPAgentAdapterTests {
 
     @Test func missingWorkingDirectoryFails() async throws {
         let (adapter, _) = try makeAdapter()
-        let events = EventCollector.start(adapter.run(request("расскажи", cwd: nil)))
+        let events = EventCollector.start(adapter.run(request("tell me", cwd: nil)))
         #expect(await events.waitFinished())
         guard case .failed(let message) = await events.last else { Issue.record("expected failed"); return }
         #expect(message == "The project has no folder")
@@ -70,7 +70,7 @@ struct ACPAgentAdapterTests {
         await adapter.respond(turnId: turnId, approvalId: approval.id, decision: .approve)
         #expect(await events.waitFinished())
         guard case .completed(let summary, let artifacts) = await events.last else { Issue.record("expected completed"); return }
-        #expect(summary == "Файл изменён: chosen=once")
+        #expect(summary == "File changed: chosen=once")
         let diff = try #require(artifacts.first { $0.type == .diff })
         #expect(diff.metadata["path"] == dir.appendingPathComponent("a.txt").path)
     }
@@ -84,7 +84,7 @@ struct ACPAgentAdapterTests {
         await adapter.respond(turnId: try #require(await events.turnId), approvalId: approval.id, decision: .deny)
         #expect(await events.waitFinished())
         guard case .completed(let summary, let artifacts) = await events.last else { Issue.record("expected completed"); return }
-        #expect(summary == "Изменение отклонено: chosen=no")
+        #expect(summary == "Change rejected: chosen=no")
         #expect(artifacts.allSatisfy { $0.type == .text }, "a rejected edit is not an artifact")
     }
 
@@ -102,7 +102,7 @@ struct ACPAgentAdapterTests {
         let (adapter, dir) = try makeAdapter()
         defer { Task { await adapter.shutdown() } }
         let events = EventCollector.start(adapter.run(request("wait", cwd: dir)))
-        #expect(await events.waitFor { $0.progress.contains("Начинаю долгую работу.") })
+        #expect(await events.waitFor { $0.progress.contains("Starting a long job.") })
         let turnId = try #require(await events.turnId)
         let sessionId = try #require(await events.sessionId)
         await adapter.interrupt(turnId: turnId)
@@ -130,7 +130,7 @@ struct ACPAgentAdapterTests {
         #expect(summary == "cwd=\(b.path)")
         #expect(await longA.finished == false, "B finishing does not touch A")
         #expect(await longA.sessionId != quickB.sessionId)
-        #expect(await quickB.progress.contains("Начинаю долгую работу.") == false)
+        #expect(await quickB.progress.contains("Starting a long job.") == false)
 
         await adapter.interrupt(turnId: try #require(await longA.turnId))
         #expect(await longA.waitFinished())
@@ -215,9 +215,9 @@ extension ACPAgentAdapterTests {
         let (definition, _) = try FakeACPAgent.definition()
         let adapter = ACPAgentAdapter(.codex, definition: definition)
         defer { Task { await adapter.shutdown() } }
-        let a = Project(name: "Альфа", color: .blue, rootURL: try makeTempDirectory("orc-a"), agentKind: .codex)
-        let b = Project(name: "Бета", color: .red, rootURL: try makeTempDirectory("orc-b"), agentKind: .codex)
-        let noFolder = Project(name: "Гамма", color: .green, agentKind: .codex)
+        let a = Project(name: "Alpha", color: .blue, rootURL: try makeTempDirectory("orc-a"), agentKind: .codex)
+        let b = Project(name: "Beta", color: .red, rootURL: try makeTempDirectory("orc-b"), agentKind: .codex)
+        let noFolder = Project(name: "Gamma", color: .green, agentKind: .codex)
         let h = try OrchestratorHarness(projects: [a, b, noFolder], adapters: [adapter])
 
         let ta = try #require(h.orchestrator.submit(projectId: a.id, instruction: "cwd").taskId)
@@ -241,7 +241,7 @@ extension ACPAgentAdapterTests {
         let (definition, dir) = try FakeACPAgent.definition()
         let adapter = ACPAgentAdapter(.claude, definition: definition)
         defer { Task { await adapter.shutdown() } }
-        let p = Project(name: "Альфа", color: .blue, rootURL: dir, agentKind: .claude)
+        let p = Project(name: "Alpha", color: .blue, rootURL: dir, agentKind: .claude)
         let h = try OrchestratorHarness(projects: [p], adapters: [adapter])
 
         let t1 = try #require(h.orchestrator.submit(projectId: p.id, instruction: "permission").taskId)

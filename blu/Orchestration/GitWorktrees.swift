@@ -48,11 +48,11 @@ nonisolated struct GitWorktrees: TaskWorkspaces {
               FileManager.default.fileExists(atPath: main.path) // a missing folder is reported by the adapter
         else { return .direct(note: nil) }
         guard let top = try? await git.output(["rev-parse", "--show-toplevel"], in: main) else {
-            return .direct(note: String(localized: "The folder isn't a git repository, so no worktree: the agent works right in it"))
+            return .direct(note: String(localized: "The folder isn't a git repository, so there's no worktree: the agent works directly in it"))
         }
         let repository = URL(fileURLWithPath: top, isDirectory: true)
         guard let base = try? await git.output(["rev-parse", "--verify", "HEAD"], in: repository) else {
-            return .direct(note: String(localized: "The repository has no commits yet, so no worktree: the agent works right in the folder"))
+            return .direct(note: String(localized: "The repository has no commits yet, so there's no worktree: the agent works directly in the folder"))
         }
 
         let id = String(taskId.uuidString.prefix(6)).lowercased()
@@ -79,7 +79,7 @@ nonisolated struct GitWorktrees: TaskWorkspaces {
 
         var note = String(localized: "Working in a separate working copy: branch \(branch)")
         if let dirty = try? await git.output(["status", "--porcelain"], in: repository), !dirty.isEmpty {
-            note = String(localized: "Working in a separate working copy: branch \(branch). Uncommitted changes of the main folder are not in it")
+            note = String(localized: "Working in a separate working copy: branch \(branch). Uncommitted changes from the main folder aren't included")
         }
         let workspace = TaskWorkspace(repositoryPath: repository.path, worktreePath: worktree.path,
                                       workingPath: working.path, branch: branch, baseCommit: base)
@@ -111,7 +111,7 @@ nonisolated struct GitWorktrees: TaskWorkspaces {
             do {
                 try await commit(workspace, message: Self.commitMessage(instruction, taskId: taskId))
             } catch {
-                return (workspace, String(localized: "Couldn't commit the changes (\(error.localizedDescription)). They stay in \(worktree.path)"))
+                return (workspace, String(localized: "Couldn't commit the changes (\(error.localizedDescription)). They're still in \(worktree.path)"))
             }
         }
         workspace.commit = try? await git.output(["rev-parse", "HEAD"], in: worktree)
@@ -175,7 +175,8 @@ nonisolated struct GitWorktrees: TaskWorkspaces {
         return subject + "\n\n" + body + "blu task \(taskId.uuidString)"
     }
 
-    /// "Сделай меню!" → "sdelaj-menu": Latin letters, digits and dashes, safe for branch names and paths.
+    /// "Make a menu!" → "make-a-menu": Latin letters, digits and dashes, safe for branch names and paths. Other
+    /// alphabets are transliterated.
     static func slug(_ text: String, maxLength: Int) -> String {
         let latin = text.applyingTransform(.toLatin, reverse: false)?
             .applyingTransform(.stripDiacritics, reverse: false) ?? text

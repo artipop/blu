@@ -56,7 +56,7 @@ struct ResultPanel: View {
     private func folderLine(_ project: Project) -> String {
         guard let path = project.rootURL?.path(percentEncoded: false) else { return String(localized: "Folder: not chosen") }
         let linked = project.linkedFolders.count
-        return linked == 0 ? String(localized: "Folder: \(path)") : String(localized: "Folder: \(path) + linked: \(linked)")
+        return linked == 0 ? String(localized: "Folder: \(path)") : String(localized: "Folder: \(path) + \(linked) linked")
     }
 
     private func header(_ project: Project) -> some View {
@@ -214,7 +214,7 @@ private struct TaskSection: View {
                                 model.allowAlways(taskId: task.id, scope: .similar(key))
                             }
                             .buttonStyle(ApprovalButtonStyle(kind: .always))
-                            .help("Allow and don't ask again about similar requests in this project")
+                            .help("Allow, and stop asking about similar requests in this project")
                             if let server = subject.mcpServer {
                                 Button("Everything from \(server)") { model.allowAlways(taskId: task.id, scope: .mcpServer(server)) }
                                     .buttonStyle(ApprovalButtonStyle(kind: .always))
@@ -223,7 +223,7 @@ private struct TaskSection: View {
                         }
                         Button("Allow everything in the project") { model.allowAlways(taskId: task.id, scope: .everything) }
                             .buttonStyle(ApprovalButtonStyle(kind: .secondary))
-                            .help("The agent asks nothing more in this project")
+                            .help("The agent won't ask again in this project")
                     }
                     Text("Rules can be removed in the project settings ▸ “Allowed without asking”")
                         .font(.caption).foregroundStyle(.white.opacity(0.45))
@@ -314,7 +314,7 @@ private struct WorkspaceCard: View {
             Button("Cancel", role: .cancel) {}
         } message: {
             Text(workspace.state == .committed
-                 ? "The worktree folder goes away; the branch \(workspace.branch) with its commit stays."
+                 ? "The worktree folder will be removed; the branch \(workspace.branch) and its commits stay."
                  : "Uncommitted changes in it will be lost. The branch stays if it has commits.")
         }
     }

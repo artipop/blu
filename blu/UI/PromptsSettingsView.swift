@@ -28,7 +28,7 @@ struct PromptsSettingsView: View {
                 HSplitView {
                     editor
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("Standard").font(.caption).foregroundStyle(.secondary)
+                        Text("Default").font(.caption).foregroundStyle(.secondary)
                         ScrollView {
                             Text(model.prompts.builtInText(kind))
                                 .font(.system(.callout, design: .monospaced))
@@ -47,10 +47,10 @@ struct PromptsSettingsView: View {
             }
 
             HStack {
-                Toggle("Show the standard one", isOn: $showsBuiltIn).toggleStyle(.checkbox)
+                Toggle("Show the default", isOn: $showsBuiltIn).toggleStyle(.checkbox)
                 Spacer()
                 if state?.isCustom == true {
-                    Button("Reset to standard…") { confirmsReset = true }
+                    Button("Reset to default…") { confirmsReset = true }
                 }
                 Button("Discard edits") { draft = state?.text ?? "" }
                     .disabled(!isDirty)
@@ -65,7 +65,7 @@ struct PromptsSettingsView: View {
         .frame(width: showsBuiltIn ? 960 : 640, height: 560)
         .onAppear(perform: reload)
         .onChange(of: kind) { reload() }
-        .confirmationDialog("Reset “\(kind.title)” to the standard text?", isPresented: $confirmsReset) {
+        .confirmationDialog("Reset “\(kind.title)” to the default text?", isPresented: $confirmsReset) {
             Button("Reset", role: .destructive) { perform { try model.prompts.reset(kind) } }
         } message: {
             Text("Your version will be deleted on all your Macs.")
@@ -85,12 +85,12 @@ struct PromptsSettingsView: View {
     @ViewBuilder private var statusLine: some View {
         if state?.needsReview == true {
             HStack {
-                Label("The standard text changed in the new version and couldn't be merged with yours automatically. Your version works as it was.",
+                Label("The default text changed in this version and couldn't be merged with your edits automatically. Your version stays in use.",
                       systemImage: "exclamationmark.triangle.fill")
                     .foregroundStyle(.orange)
                 Spacer()
                 Button("Keep mine") { perform { try model.prompts.keepOwnVersion(kind) } }
-                Button("Take the standard one") { perform { try model.prompts.reset(kind) } }
+                Button("Use the default") { perform { try model.prompts.reset(kind) } }
             }
             .font(.callout)
         } else if state?.isCustom == true {
@@ -105,7 +105,7 @@ struct PromptsSettingsView: View {
             }
             .font(.callout)
         } else {
-            Label("Standard", systemImage: "checkmark.circle").foregroundStyle(.secondary).font(.callout)
+            Label("Default", systemImage: "checkmark.circle").foregroundStyle(.secondary).font(.callout)
         }
     }
 

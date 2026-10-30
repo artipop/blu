@@ -6,17 +6,17 @@ import Testing
 /// The model-agnostic part of command parsing: prompt, schema, decoding (D32).
 @Suite("Command parsing")
 struct CommandParsingTests {
-    let ledfit = UUID(), loga = UUID(), versionConversation = UUID()
+    let lantern = UUID(), pebble = UUID(), versionConversation = UUID()
 
     var scene: CommandScene {
         CommandScene(blobs: [
-            .init(id: ledfit, name: "LEDFIT", aliases: ["ледфит"], color: .blue, position: CGPoint(x: 0.9, y: 0.3)),
-            .init(id: loga, name: "логарифм", aliases: [], color: .cyan, position: CGPoint(x: 0.85, y: 0.7),
-                  lastTask: "обнови версию", lastTaskStatus: "готово",
-                  conversations: [.init(id: versionConversation, title: "обнови версию", status: "готово", running: false,
-                                        agentAnswer: "Что имелось в виду? 1. тег")],
-                  agentAnswer: "Что имелось в виду? 1. тег"),
-        ], lastAddressed: (loga, 40), clarification: nil, recent: [.init(speaker: "user", text: "логарифм, обнови версию")], userLanguage: "ru-RU")
+            .init(id: lantern, name: "Lantern", aliases: ["lamp"], color: .blue, position: CGPoint(x: 0.9, y: 0.3)),
+            .init(id: pebble, name: "Pebble", aliases: [], color: .cyan, position: CGPoint(x: 0.85, y: 0.7),
+                  lastTask: "update the version", lastTaskStatus: "done",
+                  conversations: [.init(id: versionConversation, title: "update the version", status: "done", running: false,
+                                        agentAnswer: "Which one did you mean? 1. tagging")],
+                  agentAnswer: "Which one did you mean? 1. tagging"),
+        ], lastAddressed: (pebble, 40), clarification: nil, recent: [.init(speaker: "user", text: "Pebble, update the version")], userLanguage: "en-US")
     }
 
     /// A model that always answers the same JSON and records what it was asked.
@@ -38,22 +38,22 @@ struct CommandParsingTests {
         let prompt = CommandPrompt(scene: scene, rules: "RULES")
         #expect(prompt.instructions.hasPrefix("RULES\n\nSituation:\n{"))
         let context = try #require(try JSONSerialization.jsonObject(with: Data(prompt.contextJSON.utf8)) as? [String: Any])
-        #expect(context["user_language"] as? String == "ru-RU")
+        #expect(context["user_language"] as? String == "en-US")
         let projects = try #require(context["projects"] as? [[String: Any]])
         #expect(projects[0]["id"] as? String == "p1")
-        #expect(projects[0]["name"] as? String == "LEDFIT")
+        #expect(projects[0]["name"] as? String == "Lantern")
         #expect(projects[0]["color"] as? String == "blue")
-        #expect(projects[0]["color_in_user_language"] as? String == "синий")
-        #expect(projects[0]["aliases"] as? [String] == ["ледфит"])
+        #expect(projects[0]["color_in_user_language"] as? String == "blue")
+        #expect(projects[0]["aliases"] as? [String] == ["lamp"])
         let place = try #require(projects[0]["place"] as? [String: Any])
         #expect(place["side"] as? String == "right" && place["height"] as? String == "top")
         #expect(place["outermost"] as? [String] == ["topmost"])
         #expect((projects[1]["place"] as? [String: Any])?["outermost"] as? [String] == ["bottommost"])
         let conversation = try #require((projects[1]["conversations"] as? [[String: Any]])?.first)
         #expect(conversation["id"] as? String == "c1")
-        #expect(conversation["agent_answer"] as? String == "Что имелось в виду? 1. тег")
+        #expect(conversation["agent_answer"] as? String == "Which one did you mean? 1. tagging")
         #expect((context["last_addressed"] as? [String: Any])?["seconds_ago"] as? Int == 40)
-        #expect((context["recent"] as? [[String: String]])?.first?["text"] == "логарифм, обнови версию")
+        #expect((context["recent"] as? [[String: String]])?.first?["text"] == "Pebble, update the version")
     }
 
     @Test func builtInRulesAreInTheBundle() {
@@ -68,12 +68,12 @@ struct CommandParsingTests {
     }
 
     @Test func answersMapBackToProjects() async throws {
-        let model = CannedModel(#"{"intent":"instruct","project_ids":["p2","p2","p9"],"command":"Вариант 1","conversation":"continue","new_blob_name":null,"question":null}"#)
-        let parsed = try await ModelCommandParser(model: model).parse("логарифму скажи первое", scene: scene)
-        #expect(parsed == ParsedCommand(.instruct("Вариант 1"), projectIds: [loga]))
-        let fresh = try CommandPrompt(scene: scene).decode(#"{"intent":"instruct","project_ids":["p2"],"command":"добавь README","conversation":"new","new_blob_name":null,"question":null}"#)
+        let model = CannedModel(#"{"intent":"instruct","project_ids":["p2","p2","p9"],"command":"Option 1","conversation":"continue","new_blob_name":null,"question":null}"#)
+        let parsed = try await ModelCommandParser(model: model).parse("tell Pebble to go with the first one", scene: scene)
+        #expect(parsed == ParsedCommand(.instruct("Option 1"), projectIds: [pebble]))
+        let fresh = try CommandPrompt(scene: scene).decode(#"{"intent":"instruct","project_ids":["p2"],"command":"add a README","conversation":"new","new_blob_name":null,"question":null}"#)
         #expect(fresh.startsNewConversation)
-        #expect(model.input == "логарифму скажи первое")
+        #expect(model.input == "tell Pebble to go with the first one")
     }
 
     @Test func intentsDecode() throws {
@@ -82,23 +82,23 @@ struct CommandParsingTests {
             let blobJSON = blob.map { "\"\($0)\"" } ?? "null"
             return try prompt.decode(#"{"intent":"\#(name)","project_ids":[],"command":"\#(command)","new_blob_name":\#(blobJSON),"question":null}"#).intent
         }
-        #expect(try intent("refine", command: "слева") == .refine("слева"))
+        #expect(try intent("refine", command: "on the left") == .refine("on the left"))
         #expect(try intent("instruct") == .attention) // nothing to do: just called
         #expect(try intent("cancel_task") == .cancelTask)
         #expect(try intent("stop_speaking") == .stopSpeaking)
-        #expect(try intent("new_blob", blob: "Магазин") == .newBlob(name: "Магазин"))
+        #expect(try intent("new_blob", blob: "Shop") == .newBlob(name: "Shop"))
         #expect(try intent("something_new") == .unclear)
     }
 
     @Test func ambiguityKeepsQuestion() throws {
         let parsed = try CommandPrompt(scene: scene).decode(
-            #"{"intent":"instruct","project_ids":["p1","p2"],"command":"сделай меню","new_blob_name":null,"question":"LEDFIT или логарифм?"}"#)
-        #expect(parsed.projectIds == [ledfit, loga])
-        #expect(parsed.question == "LEDFIT или логарифм?")
+            #"{"intent":"instruct","project_ids":["p1","p2"],"command":"make a menu","new_blob_name":null,"question":"Lantern or Pebble?"}"#)
+        #expect(parsed.projectIds == [lantern, pebble])
+        #expect(parsed.question == "Lantern or Pebble?")
     }
 
     @Test func garbageIsAnError() {
-        #expect(throws: CommandParseError.self) { try CommandPrompt(scene: scene).decode("не json") }
+        #expect(throws: CommandParseError.self) { try CommandPrompt(scene: scene).decode("not json") }
     }
 }
 
@@ -116,22 +116,22 @@ struct LiveCommandParsingTests {
         let scene = s.scene
         func parse(_ text: String) async throws -> ParsedCommand { try await parser.parse(text, scene: scene) }
 
-        let garbled = try await parse("Логарифмы. Эй Не справ Слушай  Дай задачу... обыкновенной... лии... ть... версию. Обнови версию... в... э... этого")
-        #expect(garbled.projectIds == [s.loga])
-        let answer = try await parse("логарифму скажи первое")
-        #expect(answer.projectIds == [s.loga])
+        let garbled = try await parse("Pebbles. Hey Can't han Listen  Give a task... a regular... up... date... the version. Update the version... in... uh... this one")
+        #expect(garbled.projectIds == [s.pebble])
+        let answer = try await parse("tell Pebble to go with the first one")
+        #expect(answer.projectIds == [s.pebble])
         #expect(!answer.startsNewConversation)
-        let other = try await parse("логарифм, добавь в README раздел про сборку под Windows")
-        #expect(other.projectIds == [s.loga])
+        let other = try await parse("Pebble, add a section on building for Windows to the README")
+        #expect(other.projectIds == [s.pebble])
         #expect(other.startsNewConversation)
         guard case .instruct = answer.intent else { Issue.record("expected instruct, got \(answer.intent)"); return }
-        let place = try await parse("тот, что сверху, что у тебя?")
+        let place = try await parse("the one at the top, how's it going?")
         // The conversation of a status question doesn't change what is reported, so it isn't checked.
         #expect(place.intent == .status)
-        #expect(place.projectIds == [s.ledfit])
-        let hush = try await parse("замолчи")
+        #expect(place.projectIds == [s.lantern])
+        let hush = try await parse("be quiet")
         #expect(hush.intent == .stopSpeaking)
-        let new = try await parse("создай новое пятно магазин")
-        #expect(new.intent == .newBlob(name: "магазин") || new.intent == .newBlob(name: "Магазин"))
+        let new = try await parse("create a new blob called shop")
+        #expect(new.intent == .newBlob(name: "shop") || new.intent == .newBlob(name: "Shop"))
     }
 }

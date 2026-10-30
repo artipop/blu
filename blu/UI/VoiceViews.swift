@@ -32,7 +32,7 @@ struct VoiceSettingsView: View {
             }
             Section("Microphone") {
                 Picker("Mode", selection: $voice.micMode) {
-                    Text("Listen all the time").tag(MicMode.continuous)
+                    Text("Always listen").tag(MicMode.continuous)
                     Text("Talk while holding a key").tag(MicMode.pushToTalk)
                 }
                 Text(hint).font(.caption).foregroundStyle(.secondary)
@@ -64,7 +64,7 @@ struct VoiceSettingsView: View {
         let key = controls.hotKeyTitle ?? String(localized: "the hotkey is unavailable")
         return switch voice.micMode {
         case .continuous: String(localized: "\(key) turns the voice on and off. Audio is not saved.")
-        case .pushToTalk: String(localized: "Hold \(key) while you talk. The rest of the time the model gets silence.")
+        case .pushToTalk: String(localized: "Hold \(key) while you talk; the rest of the time the model hears silence.")
         }
     }
 

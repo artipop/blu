@@ -379,7 +379,7 @@ final class FloatingBlobsController: NSObject {
         if model.expandedProjectId == id { model.collapse() } else { model.open(id) }
     }
 
-    /// Follows `model.expandedProjectId`, so "LEDFIT, show the result" opens it too.
+    /// Follows `model.expandedProjectId`, so "Lantern, show the result" opens it too.
     private func syncResultPanel() {
         let wanted = model.expandedProjectId.flatMap { model.project($0) != nil ? $0 : nil }
         guard wanted != resultProjectId else { return }

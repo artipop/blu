@@ -22,7 +22,7 @@ nonisolated enum VoiceLanguage {
 
     static var system: String { Locale.preferredLanguages.first ?? "en" }
 
-    /// "Русский", "English": the language's own name.
+    /// "Deutsch", "English": the language's own name.
     static func nativeName(_ code: String) -> String {
         Locale(identifier: code).localizedString(forIdentifier: code)?.localizedCapitalized ?? code
     }

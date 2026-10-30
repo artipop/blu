@@ -73,8 +73,8 @@ struct LiveProtocolTests {
         // Shapes recorded from a live gpt-live-1 session.
         #expect(LiveProtocol.decode(#"{"event_id":"e","type":"session.started","client_event_id":"start1","session":{"id":"live_u0_x","model":"gpt-live-1"}}"#)
                 == .started(sessionId: "live_u0_x"))
-        #expect(LiveProtocol.decode(#"{"type":"session.input_transcript.delta","start_ms":2400,"end_ms":2600,"delta":" Синий","event_id":"e"}"#)
-                == .inputTranscript(LiveTranscriptFragment(text: " Синий", startMs: 2400, endMs: 2600)))
+        #expect(LiveProtocol.decode(#"{"type":"session.input_transcript.delta","start_ms":2400,"end_ms":2600,"delta":" Blue","event_id":"e"}"#)
+                == .inputTranscript(LiveTranscriptFragment(text: " Blue", startMs: 2400, endMs: 2600)))
         #expect(LiveProtocol.decode(#"{"type":"session.delegation.created","offset_ms":3400,"delegation":{"id":"item_1","type":"delegation","target":"client"},"event_id":"e"}"#)
                 == .delegationCreated(id: "item_1", offsetMs: 3400))
         #expect(LiveProtocol.decode(#"{"type":"session.commentary.appended","start_ms":4400,"end_ms":4600,"event_id":"e","client_event_id":"c1"}"#)
@@ -111,68 +111,67 @@ struct LiveProtocolTests {
     }
 
     @Test func longContentIsClipped() {
-        let text = String(repeating: "а", count: 5000)
+        let text = String(repeating: "a", count: 5000)
         #expect(LiveProtocol.clip(text).count == LiveProtocol.maxAppendCharacters)
     }
 
     @Test func assemblerTakesOnlyWordsBeforeDelegation() {
         var assembler = LiveTranscriptAssembler()
-        assembler.add(.init(text: ", сделай", startMs: 2600, endMs: 2800))
-        assembler.add(.init(text: " Синий", startMs: 2400, endMs: 2600))
-        assembler.add(.init(text: " меню", startMs: 3000, endMs: 3200))
-        assembler.add(.init(text: " Красный", startMs: 5000, endMs: 5200))
-        #expect(assembler.take(before: 3400) == "Синий, сделай меню")
+        assembler.add(.init(text: ", make a", startMs: 2600, endMs: 2800))
+        assembler.add(.init(text: " Blue", startMs: 2400, endMs: 2600))
+        assembler.add(.init(text: " menu", startMs: 3000, endMs: 3200))
+        assembler.add(.init(text: " Red", startMs: 5000, endMs: 5200))
+        #expect(assembler.take(before: 3400) == "Blue, make a menu")
         #expect(assembler.take(before: 3400) == "")
-        #expect(assembler.take(before: 6000) == "Красный")
+        #expect(assembler.take(before: 6000) == "Red")
     }
 
     @Test func speakableDropsCodeAndClips() {
         let summary = """
-        ## Готово
-        Поправил меню в `Header.swift`.
+        ## Done
+        Fixed the menu in `Header.swift`.
         ```swift
         let secret = "code"
         ```
-        - Добавил пункт «Контакты»
+        - Added a “Contacts” item
         """
         let spoken = VoicePrompt.speakable(summary)
         #expect(!spoken.contains("secret"))
         #expect(!spoken.contains("`"))
-        #expect(spoken.contains("Поправил меню"))
-        #expect(spoken.contains("Контакты"))
-        #expect(VoicePrompt.speakable(String(repeating: "слово ", count: 200)).count <= 300)
+        #expect(spoken.contains("Fixed the menu"))
+        #expect(spoken.contains("Contacts"))
+        #expect(VoicePrompt.speakable(String(repeating: "word ", count: 200)).count <= 300)
     }
 
     @Test func longAnswersKeepBothEnds() {
-        let answer = "Начало: обновил зависимости. " + String(repeating: "подробности ", count: 100) + "Какой вариант взять — первый или второй"
+        let answer = "Start: updated the dependencies. " + String(repeating: "details ", count: 100) + "Which one should I take, the first or the second"
         let spoken = VoicePrompt.speakableEnds(answer, limit: 200)
         #expect(spoken.count <= 200)
-        #expect(spoken.hasPrefix("Начало"))
-        #expect(spoken.hasSuffix("первый или второй"))
-        #expect(VoicePrompt.speakableEnds("Коротко.", limit: 200) == "Коротко.")
+        #expect(spoken.hasPrefix("Start"))
+        #expect(spoken.hasSuffix("the first or the second"))
+        #expect(VoicePrompt.speakableEnds("Short.", limit: 200) == "Short.")
     }
 
     /// Whether the agent asks something is the model's call: the parser gets the answer with or without a "?".
     @Test func theParserGetsTheAgentsAnswerWithoutLookingForAQuestionMark() {
         let done = AgentTask(projectId: UUID(), instruction: "x", status: .completed,
-                             resultSummary: "Нашёл 37 задач. Если нужен конкретный спринт — скажи название")
-        #expect(AppModel.agentAnswer(done) == "Нашёл 37 задач. Если нужен конкретный спринт — скажи название")
+                             resultSummary: "Found 37 issues. If you want a specific sprint, tell me which one")
+        #expect(AppModel.agentAnswer(done) == "Found 37 issues. If you want a specific sprint, tell me which one")
         let running = AgentTask(projectId: UUID(), instruction: "x", status: .running, resultSummary: "…")
         #expect(AppModel.agentAnswer(running) == nil)
     }
 
     @Test func instructionsListProjectsWithoutCode() async {
-        let blue = Project(name: "LEDFIT", color: .blue, aliases: ["ледфит"], sortIndex: 0)
-        var task = AgentTask(projectId: blue.id, instruction: "сделай меню")
+        let blue = Project(name: "Lantern", color: .blue, aliases: ["lamp"], sortIndex: 0)
+        var task = AgentTask(projectId: blue.id, instruction: "make a menu")
         task.status = .running
         task.resultSummary = "```swift\nlet x = 1\n```"
-        let text = VoicePrompt.instructions(projects: [blue], tasks: [blue.id: task], userLanguage: "ru")
-        #expect(text.contains("LEDFIT"))
-        #expect(text.contains(#""user_language" : "ru""#))
-        #expect(text.contains("синий"))
-        #expect(VoicePrompt.instructions(projects: [blue], tasks: [:], userLanguage: "en").contains(#""color" : "blue""#))
-        #expect(text.contains("ледфит"))
-        #expect(text.contains("сделай меню"))
+        let text = VoicePrompt.instructions(projects: [blue], tasks: [blue.id: task], userLanguage: "en")
+        #expect(text.contains("Lantern"))
+        #expect(text.contains(#""user_language" : "en""#))
+        #expect(text.contains(#""color" : "blue""#))
+        #expect(text.contains("lamp"))
+        #expect(text.contains("make a menu"))
         #expect(!text.contains("let x"))
         #expect(text.contains("Delegate"))
     }
@@ -265,13 +264,13 @@ struct GPTLiveVoiceSessionTests {
     @Test func delegationCarriesTheUsersWords() async {
         let rig = Rig()
         #expect(await rig.startReady())
-        rig.transport.push(["type": "session.input_transcript.delta", "delta": " Синий", "start_ms": 2400, "end_ms": 2600])
-        rig.transport.push(["type": "session.input_transcript.delta", "delta": ", сделай меню", "start_ms": 2600, "end_ms": 3000])
+        rig.transport.push(["type": "session.input_transcript.delta", "delta": " Blue", "start_ms": 2400, "end_ms": 2600])
+        rig.transport.push(["type": "session.input_transcript.delta", "delta": ", make a menu", "start_ms": 2600, "end_ms": 3000])
         rig.transport.push(["type": "session.delegation.created", "offset_ms": 3400,
                             "delegation": ["id": "item_1", "type": "delegation", "target": "client"]])
         #expect(await waitUntil { rig.delegate.delegations.count == 1 })
         #expect(rig.delegate.delegations.first?.id == "item_1")
-        #expect(rig.delegate.delegations.first?.transcript == "Синий, сделай меню")
+        #expect(rig.delegate.delegations.first?.transcript == "Blue, make a menu")
     }
 
     @Test func answersUseKnownDelegationIdsOnly() async {
@@ -279,13 +278,13 @@ struct GPTLiveVoiceSessionTests {
         #expect(await rig.startReady())
         rig.transport.push(["type": "session.delegation.created", "offset_ms": 100, "delegation": ["id": "item_1"]])
         #expect(await waitUntil { rig.delegate.delegations.count == 1 })
-        rig.session.say("Принял", delegationId: "item_1")
-        rig.session.say("Старое", delegationId: "item_from_old_connection")
-        rig.session.note("факт", delegationId: nil)
+        rig.session.say("Got it", delegationId: "item_1")
+        rig.session.say("Old", delegationId: "item_from_old_connection")
+        rig.session.note("a fact", delegationId: nil)
         #expect(await waitUntil { rig.transport.sent("session.commentary.append").count == 2 })
         let comments = rig.transport.sent("session.commentary.append")
-        #expect(comments.contains { $0["content"] as? String == "Принял" && $0["delegation_id"] as? String == "item_1" })
-        #expect(comments.contains { $0["content"] as? String == "Старое" && $0["delegation_id"] is NSNull })
+        #expect(comments.contains { $0["content"] as? String == "Got it" && $0["delegation_id"] as? String == "item_1" })
+        #expect(comments.contains { $0["content"] as? String == "Old" && $0["delegation_id"] is NSNull })
         #expect(await waitUntil { rig.transport.sent("session.thinking.append").count == 1 })
     }
 
@@ -294,7 +293,7 @@ struct GPTLiveVoiceSessionTests {
         #expect(await rig.startReady())
         rig.transport.push(["type": "session.output_audio.delta", "delta": Data([1, 2]).base64EncodedString()])
         #expect(await waitUntil { rig.session.state == .speaking })
-        rig.transport.push(["type": "session.input_transcript.delta", "delta": " нет", "start_ms": 100, "end_ms": 200])
+        rig.transport.push(["type": "session.input_transcript.delta", "delta": " no", "start_ms": 100, "end_ms": 200])
         #expect(await waitUntil { rig.audio.flushCount == 1 })
         #expect(rig.session.state == .interrupted)
     }
@@ -312,7 +311,7 @@ struct GPTLiveVoiceSessionTests {
         await pause()
         #expect(rig.audio.played.count == 1)
         // The app's own next answer is heard again.
-        rig.session.say("Готово", delegationId: nil)
+        rig.session.say("Done", delegationId: nil)
         rig.transport.push(["type": "session.output_audio.delta", "delta": Data([5, 6]).base64EncodedString()])
         #expect(await waitUntil { rig.audio.played.count == 2 })
     }
@@ -365,12 +364,12 @@ struct GPTLiveVoiceSessionTests {
 @Suite("AppModel voice")
 @MainActor
 struct AppModelVoiceTests {
-    let ledfit = Project(name: "LEDFIT", color: .blue, aliases: ["ледфит"], sortIndex: 0)
-    let portfolio = Project(name: "Портфолио", color: .red, sortIndex: 1)
+    let lantern = Project(name: "Lantern", color: .blue, aliases: ["lamp"], sortIndex: 0)
+    let portfolio = Project(name: "Portfolio", color: .red, sortIndex: 1)
 
     func makeModel(_ voice: SpyVoiceSession) throws -> AppModel {
         let store = try DatabaseStore.inMemory()
-        for p in [ledfit, portfolio] { try store.upsert(p) }
+        for p in [lantern, portfolio] { try store.upsert(p) }
         let model = AppModel(projectStore: store, taskStore: store,
                              registry: AgentRegistry([MockAgentAdapter(step: .milliseconds(10))]), parser: RuleCommandParser(),
                              voice: voice, defaults: UserDefaults(suiteName: UUID().uuidString)!)
@@ -384,48 +383,48 @@ struct AppModelVoiceTests {
         let voice = SpyVoiceSession()
         let model = try makeModel(voice)
         #expect(voice.delegate === model)
-        #expect(model.voiceSessionInstructions().contains("LEDFIT"))
+        #expect(model.voiceSessionInstructions().contains("Lantern"))
     }
 
     @Test func voiceColorCommandStartsTaskAndAnswersUnderDelegation() async throws {
         let voice = SpyVoiceSession()
         let model = try makeModel(voice)
-        await model.answerVoice("Синий, сделай меню", delegationId: "item_1")
+        await model.answerVoice("Blue, make a menu", delegationId: "item_1")
 
-        let task = try #require(model.orchestrator.latestTask(for: ledfit.id))
-        #expect(task.instruction == "сделай меню")
+        let task = try #require(model.orchestrator.latestTask(for: lantern.id))
+        #expect(task.instruction == "make a menu")
         #expect(model.orchestrator.latestTask(for: portfolio.id) == nil)
         #expect(voice.said.first?.delegationId == "item_1")
-        #expect(voice.said.first?.text.contains("LEDFIT") == true)
+        #expect(voice.said.first?.text.contains("Lantern") == true)
         #expect(voice.said.first?.text.contains("Got it") == true)
-        #expect(model.conversation.contains { $0.speaker == .user && $0.text == "Синий, сделай меню" })
+        #expect(model.conversation.contains { $0.speaker == .user && $0.text == "Blue, make a menu" })
 
         // The finished result is reported back under the same request.
         #expect(await waitUntil { voice.said.contains { $0.text.contains(#""event":"task_completed""#) } })
         let done = try #require(voice.said.last)
         #expect(done.delegationId == "item_1")
-        #expect(done.text.contains("LEDFIT"))
+        #expect(done.text.contains("Lantern"))
     }
 
     @Test func repeatedDelegationDoesNotDuplicateTask() async throws {
         let voice = SpyVoiceSession()
         let model = try makeModel(voice)
-        await model.answerVoice("Синий, сделай меню", delegationId: "item_1")
-        await model.answerVoice("Синий, сделай меню", delegationId: "item_1")
+        await model.answerVoice("Blue, make a menu", delegationId: "item_1")
+        await model.answerVoice("Blue, make a menu", delegationId: "item_1")
         #expect(model.orchestrator.tasks.count == 1)
-        #expect(voice.said.last?.text.contains("already accepted") == true)
+        #expect(voice.said.last?.text.contains("Already got") == true)
     }
 
     @Test func silenceIsNotSpokenAndCancelsNothing() async throws {
         let voice = SpyVoiceSession()
         let model = try makeModel(voice)
-        await model.answerVoice("Синий, удали старые файлы", delegationId: "item_1")
-        let id = try #require(model.orchestrator.latestTask(for: ledfit.id)?.id)
+        await model.answerVoice("Blue, delete the old files", delegationId: "item_1")
+        let id = try #require(model.orchestrator.latestTask(for: lantern.id)?.id)
         let spokenBefore = voice.said.count
 
-        await model.answerVoice("Замолчи!", delegationId: "item_2")
+        await model.answerVoice("Be quiet!", delegationId: "item_2")
         #expect(voice.stopSpeakingCount == 1)
-        await model.answerVoice("Синий, стоп", delegationId: "item_3")
+        await model.answerVoice("Blue, stop", delegationId: "item_3")
         #expect(voice.stopSpeakingCount == 2)
         #expect(voice.said.count == spokenBefore)
         #expect(voice.notes.count == 2)
@@ -435,14 +434,14 @@ struct AppModelVoiceTests {
 
     @Test func ambiguousVoiceCommandAsksBack() async throws {
         let voice = SpyVoiceSession()
-        let blog = Project(name: "Блог", color: .blue, sortIndex: 2)
+        let blog = Project(name: "Blog", color: .blue, sortIndex: 2)
         let model = try makeModel(voice)
         model.save(blog)
-        await model.answerVoice("Синий, сделай меню", delegationId: "item_1")
+        await model.answerVoice("Blue, make a menu", delegationId: "item_1")
         #expect(model.orchestrator.tasks.isEmpty)
-        #expect(voice.said.last?.text.contains("LEDFIT или Блог") == true)
-        await model.answerVoice("Блог", delegationId: "item_2")
-        #expect(model.orchestrator.latestTask(for: blog.id)?.instruction == "сделай меню")
+        #expect(voice.said.last?.text.contains("Lantern or Blog") == true)
+        await model.answerVoice("Blog", delegationId: "item_2")
+        #expect(model.orchestrator.latestTask(for: blog.id)?.instruction == "make a menu")
     }
 
     @Test func emptyTranscriptAsksToRepeat() throws {
@@ -456,10 +455,10 @@ struct AppModelVoiceTests {
     @Test func voiceLossKeepsTasksAndTextWorking() async throws {
         let voice = SpyVoiceSession()
         let model = try makeModel(voice)
-        await model.answerVoice("Синий, сделай меню", delegationId: "item_1")
-        let id = try #require(model.orchestrator.latestTask(for: ledfit.id)?.id)
+        await model.answerVoice("Blue, make a menu", delegationId: "item_1")
+        let id = try #require(model.orchestrator.latestTask(for: lantern.id)?.id)
         voice.state = .error
-        await model.handleCommand("Красный, сделай футер")
+        await model.handleCommand("Red, make a footer")
         #expect(await waitUntil { model.orchestrator.tasks[id]?.status == .completed })
         #expect(await waitUntil { model.orchestrator.latestTask(for: portfolio.id)?.status == .completed })
     }

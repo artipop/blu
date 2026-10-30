@@ -4,9 +4,9 @@ import Testing
 
 @Suite("DatabaseStore")
 struct DatabaseStoreTests {
-    static func sampleProject(sortIndex: Int = 0, name: String = "LEDFIT") -> Project {
-        Project(name: name, color: .purple, aliases: ["ледфит", "лед фит"],
-                rootURL: URL(fileURLWithPath: "/tmp/blu-tests/ledfit", isDirectory: true),
+    static func sampleProject(sortIndex: Int = 0, name: String = "Lantern") -> Project {
+        Project(name: name, color: .purple, aliases: ["lamp", "the lamp"],
+                rootURL: URL(fileURLWithPath: "/tmp/blu-tests/lantern", isDirectory: true),
                 agentKind: .codex,
                 settings: ProjectSettings(previewCommand: "npm run dev", previewURL: "http://localhost:3000"),
                 sortIndex: sortIndex, createdAt: fixedDate(), updatedAt: fixedDate(60))
@@ -14,12 +14,12 @@ struct DatabaseStoreTests {
 
     static func sampleTask(projectId: UUID) -> AgentTask {
         AgentTask(projectId: projectId, agentSessionId: "s-1", agentTurnId: "t-1", revision: 3,
-                  instruction: "сделай меню\nУточнение: слева",
-                  transcript: [TranscriptEntry(at: fixedDate(1), role: .user, text: "сделай меню"),
-                               TranscriptEntry(at: fixedDate(2), role: .agent, text: "[mock] читаю задачу"),
+                  instruction: "make a menu\nRefinement: on the left",
+                  transcript: [TranscriptEntry(at: fixedDate(1), role: .user, text: "make a menu"),
+                               TranscriptEntry(at: fixedDate(2), role: .agent, text: "[mock] reading the task"),
                                TranscriptEntry(at: fixedDate(3), role: .system, text: "ok")],
                   status: .completed, createdAt: fixedDate(1), startedAt: fixedDate(2), finishedAt: fixedDate(10),
-                  resultSummary: "Готово", error: nil)
+                  resultSummary: "Done", error: nil)
     }
 
     @Test func projectRoundTrip() throws {
@@ -31,7 +31,7 @@ struct DatabaseStoreTests {
 
     @Test func projectWithoutRootURL() throws {
         let store = try DatabaseStore.inMemory()
-        let project = Project(name: "Бот", color: .green, createdAt: fixedDate(), updatedAt: fixedDate())
+        let project = Project(name: "Bot", color: .green, createdAt: fixedDate(), updatedAt: fixedDate())
         try store.upsert(project)
         let loaded = try store.loadProjects()
         #expect(loaded == [project])
@@ -42,9 +42,9 @@ struct DatabaseStoreTests {
         let store = try DatabaseStore.inMemory()
         var project = Self.sampleProject()
         try store.upsert(project)
-        project.name = "LEDFIT 2"
+        project.name = "Lantern 2"
         project.color = .cyan
-        project.aliases = ["второй"]
+        project.aliases = ["second"]
         project.rootURL = nil
         project.settings.previewURL = nil
         project.updatedAt = fixedDate(120)
@@ -91,12 +91,12 @@ struct DatabaseStoreTests {
 
     @Test func taskWithNilOptionalsAndUpdate() throws {
         let store = try DatabaseStore.inMemory()
-        var task = AgentTask(projectId: UUID(), instruction: "сделай", status: .queued, createdAt: fixedDate())
+        var task = AgentTask(projectId: UUID(), instruction: "do it", status: .queued, createdAt: fixedDate())
         try store.upsert(task)
         #expect(try store.loadTasks() == [task])
 
         task.status = .failed
-        task.error = "Прервано"
+        task.error = "Interrupted"
         task.finishedAt = fixedDate(5)
         try store.upsert(task)
         #expect(try store.loadTasks() == [task])
@@ -116,7 +116,7 @@ struct DatabaseStoreTests {
         let store = try DatabaseStore.inMemory()
         let taskId = UUID()
         let a1 = Artifact(taskId: taskId, projectId: UUID(), type: .text, uri: "mock://t/summary",
-                          metadata: ["title": "Резюме", "body": "текст\nв две строки"], createdAt: fixedDate(1))
+                          metadata: ["title": "Summary", "body": "text\non two lines"], createdAt: fixedDate(1))
         let a2 = Artifact(taskId: taskId, projectId: a1.projectId, type: .webPreview, uri: "http://localhost:3000",
                           createdAt: fixedDate(2))
         let other = Artifact(taskId: UUID(), projectId: a1.projectId, type: .diff, uri: "z", createdAt: fixedDate())

@@ -2,7 +2,7 @@ import CoreGraphics
 import Foundation
 @testable import blu
 
-/// Where on screen the user points: "левый верхний", "тот, что справа", "средний" (D30).
+/// Where on screen the user points: "top left", "the one on the right", "the middle one" (D30).
 nonisolated struct PositionQuery: Sendable, Equatable {
     nonisolated enum Horizontal: Sendable, Equatable { case left, right, center }
     nonisolated enum Vertical: Sendable, Equatable { case top, bottom, center }
@@ -19,7 +19,7 @@ nonisolated struct PositionQuery: Sendable, Equatable {
         guard !positions.isEmpty, !isEmpty else { return [] }
         let xs = positions.values.map(\.x), ys = positions.values.map(\.y)
         let mid = CGPoint(x: xs.reduce(0, +) / CGFloat(xs.count), y: ys.reduce(0, +) / CGFloat(ys.count))
-        // "Средний" alone means the middle on both axes; "верхний средний" means the middle of the top row.
+        // "Middle" alone means the middle on both axes; "top middle" means the middle of the top row.
         let h = horizontal ?? (vertical == .center ? .center : nil)
         let v = vertical ?? (horizontal == .center ? .center : nil)
 
@@ -53,14 +53,14 @@ nonisolated enum PositionLexicon {
         var position: PositionQuery
         /// Words the address took, from the start of the utterance.
         var wordCount: Int
-        /// The address as said, normalized ("тот что справа"): used in clarification questions.
+        /// The address as said, normalized ("the one on the right"): used in clarification questions.
         var term: String
     }
 
-    /// Parses "левый верхний, …", "тот, что справа, …", "синий справа, …", "правый синий: …".
+    /// Parses "top left, …", "the one on the right, …", "blue on the right, …", "the right blue one: …".
     ///
-    /// A position is only taken as an address when it can't be part of the command: it is marked ("тот, что…",
-    /// "пятно…") or closed by punctuation or the end of the text. So "верхнее меню поменяй" stays a command.
+    /// A position is only taken as an address when it can't be part of the command: it is marked ("the one…",
+    /// "blob…") or closed by punctuation or the end of the text. So "top menu needs work" stays a command.
     static func parseAddress(_ words: [Substring]) -> Address? {
         var color: BlobColor?
         var query = PositionQuery()
@@ -88,7 +88,7 @@ nonisolated enum PositionLexicon {
                 query.vertical = v
                 sawPosition = true
             } else if isCenter(word) {
-                // "средний справа": the center is on the other axis.
+                // "middle right": the center is on the other axis.
                 if query.vertical == nil { query.vertical = .center } else if query.horizontal == nil { query.horizontal = .center }
                 sawPosition = true
             } else if color == nil, let c = ColorLexicon.color(for: word) {
@@ -96,7 +96,7 @@ nonisolated enum PositionLexicon {
             } else if markers.contains(word) || isModifier(word) {
                 if markers.contains(word) { marked = true }
             } else if connectors.contains(word), index + 1 < words.count {
-                // "в центре", "по центру", "слева и сверху": only between position words.
+                // "in the center", "left and top": only between position words.
                 let next = TextNormalizer.normalizeWord(words[index + 1])
                 recognized = horizontal(next) != nil || vertical(next) != nil || isCenter(next)
             } else {
@@ -118,50 +118,27 @@ nonisolated enum PositionLexicon {
 
     // MARK: Words
 
-    private static let markers: Set<String> = [
-        "тот", "та", "то", "те", "что", "который", "которая", "которое", "которые",
-        "пятно", "пятнышко", "шар", "шарик", "кружок", "блоб",
-        "the", "one", "that", "which", "is", "blob",
-    ]
-    private static let connectors: Set<String> = ["в", "во", "на", "по", "и", "at", "in", "on", "and"]
-    private static let hardEndings: Set<String> = ["ый", "ая", "ое", "ые", "ого", "ому", "ым", "ом", "ую", "ой", "ых", "ыми"]
-    private static let softEndings: Set<String> = ["ий", "яя", "ее", "ие", "его", "ему", "им", "ем", "юю", "ей", "их", "ими"]
-
-    private static func adjective(_ word: String, stem: String, endings: Set<String>) -> Bool {
-        word.hasPrefix(stem) && endings.contains(String(word.dropFirst(stem.count)))
-    }
+    private static let markers: Set<String> = ["the", "one", "that", "which", "is", "blob"]
+    private static let connectors: Set<String> = ["at", "in", "on", "and"]
 
     private static func isModifier(_ word: String) -> Bool {
-        adjective(word, stem: "сам", endings: hardEndings) || adjective(word, stem: "крайн", endings: softEndings)
-            || ["most", "far", "very"].contains(word)
+        ["most", "far", "very"].contains(word)
     }
 
     static func horizontal(_ word: String) -> PositionQuery.Horizontal? {
-        if adjective(word, stem: "лев", endings: hardEndings) || ["слева", "налево", "левее", "left", "leftmost"].contains(word) {
-            return .left
-        }
-        if adjective(word, stem: "прав", endings: hardEndings) || ["справа", "направо", "правее", "right", "rightmost"].contains(word) {
-            return .right
-        }
+        if ["left", "leftmost"].contains(word) { return .left }
+        if ["right", "rightmost"].contains(word) { return .right }
         return nil
     }
 
     static func vertical(_ word: String) -> PositionQuery.Vertical? {
-        if adjective(word, stem: "верхн", endings: softEndings)
-            || ["сверху", "вверху", "наверху", "выше", "top", "upper", "topmost"].contains(word) {
-            return .top
-        }
-        if adjective(word, stem: "нижн", endings: softEndings)
-            || ["снизу", "внизу", "ниже", "bottom", "lower", "bottommost"].contains(word) {
-            return .bottom
-        }
+        if ["top", "upper", "topmost"].contains(word) { return .top }
+        if ["bottom", "lower", "bottommost"].contains(word) { return .bottom }
         return nil
     }
 
     static func isCenter(_ word: String) -> Bool {
-        adjective(word, stem: "средн", endings: softEndings) || adjective(word, stem: "центральн", endings: hardEndings)
-            || ["посередине", "посредине", "посерединке", "центр", "центре", "центру", "середине",
-                "middle", "center", "centre", "central"].contains(word)
+        ["middle", "center", "centre", "central"].contains(word)
     }
 
     private static func endsWithDelimiter(_ raw: Substring) -> Bool {

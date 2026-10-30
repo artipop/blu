@@ -69,7 +69,7 @@ def prompt(mid, params):
         send({"jsonrpc": "2.0", "id": mid, "result": {"stopReason": "refusal"}})
         return
     if "wait" in text:
-        chunk(sid, "Начинаю долгую работу.\n")
+        chunk(sid, "Starting a long job.\n")
         ev = threading.Event()
         cancelled[sid] = ev
         ev.wait(30)
@@ -97,21 +97,21 @@ def prompt(mid, params):
         if chosen in ("once", "always"):
             update(sid, {"sessionUpdate": "tool_call_update", "toolCallId": "t1", "status": "completed",
                          "content": [{"type": "diff", "path": path, "oldText": "a", "newText": "b"}]})
-            chunk(sid, "Файл изменён: chosen=" + chosen)
+            chunk(sid, "File changed: chosen=" + chosen)
         else:
             update(sid, {"sessionUpdate": "tool_call_update", "toolCallId": "t1", "status": "failed"})
-            chunk(sid, "Изменение отклонено: chosen=" + chosen)
+            chunk(sid, "Change rejected: chosen=" + chosen)
         send({"jsonrpc": "2.0", "id": mid, "result": {"stopReason": "end_turn"}})
         return
     update(sid, {"sessionUpdate": "plan", "entries": [
-        {"content": "Прочитать README", "priority": "high", "status": "completed"},
-        {"content": "Ответить", "priority": "high", "status": "in_progress"}]})
+        {"content": "Read the README", "priority": "high", "status": "completed"},
+        {"content": "Answer", "priority": "high", "status": "in_progress"}]})
     update(sid, {"sessionUpdate": "tool_call", "toolCallId": "r1", "title": "Read README.md", "kind": "read",
                  "status": "in_progress"})
     update(sid, {"sessionUpdate": "tool_call_update", "toolCallId": "r1", "status": "completed"})
-    chunk(sid, "Привет")
-    chunk(sid, ". Это ответ фейкового агента.\nИтог: ")
-    chunk(sid, "всё готово")
+    chunk(sid, "Hello")
+    chunk(sid, ". This is the fake agent's answer.\nResult: ")
+    chunk(sid, "all done")
     send({"jsonrpc": "2.0", "id": mid, "result": {"stopReason": "end_turn"}})
 
 for line in sys.stdin:

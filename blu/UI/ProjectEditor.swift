@@ -51,7 +51,7 @@ struct ProjectEditor: View {
                 .padding(.bottom, 8)
 
             Form {
-                TextField("Name", text: $draft.name, prompt: Text("For example, LEDFIT"))
+                TextField("Name", text: $draft.name, prompt: Text("For example, Lantern"))
 
                 LabeledContent("Color") {
                     HStack(spacing: 8) {

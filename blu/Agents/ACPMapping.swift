@@ -14,7 +14,7 @@ nonisolated enum ACPMapping {
         case "cancelled": .cancelled
         case "refusal": .failed(String(localized: "The agent refused the task"))
         case "max_tokens": .failed(String(localized: "The agent hit the token limit"))
-        case "max_turn_requests": .failed(String(localized: "The agent used up its requests for the turn"))
+        case "max_turn_requests": .failed(String(localized: "The agent ran out of requests for this turn"))
         default: .failed(String(localized: "The agent stopped: \(stopReason)"))
         }
     }
@@ -129,7 +129,7 @@ nonisolated struct ACPTurnTranscript: Sendable {
     static let maxLineLength = 280
     /// Without a newline, a sentence end flushes the buffer once it is at least this long.
     static let sentenceFlushLength = 120
-    static var emptySummary: String { String(localized: "The agent finished its turn without text") }
+    static var emptySummary: String { String(localized: "The agent finished without a reply") }
 
     init() {}
 

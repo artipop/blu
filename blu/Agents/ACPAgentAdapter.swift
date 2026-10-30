@@ -110,7 +110,7 @@ actor ACPAgentAdapter: AgentAdapter {
         }
         var isDirectory: ObjCBool = false
         guard FileManager.default.fileExists(atPath: cwd.path, isDirectory: &isDirectory), isDirectory.boolValue else {
-            finish(turnId, .failed(String(localized: "The project folder isn't found: \(cwd.path)")))
+            finish(turnId, .failed(String(localized: "Project folder not found: \(cwd.path)")))
             return
         }
 
@@ -328,7 +328,7 @@ actor ACPAgentAdapter: AgentAdapter {
         var json: [ACPJSON] = []
         for server in request.mcpServers {
             if server.isRemote, !httpMCPSupported {
-                emit(turnId, .progress(String(localized: "MCP “\(server.name)”: the agent doesn't connect remote MCP servers")))
+                emit(turnId, .progress(String(localized: "MCP “\(server.name)”: the agent doesn't support remote MCP servers")))
                 continue
             }
             let missing = server.secrets.filter {

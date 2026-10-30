@@ -139,7 +139,7 @@ final class AppModel {
 
     static func seedProjects() -> [Project] {
         [
-            Project(name: "LEDFIT", color: .blue, aliases: ["led fit"], sortIndex: 0),
+            Project(name: "Lantern", color: .blue, sortIndex: 0),
             Project(name: "Portfolio", color: .red, aliases: ["site"], sortIndex: 1),
             Project(name: "Bot", color: .green, aliases: ["telegram bot"], sortIndex: 2),
             Project(name: "Blog", color: .yellow, aliases: [], sortIndex: 3),
@@ -294,7 +294,7 @@ final class AppModel {
             let otherTerms = Set(([other.name] + other.aliases).map(TextNormalizer.normalizePhrase))
             for term in terms.intersection(otherTerms) { result.append(String(localized: "“\(term)” is already used by “\(other.name)”")) }
             if other.color == project.color {
-                result.append(String(localized: "“\(other.name)” is \(project.color.displayName.lowercased()) too: addressing by color will ask which one"))
+                result.append(String(localized: "“\(other.name)” is \(project.color.displayName.lowercased()) too, so addressing by color will ask which one"))
             }
         }
         return result
@@ -342,10 +342,10 @@ final class AppModel {
             // "Be quiet" on its own is for the voice, whoever is talking. It never cancels a task.
             voice.stopSpeaking()
             silenced = true
-            say(.system, String(localized: "Quiet. The work goes on"))
+            say(.system, String(localized: "Okay, I'll be quiet. The work goes on"))
             return
         case .unclear:
-            say(.system, parsed.question ?? String(localized: "I didn't get what to do"))
+            say(.system, parsed.question ?? String(localized: "Sorry, I didn't catch what to do"))
             return
         default:
             break
@@ -361,7 +361,7 @@ final class AppModel {
         }
         guard let id = ids.first else {
             say(.system, parsed.question
-                ?? String(localized: "I didn't get which project this is for. Name it: by name, color or place on the screen"))
+                ?? String(localized: "Which project is this for? Say its name, its color or where it is on the screen"))
             return
         }
         var intent = parsed.intent
@@ -467,7 +467,7 @@ final class AppModel {
         case .stopSpeaking:
             voice.stopSpeaking()
             silenced = true
-            say(.project(projectId), String(localized: "Quiet. The work goes on"))
+            say(.project(projectId), String(localized: "Okay, I'll be quiet. The work goes on"))
         case .showResult:
             open(projectId)
         case .collapse:
@@ -488,12 +488,12 @@ final class AppModel {
             say(.project(projectId), Self.startedMessage(for: project(projectId)?.agentKind ?? .mock))
         case .queued:
             acknowledge(projectId)
-            say(.project(projectId), String(localized: "Got it. Queued after the current task"))
+            say(.project(projectId), String(localized: "Got it. It'll start after the current task"))
         case .refined(_, let revision):
             acknowledge(projectId)
-            say(.project(projectId), String(localized: "Took the correction into account (revision \(revision))"))
+            say(.project(projectId), String(localized: "Got the correction (revision \(revision))"))
         case .duplicate:
-            say(.project(projectId), String(localized: "This command is already accepted"))
+            say(.project(projectId), String(localized: "Already got that one"))
         case .rejected(let reason):
             say(.project(projectId), reason)
             apply(.settle, to: projectId)
@@ -503,7 +503,7 @@ final class AppModel {
     static func startedMessage(for kind: AgentKind) -> String {
         switch kind {
         case .mock: String(localized: "Got it, starting (mock agent, test mode)")
-        case .codex, .claude: String(localized: "Got it, passed to \(kind.displayName)")
+        case .codex, .claude: String(localized: "Got it, handing it to \(kind.displayName)")
         case .none: String(localized: "Got it")
         }
     }

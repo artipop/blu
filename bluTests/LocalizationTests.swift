@@ -39,6 +39,8 @@ struct LocalizationTests {
         #expect(BlobColor.green.name(inLanguage: "en") == "Green")
         // A language the app has no localization for: the English name.
         #expect(BlobColor.green.name(inLanguage: "sw") == "Green")
+        #expect(VoiceEvent(.taskCompleted, project: Project(name: "Pebble", color: .cyan), language: "ru").json
+                == #"{"color":"голубой","event":"task_completed","project":"Pebble"}"#)
     }
 
     /// A blob named after its color before the language changed is still temporary.

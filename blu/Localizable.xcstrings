@@ -14,7 +14,7 @@
         }
       }
     },
-    "%@ (old, until %@)" : {
+    "%@ (deprecated, until %@)" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -44,7 +44,7 @@
         }
       }
     },
-    "%@ is old: it is switched off on %@." : {
+    "%@ is deprecated and will be turned off on %@." : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -140,7 +140,7 @@
         }
       }
     },
-    "[mock] took the refinement into account (revision %lld): %@" : {
+    "[mock] got the refinement (revision %lld): %@" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -300,7 +300,7 @@
         }
       }
     },
-    "Added with the “Always…” buttons of a permission request" : {
+    "Added with the “Always…” buttons on permission requests" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -390,7 +390,7 @@
         }
       }
     },
-    "Allow and don't ask again about similar requests in this project" : {
+    "Allow, and stop asking about similar requests in this project" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -849,7 +849,7 @@
         }
       }
     },
-    "Couldn't commit the changes (%@). They stay in %@" : {
+    "Couldn't commit the changes (%@). They're still in %@" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -1159,7 +1159,7 @@
         }
       }
     },
-    "Drop the question" : {
+    "Dismiss the question" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -1319,7 +1319,7 @@
         }
       }
     },
-    "File edits are allowed this way only inside the project's folders" : {
+    "This allows file edits only inside the project's folders" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -1389,7 +1389,7 @@
         }
       }
     },
-    "Folder: %@ + linked: %lld" : {
+    "Folder: %@ + %lld linked" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -1409,12 +1409,12 @@
         }
       }
     },
-    "For example, LEDFIT" : {
+    "For example, Lantern" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Например, LEDFIT"
+            "value" : "Например, Lantern"
           }
         }
       }
@@ -1469,7 +1469,7 @@
         }
       }
     },
-    "Got it, passed to %@" : {
+    "Got it, handing it to %@" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -1489,7 +1489,7 @@
         }
       }
     },
-    "Got it. Queued after the current task" : {
+    "Got it. It'll start after the current task" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -1542,7 +1542,7 @@
         }
       }
     },
-    "Hold %@ while you talk. The rest of the time the model gets silence." : {
+    "Hold %@ while you talk; the rest of the time the model hears silence." : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -1552,7 +1552,7 @@
         }
       }
     },
-    "Holds the spoken conversation. Only GPT-Live session models are listed. Takes effect the next time the voice connects." : {
+    "Runs the spoken conversation. Only GPT-Live session models are listed. Takes effect the next time the voice connects." : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -1572,7 +1572,7 @@
         }
       }
     },
-    "How a phrase becomes a command: who it is for, what to do, in which conversation and with what task text for the agent. Applies from the next phrase." : {
+    "How a phrase becomes a command: who it's for, what to do, which conversation it goes to and what the agent is told. Takes effect from the next phrase." : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -1582,7 +1582,7 @@
         }
       }
     },
-    "How the voice dispatcher talks and what it does with the app's events. Applies the next time the voice connects." : {
+    "How the voice dispatcher talks and what it does with the app's events. Takes effect the next time the voice connects." : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -1595,7 +1595,7 @@
     "https://example.com/mcp" : {
       "shouldTranslate" : false
     },
-    "I didn't get what to do" : {
+    "Sorry, I didn't catch what to do" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -1605,7 +1605,7 @@
         }
       }
     },
-    "I didn't get which project this is for. Name it: by name, color or place on the screen" : {
+    "Which project is this for? Say its name, its color or where it is on the screen" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -1848,7 +1848,7 @@
         }
       }
     },
-    "Listen all the time" : {
+    "Always listen" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -1931,7 +1931,7 @@
         }
       }
     },
-    "MCP “%@”: the agent doesn't connect remote MCP servers" : {
+    "MCP “%@”: the agent doesn't support remote MCP servers" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -2337,7 +2337,7 @@
         }
       }
     },
-    "Or drop a folder from Finder right on the blob" : {
+    "Or drop a folder from Finder onto the blob" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -2497,7 +2497,7 @@
         }
       }
     },
-    "Quiet. The work goes on" : {
+    "Okay, I'll be quiet. The work goes on" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -2657,7 +2657,7 @@
         }
       }
     },
-    "Reset to standard…" : {
+    "Reset to default…" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -2667,7 +2667,7 @@
         }
       }
     },
-    "Reset “%@” to the standard text?" : {
+    "Reset “%@” to the default text?" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -2807,7 +2807,7 @@
         }
       }
     },
-    "Show the standard one" : {
+    "Show the default" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -2867,7 +2867,7 @@
         }
       }
     },
-    "Standard" : {
+    "Default" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -2957,7 +2957,7 @@
         }
       }
     },
-    "Take the standard one" : {
+    "Use the default" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -3047,7 +3047,7 @@
         }
       }
     },
-    "The agent asks nothing in this project" : {
+    "The agent won't ask about anything in this project" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -3057,7 +3057,7 @@
         }
       }
     },
-    "The agent asks nothing more in this project" : {
+    "The agent won't ask again in this project" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -3097,7 +3097,7 @@
         }
       }
     },
-    "The agent finished its turn without text" : {
+    "The agent finished without a reply" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -3157,7 +3157,7 @@
         }
       }
     },
-    "The agent used up its requests for the turn" : {
+    "The agent ran out of requests for this turn" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -3257,7 +3257,7 @@
         }
       }
     },
-    "The folder isn't a git repository, so no worktree: the agent works right in it" : {
+    "The folder isn't a git repository, so there's no worktree: the agent works directly in it" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -3297,7 +3297,7 @@
         }
       }
     },
-    "The list hasn't loaded yet: the built-in models are used" : {
+    "The list hasn't loaded yet, so the built-in models are used" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -3357,7 +3357,7 @@
         }
       }
     },
-    "The project folder isn't found: %@" : {
+    "Project folder not found: %@" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -3417,7 +3417,7 @@
         }
       }
     },
-    "The repository has no commits yet, so no worktree: the agent works right in the folder" : {
+    "The repository has no commits yet, so there's no worktree: the agent works directly in the folder" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -3437,7 +3437,7 @@
         }
       }
     },
-    "The standard text changed in the new version and couldn't be merged with yours automatically. Your version works as it was." : {
+    "The default text changed in this version and couldn't be merged with your edits automatically. Your version stays in use." : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -3467,7 +3467,7 @@
         }
       }
     },
-    "The tools' prefix at the agent: mcp__%@__…" : {
+    "Tool name prefix for the agent: mcp__%@__…" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -3537,7 +3537,7 @@
         }
       }
     },
-    "The worktree folder goes away; the branch %@ with its commit stays." : {
+    "The worktree folder will be removed; the branch %@ and its commits stay." : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -3557,7 +3557,7 @@
         }
       }
     },
-    "This command is already accepted" : {
+    "Already got that one" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -3577,7 +3577,7 @@
         }
       }
     },
-    "Took the correction into account (revision %lld)" : {
+    "Got the correction (revision %lld)" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -3647,7 +3647,7 @@
         }
       }
     },
-    "Understands what you said and to whom. Only models that answer by a JSON schema are listed." : {
+    "Works out what you said and who it's for. Only models that answer by a JSON schema are listed." : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -3830,7 +3830,7 @@
         }
       }
     },
-    "Working in a separate working copy: branch %@. Uncommitted changes of the main folder are not in it" : {
+    "Working in a separate working copy: branch %@. Uncommitted changes from the main folder aren't included" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -3940,7 +3940,7 @@
         }
       }
     },
-    "“%@” is %@ too: addressing by color will ask which one" : {
+    "“%@” is %@ too, so addressing by color will ask which one" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {

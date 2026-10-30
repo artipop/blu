@@ -24,7 +24,7 @@ extension ACPAgentAdapterTests {
         let (definition, _) = try FakeACPAgent.definition()
         let adapter = ACPAgentAdapter(.codex, definition: definition)
         defer { Task { await adapter.shutdown() } }
-        let project = Project(name: "Альфа", color: .blue, rootURL: repo, agentKind: .codex,
+        let project = Project(name: "Alpha", color: .blue, rootURL: repo, agentKind: .codex,
                               settings: ProjectSettings(worktreePerTask: true))
         let orchestrator = TaskOrchestrator(store: try DatabaseStore.inMemory(), registry: AgentRegistry([adapter]),
                                             workspaces: GitWorktrees(root: try makeTempDirectory("conv-wt"), git: git))
@@ -62,7 +62,7 @@ extension ACPAgentAdapterTests {
         let (definition, _) = try FakeACPAgent.definition()
         let adapter = ACPAgentAdapter(.claude, definition: definition)
         defer { Task { await adapter.shutdown() } }
-        let project = Project(name: "Бета", color: .red, rootURL: folder, agentKind: .claude,
+        let project = Project(name: "Beta", color: .red, rootURL: folder, agentKind: .claude,
                               settings: ProjectSettings(worktreePerTask: true))
         let git = GitRunner(environment: { ProcessInfo.processInfo.environment })
         let orchestrator = TaskOrchestrator(store: try DatabaseStore.inMemory(), registry: AgentRegistry([adapter]),
@@ -86,17 +86,17 @@ extension ACPAgentAdapterTests {
         let (definition, _) = try FakeACPAgent.definition()
         let adapter = ACPAgentAdapter(.codex, definition: definition)
         defer { Task { await adapter.shutdown() } }
-        let project = Project(name: "Гамма", color: .green, rootURL: folder, agentKind: .codex)
+        let project = Project(name: "Gamma", color: .green, rootURL: folder, agentKind: .codex)
         let h = try OrchestratorHarness(projects: [project], adapters: [adapter])
 
-        let version = try #require(h.orchestrator.submit(projectId: project.id, instruction: "cwd версия").taskId)
+        let version = try #require(h.orchestrator.submit(projectId: project.id, instruction: "cwd version").taskId)
         #expect(await waitUntil(timeout: .seconds(10)) { h.status(version) == .completed })
         let readme = try #require(h.orchestrator.submit(projectId: project.id, instruction: "cwd readme", conversation: .new).taskId)
         #expect(await waitUntil(timeout: .seconds(10)) { h.status(readme) == .completed })
         #expect(h.task(readme)?.agentSessionId != h.task(version)?.agentSessionId)
 
         let back = try #require(h.orchestrator.submit(
-            projectId: project.id, instruction: "cwd первое", conversation: .existing(h.task(version)!.conversationId)).taskId)
+            projectId: project.id, instruction: "cwd the first one", conversation: .existing(h.task(version)!.conversationId)).taskId)
         #expect(await waitUntil(timeout: .seconds(10)) { h.status(back) == .completed })
         #expect(h.task(back)?.agentSessionId == h.task(version)?.agentSessionId)
         #expect(h.task(back)?.conversationId == h.task(version)?.conversationId)
@@ -129,15 +129,15 @@ struct ConversationStorageTests {
 
     @Test func parserTargetsConversations() throws {
         let p = UUID(), version = UUID(), readme = UUID()
-        let scene = CommandScene(blobs: [.init(id: p, name: "логарифм", aliases: [], color: .cyan, position: nil,
+        let scene = CommandScene(blobs: [.init(id: p, name: "Pebble", aliases: [], color: .cyan, position: nil,
                                                conversations: [
-                                                .init(id: version, title: "обнови версию", status: "готово", running: false,
-                                                      agentAnswer: "Что имелось в виду? 1. тег"),
-                                                .init(id: readme, title: "README", status: "выполняется", running: true)])],
+                                                .init(id: version, title: "update the version", status: "done", running: false,
+                                                      agentAnswer: "Which one did you mean? 1. tagging"),
+                                                .init(id: readme, title: "README", status: "running", running: true)])],
                                  lastAddressed: nil, clarification: nil, recent: [])
         let prompt = CommandPrompt(scene: scene)
         #expect(prompt.contextJSON.contains(#""id" : "c1""#))
-        #expect(prompt.contextJSON.contains(#""agent_answer" : "Что имелось в виду? 1. тег""#))
+        #expect(prompt.contextJSON.contains(#""agent_answer" : "Which one did you mean? 1. tagging""#))
         #expect(prompt.contextJSON.contains(#""running" : true"#))
         func target(_ value: String) throws -> ConversationTarget {
             try prompt.decode(#"{"intent":"instruct","project_ids":["p1"],"command":"x","conversation":"\#(value)","new_blob_name":null,"question":null}"#).conversation
@@ -157,20 +157,20 @@ extension LiveCommandParsingTests {
         let parser = ModelCommandParser(model: OpenAIResponsesModel(model: TestModels.command(),
                                                                     secrets: InMemorySecretStore(key)))
         let p = UUID(), version = UUID(), readme = UUID()
-        let scene = CommandScene(blobs: [.init(id: p, name: "логарифм", aliases: [], color: .cyan, position: nil,
-                                               lastTask: "добавь в README раздел про сборку", lastTaskStatus: "выполняется",
+        let scene = CommandScene(blobs: [.init(id: p, name: "Pebble", aliases: [], color: .cyan, position: nil,
+                                               lastTask: "add a build section to the README", lastTaskStatus: "running",
                                                conversations: [
-                                                .init(id: version, title: "обнови версию", status: "готово", running: false,
-                                                      agentAnswer: "Что имелось в виду? 1. поставить тег 0.7.64; 2. обновить objc2"),
-                                                .init(id: readme, title: "добавь в README раздел про сборку", status: "выполняется",
+                                                .init(id: version, title: "update the version", status: "done", running: false,
+                                                      agentAnswer: "Which one did you mean? 1. tag 0.7.64; 2. update objc2"),
+                                                .init(id: readme, title: "add a build section to the README", status: "running",
                                                       running: true)])],
                                  lastAddressed: (p, 20), clarification: nil, recent: [])
-        let back = try await parser.parse("логарифм, по версии — давай первое, ставь тег", scene: scene)
+        let back = try await parser.parse("Pebble, about the version: go with the first one and tag it", scene: scene)
         #expect(back.projectIds == [p])
         #expect(back.conversation == .existing(version))
-        let more = try await parser.parse("и добавь туда ещё про Linux", scene: scene)
+        let more = try await parser.parse("and add Linux to it too", scene: scene)
         #expect(more.conversation == .latest)
-        let cancel = try await parser.parse("логарифм, отмени README", scene: scene)
+        let cancel = try await parser.parse("Pebble, cancel the README one", scene: scene)
         #expect(cancel.intent == .cancelTask)
         #expect(cancel.conversation == .existing(readme) || cancel.conversation == .latest)
     }

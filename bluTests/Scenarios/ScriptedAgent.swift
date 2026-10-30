@@ -35,7 +35,7 @@ actor ScriptedAgent: AgentAdapter {
                                  workingDirectory: request.workingDirectory))
         continuation.yield(.sessionReady(sessionId: session))
         continuation.yield(.turnStarted(turnId: turnId))
-        continuation.yield(.progress("работаю над: \(request.instruction)"))
+        continuation.yield(.progress("working on: \(request.instruction)"))
     }
 
     /// Ends the task's turn with an answer (which may end with a question to the user). Waits up to five seconds

@@ -47,8 +47,8 @@ struct LiveVoiceTests {
                                         requestMicrophone: { true })
         voice.model = { TestModels.voice() }
         let store = try DatabaseStore.inMemory()
-        let blue = Project(name: "LEDFIT", color: .blue, sortIndex: 0)
-        let red = Project(name: "Портфолио", color: .red, sortIndex: 1)
+        let blue = Project(name: "Lantern", color: .blue, sortIndex: 0)
+        let red = Project(name: "Portfolio", color: .red, sortIndex: 1)
         for p in [blue, red] { try store.upsert(p) }
         let model = AppModel(projectStore: store, taskStore: store,
                              registry: AgentRegistry([MockAgentAdapter(step: .milliseconds(200))]),
@@ -62,11 +62,11 @@ struct LiveVoiceTests {
         await voice.start()
         #expect(await waitUntil(timeout: .seconds(10)) { voice.state == .listening })
 
-        try await stream(audio, try LiveVoice.speech("Синий, сделай меню"))
+        try await stream(audio, try LiveVoice.speech("Blue, make a menu"))
         #expect(await waitUntil(timeout: .seconds(15)) { model.orchestrator.latestTask(for: blue.id) != nil })
         #expect(model.orchestrator.latestTask(for: red.id) == nil)
 
-        try await stream(audio, try LiveVoice.speech("Красный, сделай футер"))
+        try await stream(audio, try LiveVoice.speech("Red, make a footer"))
         #expect(await waitUntil(timeout: .seconds(15)) { model.orchestrator.latestTask(for: red.id) != nil })
 
         print("LIVE blue:", model.orchestrator.latestTask(for: blue.id)?.instruction ?? "-")

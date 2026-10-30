@@ -39,7 +39,7 @@ struct BlobQuickSetup: View {
                         Button(project.rootURL == nil ? "Choose…" : "Change…") { chooseFolder(project) }
                     }
                     Text(project.rootURL == nil
-                         ? "Or drop a folder from Finder right on the blob"
+                         ? "Or drop a folder from Finder onto the blob"
                          : "Drop more folders on the blob to link them")
                         .font(.caption).foregroundStyle(.secondary)
                 }

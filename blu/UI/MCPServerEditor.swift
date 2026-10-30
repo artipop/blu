@@ -145,7 +145,7 @@ struct MCPServerEditor: View {
             Form {
                 TextField("Name", text: $name, prompt: Text("Kaiten"))
                 TextField("Identifier", text: $identifier, prompt: Text(resolvedId.isEmpty ? "kaiten" : resolvedId))
-                    .help("The tools' prefix at the agent: mcp__\(resolvedId.isEmpty ? "id" : resolvedId)__…")
+                    .help("Tool name prefix for the agent: mcp__\(resolvedId.isEmpty ? "id" : resolvedId)__…")
                     .disabled(!isNew) // Keychain items are keyed by it
                 if taken.contains(resolvedId) {
                     Label("The project already has this identifier", systemImage: "exclamationmark.triangle.fill")
@@ -249,7 +249,7 @@ struct ApprovalRulesSection: View {
         LabeledContent {
             VStack(alignment: .trailing, spacing: 4) {
                 Toggle("Allow everything", isOn: $rules.allowAll)
-                    .help("The agent asks nothing in this project")
+                    .help("The agent won't ask about anything in this project")
                 ForEach(rules.mcpServers, id: \.self) { server in
                     row(String(localized: "everything from MCP \(server)")) { rules.mcpServers.removeAll { $0 == server } }
                 }
@@ -257,13 +257,13 @@ struct ApprovalRulesSection: View {
                     row(ApprovalSubject.describe(similarKey: key)) { rules.similar.removeAll { $0 == key } }
                 }
                 if rules.mcpServers.isEmpty && rules.similar.isEmpty {
-                    Text("Added with the “Always…” buttons of a permission request")
+                    Text("Added with the “Always…” buttons on permission requests")
                         .font(.caption).foregroundStyle(.secondary)
                 }
             }
         } label: {
             Text("Allowed without asking")
-            Text("File edits are allowed this way only inside the project's folders")
+            Text("This allows file edits only inside the project's folders")
         }
     }
 

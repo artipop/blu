@@ -64,7 +64,7 @@ struct ProjectFoldersTests {
 
     @Test func taskWorkspaceRoundTrip() throws {
         let store = try DatabaseStore.inMemory()
-        var task = AgentTask(projectId: UUID(), instruction: "сделай меню", status: .completed, createdAt: fixedDate())
+        var task = AgentTask(projectId: UUID(), instruction: "make a menu", status: .completed, createdAt: fixedDate())
         try store.upsert(task)
         #expect(try store.loadTasks().first?.workspace == nil)
         task.workspace = TaskWorkspace(repositoryPath: "/r", worktreePath: "/w", workingPath: "/w/app",
@@ -96,16 +96,17 @@ struct GitWorktreesTests {
     }
 
     private func project(_ dir: URL, worktree: Bool = true) -> Project {
-        Project(name: "LEDFIT", color: .blue, rootURL: dir, agentKind: .codex,
+        Project(name: "Lantern", color: .blue, rootURL: dir, agentKind: .codex,
                 settings: ProjectSettings(worktreePerTask: worktree))
     }
 
     @Test func slugs() {
-        #expect(GitWorktrees.slug("Сделай меню!", maxLength: 32) == "sdelaj-menu")
-        #expect(GitWorktrees.slug("Портфолио", maxLength: 32) == "portfolio")
-        #expect(GitWorktrees.slug("  LEDFIT: fix   the header ", maxLength: 32) == "ledfit-fix-the-header")
+        #expect(GitWorktrees.slug("Make a menu!", maxLength: 32) == "make-a-menu")
+        #expect(GitWorktrees.slug("  Lantern: fix   the header ", maxLength: 32) == "lantern-fix-the-header")
+        #expect(GitWorktrees.slug("Café menü", maxLength: 32) == "cafe-menu")
+        // Tasks said in other alphabets are transliterated; the Cyrillic soft and hard signs are dropped.
         #expect(GitWorktrees.slug("подъезд, мышь", maxLength: 32) == "podezd-mys")
-        #expect(GitWorktrees.slug("очень длинное название задачи для ветки", maxLength: 12) == "ocen-dlinnoe")
+        #expect(GitWorktrees.slug("a very long task name for a branch", maxLength: 12) == "a-very-long")
         #expect(GitWorktrees.slug("🙂", maxLength: 12) == "")
     }
 
@@ -114,22 +115,22 @@ struct GitWorktreesTests {
         let worktrees = try worktrees()
         let taskId = UUID()
         guard case .worktree(let workspace, let note) = try await worktrees.prepare(
-            project: project(repo), taskId: taskId, instruction: "Сделай меню") else {
+            project: project(repo), taskId: taskId, instruction: "Make a menu") else {
             Issue.record("expected a worktree"); return
         }
-        #expect(workspace.branch.hasPrefix("blu/ledfit-sdelaj-menu-"))
+        #expect(workspace.branch.hasPrefix("blu/lantern-make-a-menu-"))
         #expect(note?.contains(workspace.branch) == true)
         #expect(workspace.workingPath == workspace.worktreePath)
         #expect(FileManager.default.fileExists(atPath: workspace.worktreeURL.appendingPathComponent("README.md").path))
 
         // The agent edits a file in the worktree; the main folder is untouched.
         try "menu\n".write(to: workspace.workingURL.appendingPathComponent("menu.txt"), atomically: true, encoding: .utf8)
-        let (done, doneNote) = await worktrees.finish(workspace, status: .completed, instruction: "Сделай меню", taskId: taskId)
+        let (done, doneNote) = await worktrees.finish(workspace, status: .completed, instruction: "Make a menu", taskId: taskId)
         #expect(done.state == .committed)
         #expect(doneNote == "The changes are committed to the branch \(workspace.branch)")
         #expect(!FileManager.default.fileExists(atPath: repo.appendingPathComponent("menu.txt").path))
         let files = try await git.output(["show", "--name-only", "--format=%s", workspace.branch], in: repo)
-        #expect(files == "Сделай меню\n\nmenu.txt")
+        #expect(files == "Make a menu\n\nmenu.txt")
         #expect(try await git.output(["rev-parse", workspace.branch], in: repo) == done.commit)
 
         let removed = try await worktrees.remove(done)
@@ -143,10 +144,10 @@ struct GitWorktreesTests {
         let repo = try await makeRepository()
         let worktrees = try worktrees()
         guard case .worktree(let workspace, _) = try await worktrees.prepare(
-            project: project(repo), taskId: UUID(), instruction: "проверь") else {
+            project: project(repo), taskId: UUID(), instruction: "check") else {
             Issue.record("expected a worktree"); return
         }
-        let (done, note) = await worktrees.finish(workspace, status: .completed, instruction: "проверь", taskId: UUID())
+        let (done, note) = await worktrees.finish(workspace, status: .completed, instruction: "check", taskId: UUID())
         #expect(done.state == .unchanged)
         #expect(note == nil)
         #expect(FileManager.default.fileExists(atPath: workspace.worktreePath))
@@ -155,10 +156,10 @@ struct GitWorktreesTests {
         var next = try await worktrees.resume(done)
         #expect(next.state == .active)
         try "x\n".write(to: next.workingURL.appendingPathComponent("x.txt"), atomically: true, encoding: .utf8)
-        (next, _) = await worktrees.finish(next, status: .completed, instruction: "добавь x", taskId: UUID())
+        (next, _) = await worktrees.finish(next, status: .completed, instruction: "add x", taskId: UUID())
         #expect(next.state == .committed)
         var third = try await worktrees.resume(next)
-        (third, _) = await worktrees.finish(third, status: .completed, instruction: "ничего", taskId: UUID())
+        (third, _) = await worktrees.finish(third, status: .completed, instruction: "nothing", taskId: UUID())
         #expect(third.state == .unchanged)
         _ = try await worktrees.remove(third)
         #expect(!FileManager.default.fileExists(atPath: workspace.worktreePath))
@@ -169,11 +170,11 @@ struct GitWorktreesTests {
         let repo = try await makeRepository()
         let worktrees = try worktrees()
         guard case .worktree(let workspace, _) = try await worktrees.prepare(
-            project: project(repo), taskId: UUID(), instruction: "сломай") else {
+            project: project(repo), taskId: UUID(), instruction: "break it") else {
             Issue.record("expected a worktree"); return
         }
         try "half\n".write(to: workspace.workingURL.appendingPathComponent("half.txt"), atomically: true, encoding: .utf8)
-        let (done, note) = await worktrees.finish(workspace, status: .failed, instruction: "сломай", taskId: UUID())
+        let (done, note) = await worktrees.finish(workspace, status: .failed, instruction: "break it", taskId: UUID())
         #expect(done.state == .active)
         #expect(note?.hasPrefix("The working copy is left") == true)
         #expect(FileManager.default.fileExists(atPath: workspace.workingURL.appendingPathComponent("half.txt").path))
@@ -273,7 +274,7 @@ extension ACPAgentAdapterTests {
         let adapter = ACPAgentAdapter(.codex, definition: definition)
         defer { Task { await adapter.shutdown() } }
         let root = try makeTempDirectory("orc-worktrees")
-        let project = Project(name: "Альфа", color: .blue, rootURL: repo, agentKind: .codex,
+        let project = Project(name: "Alpha", color: .blue, rootURL: repo, agentKind: .codex,
                               settings: ProjectSettings(worktreePerTask: true))
         let store = try DatabaseStore.inMemory()
         let orchestrator = TaskOrchestrator(store: store, registry: AgentRegistry([adapter]),
@@ -291,7 +292,7 @@ extension ACPAgentAdapterTests {
         #expect(task.transcript.contains { $0.text.hasPrefix("Working in a separate working copy") })
         #expect(try store.loadTasks().first?.workspace?.state == .unchanged)
 
-        // The follow-up ("первое" after the agent's question) continues in the same worktree and session.
+        // The follow-up ("the first one" after the agent's question) continues in the same worktree and session.
         let next = try #require(orchestrator.submit(projectId: project.id, instruction: "cwd again").taskId)
         #expect(await waitUntil(timeout: .seconds(10)) {
             orchestrator.tasks[next]?.status == .completed && orchestrator.tasks[next]?.workspace?.state == .unchanged

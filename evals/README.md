@@ -72,8 +72,8 @@ by the overall rate, not by a single step.
 - **Network failures are retried.** A network error, 408, 429 or 5xx is retried twice with a pause (the eval
   measures the model and the prompt, not the network); every failed call is still counted in *provider errors*.
 - **Checks are about behavior, not wording.** A check says what the app must do: the addressee, a new or the same
-  conversation, a parallel start, words the agent's task must keep. `instructionHas: ["меня|мне"]` accepts either
-  word for the same meaning. Where two intents lead to the same behavior (with nothing running, `refine` continues
+  conversation, a parallel start, words the agent's task must keep. `instructionHas: ["to me|my |mine"]` accepts any
+  wording for the same meaning. Where two intents lead to the same behavior (with nothing running, `refine` continues
   the conversation like `instruct`), the step checks the behavior and not the label.
 - **Scripted steps must land.** `agentAnswers` waits until the agent actually has the task (the orchestrator prepares
   a worktree first) and checks that the task ended; if not, the next step fails with a `setup` check instead of

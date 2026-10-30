@@ -8,46 +8,46 @@ struct ACPMappingTests {
 
     @Test func messageChunksBecomeLinesNotTokens() {
         var t = ACPTurnTranscript()
-        #expect(t.apply(chunk("При")).isEmpty)
-        #expect(t.apply(chunk("вет, ")).isEmpty)
-        #expect(t.apply(chunk("мир\nВторая")) == ["Привет, мир"])
-        #expect(t.apply(chunk(" строка")).isEmpty)
-        #expect(t.flush() == ["Вторая строка"])
+        #expect(t.apply(chunk("Hel")).isEmpty)
+        #expect(t.apply(chunk("lo, ")).isEmpty)
+        #expect(t.apply(chunk("world\nSecond")) == ["Hello, world"])
+        #expect(t.apply(chunk(" line")).isEmpty)
+        #expect(t.flush() == ["Second line"])
         #expect(t.flush().isEmpty)
-        #expect(t.summary == "Привет, мир\nВторая строка")
+        #expect(t.summary == "Hello, world\nSecond line")
     }
 
     @Test func longTextFlushesAtSentenceEnd() {
         var t = ACPTurnTranscript()
-        let sentence = String(repeating: "слово ", count: 25) + "конец. Начало"
+        let sentence = String(repeating: "word ", count: 25) + "end. Start"
         let lines = t.apply(chunk(sentence))
         #expect(lines.count == 1)
-        #expect(lines.first?.hasSuffix("конец.") == true)
-        #expect(t.flush() == ["Начало"])
+        #expect(lines.first?.hasSuffix("end.") == true)
+        #expect(t.flush() == ["Start"])
     }
 
     @Test func toolCallsAndPlanLines() {
         var t = ACPTurnTranscript()
-        #expect(t.apply(chunk("Смотрю файл")).isEmpty)
+        #expect(t.apply(chunk("Looking at the file")).isEmpty)
         let started = t.apply(.toolCall(ACP.ToolCall(toolCallId: "1", title: "Read README.md", kind: "read", status: "in_progress")))
-        #expect(started == ["Смотрю файл", "▸ Read README.md (running)"])
+        #expect(started == ["Looking at the file", "▸ Read README.md (running)"])
         // An in-progress update without a new title stays silent; completion is reported.
         #expect(t.apply(.toolCallUpdate(ACP.ToolCall(toolCallId: "1", status: "in_progress"))).isEmpty)
         #expect(t.apply(.toolCallUpdate(ACP.ToolCall(toolCallId: "1", status: "completed"))) == ["▸ Read README.md (done)"])
-        let plan: [ACP.PlanEntry] = [.init(content: "Прочитать", status: "completed"), .init(content: "Ответить", status: "in_progress")]
-        #expect(t.apply(.plan(plan)) == ["Plan: ✓ Прочитать; → Ответить"])
+        let plan: [ACP.PlanEntry] = [.init(content: "Read", status: "completed"), .init(content: "Answer", status: "in_progress")]
+        #expect(t.apply(.plan(plan)) == ["Plan: ✓ Read; → Answer"])
         #expect(t.apply(.plan(plan)).isEmpty, "the same plan is not repeated")
-        #expect(t.apply(.agentThoughtChunk(.text("думаю\n"))).isEmpty)
-        #expect(t.apply(chunk("Готово: всё ок")).isEmpty)
+        #expect(t.apply(.agentThoughtChunk(.text("thinking\n"))).isEmpty)
+        #expect(t.apply(chunk("Done: all good")).isEmpty)
         // The summary is the final answer (after the last tool call); the artifact keeps everything.
-        #expect(t.summary == "Готово: всё ок")
+        #expect(t.summary == "Done: all good")
         let body = t.artifacts(turnId: "x").first?.metadata["body"] ?? ""
-        #expect(body.contains("Смотрю файл") && body.contains("Готово: всё ок"))
+        #expect(body.contains("Looking at the file") && body.contains("Done: all good"))
     }
 
     @Test func emptyTurnHasFallbackSummary() {
         let t = ACPTurnTranscript()
-        #expect(t.summary == "The agent finished its turn without text")
+        #expect(t.summary == "The agent finished without a reply")
         let artifacts = t.artifacts(turnId: "x")
         #expect(artifacts.count == 1)
         #expect(artifacts.first?.type == .text)
@@ -135,7 +135,7 @@ struct ACPMappingTests {
         #expect(ACPMapping.needsLogin(auth))
         let claude = ACPMapping.loginRequiredMessage(.claude)
         #expect(claude.contains("`claude`") && claude.contains("/login"))
-        #expect(!ACPMapping.needsLogin("Агент отказался"))
+        #expect(!ACPMapping.needsLogin("The agent refused"))
         #expect(!ACPMapping.needsLogin(nil))
 
         let crash = ACPMapping.failureMessage(JSONRPCError.connectionClosed, definition: codex, stderr: "a\nb\nboom: fatal\n")

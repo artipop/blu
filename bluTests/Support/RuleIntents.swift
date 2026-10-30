@@ -8,26 +8,22 @@ nonisolated enum RuleIntents {
         let n = TextNormalizer.normalizePhrase(text)
         if n.isEmpty { return .attention }
 
-        let cancelPhrases = ["останови задачу", "отмени задачу", "отмена задачи", "прекрати задачу",
-                             "останови работу", "cancel task", "stop task"]
-        if cancelPhrases.contains(where: { n.contains($0) }) || n == "отмена" || n == "отмени" {
-            return .cancelTask
-        }
+        let cancelPhrases = ["cancel the task", "stop the task", "cancel task", "stop task"]
+        if cancelPhrases.contains(where: { n.contains($0) }) || n == "cancel" { return .cancelTask }
 
-        let silence = ["замолчи", "помолчи", "тихо", "хватит говорить", "shut up", "be quiet", "стоп", "стой"]
+        let silence = ["be quiet", "shut up", "hush", "quiet", "stop"]
         if silence.contains(n) { return .stopSpeaking }
 
-        let show = ["покажи результат", "покажи что получилось", "покажи", "show result", "show"]
-        if show.contains(n) || n.hasPrefix("покажи результат") { return .showResult }
+        let show = ["show the result", "show result", "show me", "show"]
+        if show.contains(n) || n.hasPrefix("show the result") { return .showResult }
 
-        let collapse = ["сверни", "свернись", "закрой", "collapse", "close"]
+        let collapse = ["collapse", "close"]
         if collapse.contains(n) { return .collapse }
 
-        let status = ["что у тебя", "как дела", "статус", "status", "как там", "что с задачей", "ты как"]
+        let status = ["status", "how's it going", "how is it going", "how are things"]
         if status.contains(where: { n.hasPrefix($0) }) { return .status }
 
-        let refinePrefixes = ["нет", "стой", "стоп", "погоди", "подожди", "я имел в виду", "я имела в виду",
-                              "точнее", "уточняю", "уточнение", "no", "wait", "i meant", "actually"]
+        let refinePrefixes = ["no", "wait", "stop", "i meant", "actually"]
         let firstWords = n.split(separator: " ")
         for prefix in refinePrefixes {
             let pw = prefix.split(separator: " ")
@@ -38,7 +34,7 @@ nonisolated enum RuleIntents {
         return .instruct(text)
     }
 
-    /// "Стой, я имел в виду боковую панель" → "боковую панель".
+    /// "Wait, I meant the sidebar" → "the sidebar".
     private static func stripRefinePrefix(_ text: String, _ prefixes: [String]) -> String {
         var rest = text
         var changed = true
@@ -48,7 +44,7 @@ nonisolated enum RuleIntents {
             let lowered = trimmed.lowercased()
             for p in prefixes.sorted(by: { $0.count > $1.count }) where lowered.hasPrefix(p) {
                 let after = trimmed.dropFirst(p.count)
-                if after.first.map({ $0.isLetter }) == true { continue } // "нету" is not "нет"
+                if after.first.map({ $0.isLetter }) == true { continue } // "nothing" is not "no"
                 rest = String(after)
                 changed = true
                 break

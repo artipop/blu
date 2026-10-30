@@ -5,12 +5,12 @@ import Testing
 @Suite("AppModel")
 @MainActor
 struct AppModelTests {
-    let ledfit = Project(name: "LEDFIT", color: .blue, aliases: ["ледфит"], sortIndex: 0)
-    let portfolio = Project(name: "Портфолио", color: .red, sortIndex: 1)
+    let lantern = Project(name: "Lantern", color: .blue, aliases: ["lamp"], sortIndex: 0)
+    let portfolio = Project(name: "Portfolio", color: .red, sortIndex: 1)
 
     func makeModel(projects: [Project]? = nil, voice: VoiceSession = UnavailableVoiceSession()) throws -> AppModel {
         let store = try DatabaseStore.inMemory()
-        for p in projects ?? [ledfit, portfolio] { try store.upsert(p) }
+        for p in projects ?? [lantern, portfolio] { try store.upsert(p) }
         let model = AppModel(projectStore: store, taskStore: store,
                              registry: AgentRegistry([MockAgentAdapter(step: .milliseconds(10))]), parser: RuleCommandParser(),
                              voice: voice, defaults: UserDefaults(suiteName: UUID().uuidString)!)
@@ -26,45 +26,45 @@ struct AppModelTests {
     @Test func colorCommandStartsTaskAndBlobReachesResult() async throws {
         let model = try makeModel()
         model.settleDelay = .milliseconds(20)
-        #expect(model.blobState(ledfit.id) == .idle)
-        await model.handleCommand("Синий, сделай меню")
+        #expect(model.blobState(lantern.id) == .idle)
+        await model.handleCommand("Blue, make a menu")
 
-        let task = try #require(model.orchestrator.latestTask(for: ledfit.id))
-        #expect(task.instruction == "сделай меню")
+        let task = try #require(model.orchestrator.latestTask(for: lantern.id))
+        #expect(task.instruction == "make a menu")
         #expect(task.status == .running)
-        #expect(model.blobState(ledfit.id) == .working)
+        #expect(model.blobState(lantern.id) == .working)
         #expect(model.orchestrator.latestTask(for: portfolio.id) == nil)
         #expect(model.blobState(portfolio.id) == .idle)
 
-        #expect(await waitUntil { model.blobState(ledfit.id) == .resultReady })
-        #expect(latestStatus(model, ledfit.id) == .completed)
+        #expect(await waitUntil { model.blobState(lantern.id) == .resultReady })
+        #expect(latestStatus(model, lantern.id) == .completed)
 
         // Calling the blob does not erase the unseen result.
-        await model.handleCommand("Синий, что у тебя?")
-        #expect(model.blobState(ledfit.id) == .resultReady)
+        await model.handleCommand("Blue, how's it going?")
+        #expect(model.blobState(lantern.id) == .resultReady)
 
-        await model.handleCommand("LEDFIT, покажи результат")
-        #expect(model.expandedProjectId == ledfit.id)
-        #expect(model.blobState(ledfit.id) == .idle)
+        await model.handleCommand("Lantern, show the result")
+        #expect(model.expandedProjectId == lantern.id)
+        #expect(model.blobState(lantern.id) == .idle)
     }
 
     @Test func blobsAddressedByPositionAndClarifiedByPosition() async throws {
-        let blog = Project(name: "Блог", color: .blue, sortIndex: 2)
-        let model = try makeModel(projects: [ledfit, portfolio, blog])
+        let blog = Project(name: "Blog", color: .blue, sortIndex: 2)
+        let model = try makeModel(projects: [lantern, portfolio, blog])
         // Floating windows win over the main window's canvas.
         model.canvasPositions = { [:] }
-        model.floatingPositions = { [ledfit.id: CGPoint(x: 100, y: 100), portfolio.id: CGPoint(x: 500, y: 600),
+        model.floatingPositions = { [lantern.id: CGPoint(x: 100, y: 100), portfolio.id: CGPoint(x: 500, y: 600),
                                      blog.id: CGPoint(x: 900, y: 100)] }
 
-        await model.handleCommand("Нижний, сделай футер")
-        #expect(model.orchestrator.latestTask(for: portfolio.id)?.instruction == "сделай футер")
+        await model.handleCommand("The bottom one, make a footer")
+        #expect(model.orchestrator.latestTask(for: portfolio.id)?.instruction == "make a footer")
 
-        await model.handleCommand("Синий, сделай меню")
-        #expect(model.clarification?.candidates == [ledfit.id, blog.id])
-        await model.handleCommand("правый")
+        await model.handleCommand("Blue, make a menu")
+        #expect(model.clarification?.candidates == [lantern.id, blog.id])
+        await model.handleCommand("the right one")
         #expect(model.clarification == nil)
-        #expect(model.orchestrator.latestTask(for: blog.id)?.instruction == "сделай меню")
-        #expect(model.orchestrator.latestTask(for: ledfit.id) == nil)
+        #expect(model.orchestrator.latestTask(for: blog.id)?.instruction == "make a menu")
+        #expect(model.orchestrator.latestTask(for: lantern.id) == nil)
     }
 
     // MARK: New blobs (D31)
@@ -90,20 +90,20 @@ struct AppModelTests {
     }
 
     @Test func temporaryNamesAreRecognized() {
-        #expect(AppModel.hasTemporaryName(Project(name: "Оранжевый", color: .orange)))
-        #expect(AppModel.hasTemporaryName(Project(name: "Оранжевый 3", color: .orange)))
-        #expect(!AppModel.hasTemporaryName(Project(name: "Оранжевый сайт", color: .orange)))
-        #expect(!AppModel.hasTemporaryName(Project(name: "Синий", color: .orange)))
+        #expect(AppModel.hasTemporaryName(Project(name: "Orange", color: .orange)))
+        #expect(AppModel.hasTemporaryName(Project(name: "Orange 3", color: .orange)))
+        #expect(!AppModel.hasTemporaryName(Project(name: "Orange site", color: .orange)))
+        #expect(!AppModel.hasTemporaryName(Project(name: "Blue", color: .orange)))
     }
 
     @Test func newBlobByCommand() async throws {
         let model = try makeModel()
-        await model.handleCommand("Создай проект Магазин")
-        let shop = try #require(model.projects.first { $0.name == "Магазин" })
+        await model.handleCommand("Create a project called Shop")
+        let shop = try #require(model.projects.first { $0.name == "Shop" })
         #expect(shop.color == .green)
         #expect(model.orchestrator.latestTask(for: shop.id) == nil)
         // Addressable right away, by its color too.
-        await model.handleCommand("Зелёный, что у тебя?")
+        await model.handleCommand("Green, how's it going?")
         #expect(model.conversation.last?.speaker == .project(shop.id))
     }
 
@@ -121,67 +121,67 @@ struct AppModelTests {
         #expect(model.project(blob.id)?.name == "my-site")
 
         // A real name stays.
-        model.addFolder(site, to: ledfit.id)
-        #expect(model.project(ledfit.id)?.name == "LEDFIT")
+        model.addFolder(site, to: lantern.id)
+        #expect(model.project(lantern.id)?.name == "Lantern")
     }
 
     @Test func contextCarriesToNextCommand() async throws {
         let model = try makeModel()
-        await model.handleCommand("Красный")
-        await model.handleCommand("сделай меню")
-        #expect(model.orchestrator.latestTask(for: portfolio.id)?.instruction == "сделай меню")
+        await model.handleCommand("Red")
+        await model.handleCommand("make a menu")
+        #expect(model.orchestrator.latestTask(for: portfolio.id)?.instruction == "make a menu")
     }
 
     @Test func unaddressedCommandDoesNothing() async throws {
         let model = try makeModel()
-        await model.handleCommand("сделай меню")
+        await model.handleCommand("make a menu")
         #expect(model.orchestrator.tasks.isEmpty)
         #expect(model.conversation.last?.speaker == .system)
     }
 
     @Test func ambiguousCommandAsksAndResolves() async throws {
-        let blog = Project(name: "Блог", color: .blue, sortIndex: 2)
-        let model = try makeModel(projects: [ledfit, portfolio, blog])
-        await model.handleCommand("Синий, сделай меню")
+        let blog = Project(name: "Blog", color: .blue, sortIndex: 2)
+        let model = try makeModel(projects: [lantern, portfolio, blog])
+        await model.handleCommand("Blue, make a menu")
 
         let pending = try #require(model.clarification)
-        #expect(Set(pending.candidates) == [ledfit.id, blog.id])
-        #expect(pending.intent == .instruct("сделай меню"))
+        #expect(Set(pending.candidates) == [lantern.id, blog.id])
+        #expect(pending.intent == .instruct("make a menu"))
         #expect(model.orchestrator.tasks.isEmpty)
 
         model.resolveClarification(with: blog.id)
         #expect(model.clarification == nil)
-        #expect(model.orchestrator.latestTask(for: blog.id)?.instruction == "сделай меню")
-        #expect(model.orchestrator.latestTask(for: ledfit.id) == nil)
+        #expect(model.orchestrator.latestTask(for: blog.id)?.instruction == "make a menu")
+        #expect(model.orchestrator.latestTask(for: lantern.id) == nil)
         #expect(await waitUntil { latestStatus(model, blog.id) == .completed })
     }
 
     @Test func ambiguousCommandResolvedByName() async throws {
-        let blog = Project(name: "Блог", color: .blue, sortIndex: 2)
-        let model = try makeModel(projects: [ledfit, portfolio, blog])
-        await model.handleCommand("Синий, сделай меню")
+        let blog = Project(name: "Blog", color: .blue, sortIndex: 2)
+        let model = try makeModel(projects: [lantern, portfolio, blog])
+        await model.handleCommand("Blue, make a menu")
         #expect(model.clarification != nil)
-        await model.handleCommand("Блог")
+        await model.handleCommand("Blog")
         #expect(model.clarification == nil)
-        #expect(model.orchestrator.latestTask(for: blog.id)?.instruction == "сделай меню")
-        #expect(model.orchestrator.latestTask(for: ledfit.id) == nil)
+        #expect(model.orchestrator.latestTask(for: blog.id)?.instruction == "make a menu")
+        #expect(model.orchestrator.latestTask(for: lantern.id) == nil)
     }
 
     @Test func sameColorAnswerKeepsClarificationAndCommand() async throws {
-        let blog = Project(name: "Блог", color: .blue, sortIndex: 2)
-        let model = try makeModel(projects: [ledfit, portfolio, blog])
-        await model.handleCommand("Синий, сделай меню")
-        await model.handleCommand("синий")
-        #expect(model.clarification?.intent == .instruct("сделай меню"))
+        let blog = Project(name: "Blog", color: .blue, sortIndex: 2)
+        let model = try makeModel(projects: [lantern, portfolio, blog])
+        await model.handleCommand("Blue, make a menu")
+        await model.handleCommand("blue")
+        #expect(model.clarification?.intent == .instruct("make a menu"))
         #expect(model.orchestrator.tasks.isEmpty)
         model.resolveClarification(with: blog.id)
-        #expect(model.orchestrator.latestTask(for: blog.id)?.instruction == "сделай меню")
+        #expect(model.orchestrator.latestTask(for: blog.id)?.instruction == "make a menu")
     }
 
     @Test func resolveClarificationIgnoresNonCandidate() async throws {
-        let blog = Project(name: "Блог", color: .blue, sortIndex: 2)
-        let model = try makeModel(projects: [ledfit, portfolio, blog])
-        await model.handleCommand("Синий, сделай меню")
+        let blog = Project(name: "Blog", color: .blue, sortIndex: 2)
+        let model = try makeModel(projects: [lantern, portfolio, blog])
+        await model.handleCommand("Blue, make a menu")
         model.resolveClarification(with: portfolio.id)
         #expect(model.clarification != nil)
         #expect(model.orchestrator.tasks.isEmpty)
@@ -190,26 +190,26 @@ struct AppModelTests {
     @Test func silenceNeverCancelsRunningTask() async throws {
         let voice = SpyVoiceSession()
         let model = try makeModel(voice: voice)
-        await model.handleCommand("Синий, удали старые файлы")
-        let id = try #require(model.orchestrator.latestTask(for: ledfit.id)?.id)
+        await model.handleCommand("Blue, delete the old files")
+        let id = try #require(model.orchestrator.latestTask(for: lantern.id)?.id)
         #expect(await waitUntil { model.orchestrator.tasks[id]?.status == .needsApproval })
 
-        await model.handleCommand("Синий, замолчи")
-        await model.handleCommand("Синий, стоп")
+        await model.handleCommand("Blue, be quiet")
+        await model.handleCommand("Blue, stop")
         #expect(voice.stopSpeakingCount == 2)
         #expect(model.orchestrator.tasks[id]?.status == .needsApproval)
-        #expect(model.blobState(ledfit.id) == .needsApproval)
+        #expect(model.blobState(lantern.id) == .needsApproval)
 
         model.orchestrator.respondToApproval(taskId: id, decision: .approve)
         #expect(await waitUntil { model.orchestrator.tasks[id]?.status == .completed })
-        #expect(model.blobState(ledfit.id) == .resultReady)
+        #expect(model.blobState(lantern.id) == .resultReady)
     }
 
     @Test func updatesWhileVoiceIsOffAreToldWhenItStarts() async throws {
         let voice = SpyVoiceSession() // off
         let model = try makeModel(voice: voice)
-        await model.handleCommand("Синий, сделай меню")
-        let id = try #require(model.orchestrator.latestTask(for: ledfit.id)?.id)
+        await model.handleCommand("Blue, make a menu")
+        let id = try #require(model.orchestrator.latestTask(for: lantern.id)?.id)
         #expect(await waitUntil { model.orchestrator.tasks[id]?.status == .completed })
         #expect(voice.said.isEmpty)
         #expect(model.unspokenUpdates.count == 1)
@@ -224,53 +224,53 @@ struct AppModelTests {
 
     @Test func silenceRightAfterStartKeepsTaskRunning() async throws {
         let model = try makeModel()
-        await model.handleCommand("Синий, сделай меню")
-        await model.handleCommand("Синий, замолчи")
-        let task = try #require(model.orchestrator.latestTask(for: ledfit.id))
+        await model.handleCommand("Blue, make a menu")
+        await model.handleCommand("Blue, be quiet")
+        let task = try #require(model.orchestrator.latestTask(for: lantern.id))
         #expect(task.status == .running)
         #expect(await waitUntil { model.orchestrator.tasks[task.id]?.status == .completed })
     }
 
     @Test func explicitCancelStopsTask() async throws {
         let model = try makeModel()
-        await model.handleCommand("Синий, удали старые файлы")
-        await model.handleCommand("Красный, сделай меню")
-        let blueTask = try #require(model.orchestrator.latestTask(for: ledfit.id)?.id)
+        await model.handleCommand("Blue, delete the old files")
+        await model.handleCommand("Red, make a menu")
+        let blueTask = try #require(model.orchestrator.latestTask(for: lantern.id)?.id)
         let redTask = try #require(model.orchestrator.latestTask(for: portfolio.id)?.id)
         #expect(await waitUntil { model.orchestrator.tasks[blueTask]?.status == .needsApproval })
 
-        await model.handleCommand("Синий, останови задачу")
+        await model.handleCommand("Blue, cancel the task")
         #expect(model.orchestrator.tasks[blueTask]?.status == .cancelled)
-        #expect(model.blobState(ledfit.id) == .idle || model.blobState(ledfit.id) == .addressed
-                || model.blobState(ledfit.id) == .acknowledging)
+        #expect(model.blobState(lantern.id) == .idle || model.blobState(lantern.id) == .addressed
+                || model.blobState(lantern.id) == .acknowledging)
         #expect(await waitUntil { model.orchestrator.tasks[redTask]?.status == .completed })
         #expect(model.orchestrator.tasks[blueTask]?.status == .cancelled)
     }
 
     @Test func refineThroughCommand() async throws {
         let model = try makeModel()
-        await model.handleCommand("Синий, удали лишнее")
-        let id = try #require(model.orchestrator.latestTask(for: ledfit.id)?.id)
-        await model.handleCommand("Синий, нет, поменяй боковую панель")
+        await model.handleCommand("Blue, delete the unused files")
+        let id = try #require(model.orchestrator.latestTask(for: lantern.id)?.id)
+        await model.handleCommand("Blue, no, I meant the sidebar")
         #expect(model.orchestrator.tasks.count == 1)
         #expect(model.orchestrator.tasks[id]?.revision == 2)
-        #expect(model.orchestrator.tasks[id]?.transcript.contains { $0.text == "Refinement: поменяй боковую панель" } == true)
+        #expect(model.orchestrator.tasks[id]?.transcript.contains { $0.text == "Refinement: the sidebar" } == true)
     }
 
     @Test func textCommandsWorkWithVoiceUnavailable() async throws {
         let model = try makeModel()
         #expect(model.voice.state == .off)
         #expect(model.voice.unavailableReason != nil)
-        await model.handleCommand("ледфит, сделай меню")
-        #expect(await waitUntil { latestStatus(model, ledfit.id) == .completed })
+        await model.handleCommand("lamp, make a menu")
+        #expect(await waitUntil { latestStatus(model, lantern.id) == .completed })
     }
 
     @Test func addressOnlyShowsAttentionAndSettles() async throws {
         let model = try makeModel()
         model.settleDelay = .milliseconds(20)
-        await model.handleCommand("Синий")
-        #expect(model.blobState(ledfit.id) == .addressed)
+        await model.handleCommand("Blue")
+        #expect(model.blobState(lantern.id) == .addressed)
         #expect(model.orchestrator.tasks.isEmpty)
-        #expect(await waitUntil { model.blobState(ledfit.id) == .idle })
+        #expect(await waitUntil { model.blobState(lantern.id) == .idle })
     }
 }

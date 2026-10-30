@@ -49,7 +49,7 @@ extension ACPAgentAdapterTests {
         let (definition, dir) = try FakeACPAgent.definition()
         let adapter = ACPAgentAdapter(.claude, definition: definition)
         defer { Task { await adapter.shutdown() } }
-        var p = Project(name: "Альфа", color: .blue, rootURL: dir, agentKind: .claude)
+        var p = Project(name: "Alpha", color: .blue, rootURL: dir, agentKind: .claude)
         let h = try OrchestratorHarness(projects: [p], adapters: [adapter])
         h.orchestrator.projectLookup = { _ in p }
 

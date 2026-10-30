@@ -82,7 +82,7 @@ struct ConversationStrip: View {
             Button { model.dismissClarification() } label: { Image(systemName: "xmark.circle.fill") }
                 .buttonStyle(.plain)
                 .foregroundStyle(.white.opacity(0.5))
-                .help("Drop the question")
+                .help("Dismiss the question")
         }
     }
 }

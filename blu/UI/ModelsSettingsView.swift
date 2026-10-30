@@ -8,12 +8,12 @@ struct ModelsSettingsView: View {
         Form {
             Section {
                 ModelPicker(role: .commands, title: "Command parsing")
-                Text("Understands what you said and to whom. Only models that answer by a JSON schema are listed.")
+                Text("Works out what you said and who it's for. Only models that answer by a JSON schema are listed.")
                     .font(.caption).foregroundStyle(.secondary)
             }
             Section {
                 ModelPicker(role: .voice, title: "Voice")
-                Text("Holds the spoken conversation. Only GPT-Live session models are listed. Takes effect the next time the voice connects.")
+                Text("Runs the spoken conversation. Only GPT-Live session models are listed. Takes effect the next time the voice connects.")
                     .font(.caption).foregroundStyle(.secondary)
             }
             Section {
@@ -35,7 +35,7 @@ struct ModelsSettingsView: View {
             if let fetchedAt = catalog.fetchedAt {
                 Text("The list is from \(fetchedAt.formatted(date: .abbreviated, time: .shortened))")
             } else {
-                Text("The list hasn't loaded yet: the built-in models are used")
+                Text("The list hasn't loaded yet, so the built-in models are used")
             }
             if let error = catalog.lastError {
                 Text(error).foregroundStyle(.red)
@@ -70,7 +70,7 @@ private struct ModelPicker: View {
                 Text("\(saved) is not available, \(effective) is used instead.")
                     .font(.caption).foregroundStyle(.orange)
             } else if let shutdown = catalog.info(saved)?.shutdown {
-                Text("\(saved) is old: it is switched off on \(shutdown.formatted(date: .abbreviated, time: .omitted)).")
+                Text("\(saved) is deprecated and will be turned off on \(shutdown.formatted(date: .abbreviated, time: .omitted)).")
                     .font(.caption).foregroundStyle(.orange)
             }
         }
@@ -78,6 +78,6 @@ private struct ModelPicker: View {
 
     private func label(_ model: ModelInfo) -> String {
         guard let shutdown = model.shutdown else { return model.id }
-        return String(localized: "\(model.id) (old, until \(shutdown.formatted(date: .numeric, time: .omitted)))")
+        return String(localized: "\(model.id) (deprecated, until \(shutdown.formatted(date: .numeric, time: .omitted)))")
     }
 }

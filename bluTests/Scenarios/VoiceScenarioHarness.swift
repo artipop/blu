@@ -43,7 +43,7 @@ nonisolated struct Expect: Sendable {
     var conversation: Conversation?
     var runs: Run?
     /// Words the task text must have (case-insensitive substrings); "a|b" is either of them, for the same
-    /// meaning in other words ("меня|мне").
+    /// meaning in other words ("to me|my ").
     var instructionHas: [String] = []
     var instructionLacks: [String] = []
     /// Seen going wrong in a real session and not fixed yet: the step's failures are reported as a known issue.

@@ -1,7 +1,7 @@
 # blu
 
 A native macOS app: projects are living colored blobs, and you address any of them by name or color: "Blue, fix
-the menu", "LEDFIT, show the result". Spec: version 0.1 of 28.10.2026.
+the menu", "Lantern, show the result". Spec: version 0.1 of 28.10.2026.
 
 **Stages 0–3** are done: the skeleton, storage, living blobs above the screen, text and voice addressing (GPT-Live 1)
 by name, color and place on the screen, linked folders and a git worktree per task, a mock agent and the real
@@ -20,7 +20,7 @@ TEST_RUNNER_BLU_LIVE_AGENTS=1 xcodebuild test -scheme blu -destination 'platform
 
 Live tests are off by default: they need installed adapters, a login and the network. `TEST_RUNNER_BLU_LIVE_CLAUDE=1`
 adds the same test for Claude. `TEST_RUNNER_BLU_LIVE_VOICE=1` runs the voice against the real GPT-Live: the
-phrases "Синий, сделай меню" and "Красный, сделай футер", synthesized with `say`, must become tasks of two projects.
+phrases "Blue, make a menu" and "Red, make a footer", synthesized with `say`, must become tasks of two projects.
 The key comes from `OPENAI_API_KEY` or `.env`.
 
 ### Test profiles
@@ -70,18 +70,17 @@ the language you speak, and a task for an agent is written in the language of th
 
 ## How to use
 
-- On first launch five demo projects are created: LEDFIT (blue), Portfolio (red), Bot (green), Blog (yellow),
+- On first launch five demo projects are created: Lantern (blue), Portfolio (red), Bot (green), Blog (yellow),
   Landing (purple).
 - Commands go into the field at the bottom, in any language:
   - `Blue, make a menu` — starts a task for the blue project (mock agent);
   - `Bot, what's up?` — status;
   - `Blue, no, change the sidebar instead` — refines the current task (revision +1, no new task);
   - `Blue, stop the task` — cancels. `Blue, be quiet` does **not** cancel the task;
-  - `LEDFIT, show the result` — expands the blob into the result panel;
+  - `Lantern, show the result` — expands the blob into the result panel;
   - `Landing, delete the old files` — the mock agent asks for permission, to try that path.
   - `Top left, make a menu`, `The one on the right, what's up?`, `Blue on the right, show the result` — by the
-    blob's place on the screen (in Russian the place needs a comma or "тот, что…" after it, so that "верхнее меню
-    поменяй", "change the top menu", stays a command);
+    blob's place on the screen;
 - If a name, color or place fits several projects, the app asks back and never picks one itself. You can answer with
   a place too: "the right one".
 - Commands are parsed by an OpenAI language model (the same key as the voice; the model is set with

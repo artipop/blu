@@ -56,7 +56,7 @@ A `codex app-server` adapter with steering is added separately when refinements 
 
 ### D8. The mock agent is clearly marked
 `MockAgentAdapter` goes through real states (start, progress, permission, result) but never touches files, and all
-its messages start with `[mock]`. The words "удали / delete / remove" in a task trigger a permission request, to try
+its messages start with `[mock]`. The words "delete / remove" in a task (and their Russian counterparts) trigger a permission request, to try
 that path.
 
 ### D9. Task states and blob states are separate
@@ -75,12 +75,11 @@ addressed (`addressed`) is a separate visual pulse, and on a busy blob it doesn'
 ### D11. Addressing
 The order: the exact name or alias (up to 4 words, the longest phrase first) → the color (Russian adjectives in all
 forms, English words) → the context of the previous address (90 seconds). The name beats the color. If several
-projects fit, the system asks back and never picks one itself. Fillers like "эй / слушай / ну" are skipped.
+projects fit, the system asks back and never picks one itself. Fillers like "hey / listen / well" are skipped.
 
 ### D12. Command intents
-"замолчи / стоп / стой" ("be quiet / stop") with nothing after them only silence the voice and never cancel a task.
-A cancel is only explicit: "останови задачу / отмени задачу / отмена" ("stop / cancel the task"). "Нет, … / стой, я
-имел в виду …" ("No, … / wait, I meant …") is a refinement.
+"Be quiet / stop" with nothing after them only silence the voice and never cancel a task. A cancel is only
+explicit: "stop the task / cancel the task / cancel". "No, … / wait, I meant …" is a refinement.
 
 ### D13. The ACP client is copied from savoia and trimmed
 `blu/Agents/ACP/` holds adapted files of `Savoia/ACP/`: `JSONRPCConnection` (JSON-RPC over stdio, a reading thread
@@ -175,7 +174,7 @@ commands and short verified statuses (spec §12).
 ### D22. Interruption, "be quiet" and cancel are separate
 - The user started talking over the model (an input transcript came during playback): the local audio queue is
   flushed at once, the state is `interrupted`. The model is full-duplex and yields by itself.
-- "Замолчи / стоп / тихо" ("be quiet / stop / hush"), with a project name or without, only silence the voice:
+- "Be quiet / stop / hush", with a project name or without, only silence the voice:
   playback is flushed, the tail of the answer is dropped for 1.5 s, and the model gets a "be quiet"
   `session.instructions.append`. It isn't confirmed aloud (`thinking`). Tasks are never touched (D12).
 - Cancelling a task is only "stop the task", as in text.
@@ -259,15 +258,13 @@ separate work. git runs as `/usr/bin/git` with the login shell's environment (D1
 rest.
 
 ### D30. Addressing by the place on the screen
-"Левый верхний, сделай меню" ("top left, make a menu"), "тот, что справа, …" ("the one on the right, …"),
-"средний, …" ("the middle one, …"), "синий справа, …" ("blue on the right, …"), "правый синий: …" ("the right blue
-one: …"). The order in the router: name/alias → place (with a color or without) → color → context (D11).
-- Words: лев-/прав-/верхн-/нижн-/средн-/центральн- in all adjective forms, adverbs (слева, справа, сверху, вверху,
-  снизу, внизу, посередине, в центре), «самый», «крайний», English left/right/top/bottom/middle. Endings are
-  checked in full, so «поправь», «правь», «лев» and «центровка» don't count as a place.
-- A place counts as an address only if it can't be taken for part of the command: a marker before it ("тот/та,
-  что", "который", "пятно", "шар") or punctuation or the end of the phrase after it. «Верхнее меню поменяй» ("change
-  the top menu") and «Синий, справа добавь кнопку» ("Blue, add a button on the right") stay commands.
+"Top left, make a menu", "the one on the right, …", "the middle one, …", "blue on the right, …", "the right blue
+one: …". The order in the router: name/alias → place (with a color or without) → color → context (D11).
+- Words: left/right/top/bottom/middle in every form the language has (adjectives, adverbs, "the most…"); a word
+  only counts in full, so "rightly" or "centering" isn't a place.
+- A place counts as an address only if it can't be taken for part of the command: a marker before it ("the one
+  that", "the blob") or punctuation or the end of the phrase after it. "Change the top menu" and "Blue, add a button
+  on the right" stay commands.
 - Picking: positions are the blobs' centers in points, the y axis down. "Left" is the smallest x, "top" the smallest
   y, "middle" the one closest to the center of all blobs. Axes add up. If the second candidate is less than 50 pt
   behind, the system asks back, as with an ambiguous color. A clarification can be answered with a place too
@@ -294,9 +291,9 @@ creates the project at once and puts its blob on the screen. First the form, the
 - The main window still creates a project through the form, as before.
 
 ### D32. A language model parses the commands, not rules
-The rules (D11, phrase parsing in D12 and D30) couldn't cope with live speech: grammatical cases («логарифму», "to
-logarithm"), slips of the tongue, recognition debris («Логарифмы. Эй Не справ Слушай…»), answers to the agent's
-questions («первое», "the first one"). Now an LLM parses every utterance, typed or spoken. The code checks the
+The rules (D11, phrase parsing in D12 and D30) couldn't cope with live speech: grammatical cases of a
+project's name, slips of the tongue, recognition debris ("Pebbles. Hey Can't han Listen…"), answers to the agent's
+questions ("the first one"). Now an LLM parses every utterance, typed or spoken. The code checks the
 answer and carries it out. There's no fallback on rules: without a key or network the command doesn't run, and the
 app says why.
 - Layers, so the model is easy to replace:
@@ -326,7 +323,7 @@ app says why.
 - The voice hands over only the last utterance: the transcript fragments back to a pause longer than 2 s; earlier
   ones are dropped. Otherwise everything said since the previous handover got into the command.
 - If the agent finished with a question, the voice model gets the whole question, and the parsing model turns the
-  answer («первое», "the first one") into a task the agent understands, for the same project.
+  answer ("the first one") into a task the agent understands, for the same project.
 - Voice and parsing logs are at the `notice` level and are kept: `log show --last 1h --predicate 'subsystem ==
   "org.deffun.blu"'`.
 
@@ -354,8 +351,8 @@ conversation. The live test `LiveCommandParsingTests` checks both cases.
 A task has a `conversationId`. Tasks with one id are one conversation: one ACP session and one worktree, the tasks
 take turns. A project can have any number of conversations.
 - **Where a command goes** is decided by the parsing model. The `conversation` field has three kinds: `continue`,
-  the current (latest) conversation; `new`, a new one; `c1`, `c2`…, back to an older conversation («по версии —
-  давай первое», "about the version, the first one"; «отмени README», "cancel the README"). The model sees the
+  the current (latest) conversation; `new`, a new one; `c1`, `c2`…, back to an older conversation ("about the
+  version, the first one"; "cancel the README"). The model sees the
   project's list of conversations: the topic (the first task), the status, whether it is running now, the agent's
   question. The same field addresses a cancel, a refinement and a status. Answers are steadier with
   `temperature: 0`.
@@ -422,8 +419,8 @@ of 11 against 3/4/3 for the previous Russian prompt.
   standard text the edit was made from is kept too. The standard files live in the signed bundle and update with
   the app; at launch a changed standard text is merged into the edit with a three-way merge (`git merge-file`); on a
   conflict the edit stays as it was, marked "needs a look".
-- **Settings ▸ Prompts**: the editor, "Edited", a comparison with the standard one, "Reset", "Keep mine" / "Take the
-  standard one". The prompt is read on every use: an edit (a synced one too) applies at once, the voice prompt on the
+- **Settings ▸ Prompts**: the editor, "Edited", a comparison with the default, "Reset to default", "Keep mine" / "Use
+  the default". The prompt is read on every use: an edit (a synced one too) applies at once, the voice prompt on the
   next connect.
 - **Development and evals**: `BLU_PROMPTS_DIR` (or `defaults write org.deffun.blu promptsDirectory …`) replaces the
   standard texts with a folder on disk, without a rebuild.
@@ -455,7 +452,7 @@ where the words swap places.
   context (`pending_command`) and the agent-facing wording ("Refinement: …" appended to a queued task, "Linked project
   folders: …" for agents without `additionalDirectories`) are English and never localized.
 - **Blobs named after their color** stay temporary in any language: `hasTemporaryName` checks the color's name in
-  every localization, so "Зелёный 2" made under a Russian UI still takes the folder's name under an English one.
+  every localization, so a Russian "Green 2" made under a Russian UI still takes the folder's name under an English one.
 - **Tests** run with `-testLanguage en` (`scripts/test.sh`) and check the app's words in English. The voice scenarios
   set the voice language of the person who spoke (`VoiceScenario.language`, Russian for the real sessions). A small
   synthetic English scenario (`english-basics`) checks the rules and the context outside Russian; the cassettes were
@@ -575,3 +572,18 @@ now gives `shutdown_date`, and `gpt-4.1-mini` has one (2027-01-14): it is old.
   not speech), the mock agent's approval trigger words (a demo agent, not the app's understanding). The tests'
   `RuleCommandParser` stays a stand-in for the model in offline `AppModel` tests.
 
+
+## 2026-10-30
+
+### D43. No Russian outside the localization; made-up projects everywhere
+D39 made English the source language; this finishes it. Russian is left only where it is the subject:
+- the catalogs (`Localizable.xcstrings`, `InfoPlist.xcstrings`) and `LocalizationTests`, which check them;
+- the voice scenarios from the real Russian sessions (each with an English twin) and their cassettes and eval
+  results: they check that Russian speech is understood;
+- one transliteration case in the branch-name test (`GitWorktrees.slug`) and the mock agent's Russian approval words,
+  because a Russian speaker's tasks reach them as said.
+
+Everything else is English: the tests' phrases, the fake and scripted agents' answers, the doc examples. The tests'
+offline rule parser (`RuleCommandParser` and its lexicons) understands only English now. `TextNormalizer` drops all
+diacritics instead of folding one Russian letter. The user's real projects don't appear in the repository: tests,
+docs, the demo projects and the UI hint use the made-up `Pebble` and `Lantern` (as the scenarios do since D42).

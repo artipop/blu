@@ -56,7 +56,7 @@ Worth doing before the list above or along with it:
 Goes into items 4–5 of the list above:
 
 - **Stage 4, artifacts** (§10). A WKWebView preview with a configurable dev server command, an image viewer, a diff
-  with the list of files and a summary. The "LEDFIT, show the result" scenario.
+  with the list of files and a summary. The "Lantern, show the result" scenario.
 - **Stage 5, terminal** (§4). libghostty instead of the system Terminal.
 
 Can wait: the first-launch screen (§4): picking the agent, signing in, the first folder. The project editor and the

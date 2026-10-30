@@ -21,8 +21,8 @@ nonisolated enum RouteResult: Sendable, Equatable {
 nonisolated struct ProjectRouter: Sendable {
     /// How long the previous addressee stays implicit.
     var contextWindow: TimeInterval = 90
-    /// Words that may precede the addressee ("эй, синий").
-    var fillerWords: Set<String> = ["эй", "hey", "ok", "окей", "слушай", "так", "ну"]
+    /// Words that may precede the addressee ("hey, blue").
+    var fillerWords: Set<String> = ["hey", "ok", "okay", "listen", "so", "well"]
     /// Longest multi-word name/alias considered.
     var maxNameWords = 4
 
@@ -30,7 +30,7 @@ nonisolated struct ProjectRouter: Sendable {
         self.contextWindow = contextWindow
     }
 
-    /// `positions` are blob centers on screen (points, y down), for "левый верхний, …" (D30).
+    /// `positions` are blob centers on screen (points, y down), for "top left, …" (D30).
     func route(_ text: String, projects: [Project], context: AddressContext? = nil,
                positions: [UUID: CGPoint] = [:], now: Date = Date()) -> RouteResult {
         let rawWords = TextNormalizer.words(text)
@@ -60,7 +60,7 @@ nonisolated struct ProjectRouter: Sendable {
             }
         }
 
-        // 2. Position on screen, possibly with a color: "левый верхний", "тот, что справа", "синий справа".
+        // 2. Position on screen, possibly with a color: "top left", "the one on the right", "blue on the right".
         if let address = PositionLexicon.parseAddress(words) {
             let pool = projects.filter { address.color == nil || $0.color == address.color }
             let placed = positions.filter { id, _ in pool.contains { $0.id == id } }

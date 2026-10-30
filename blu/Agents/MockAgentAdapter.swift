@@ -83,7 +83,7 @@ actor MockAgentAdapter: AgentAdapter {
         guard turns[turnId] != nil else { throw AgentError.unknownTurn(turnId) }
         turns[turnId]?.refinements.append(instruction)
         emit(turnId, .steered(revision: revision))
-        emit(turnId, .progress(String(localized: "[mock] took the refinement into account (revision \(revision)): \(instruction)")))
+        emit(turnId, .progress(String(localized: "[mock] got the refinement (revision \(revision)): \(instruction)")))
     }
 
     func interrupt(turnId: String) async {
