@@ -96,7 +96,7 @@ baseline (`--accept`) with the change. Details in `evals/README.md` (D41).
 - **Understanding text is the model's job, never character tricks.** Anything that needs to understand what a
   person or an agent said — is it a question, an answer, a refinement, which project, a word in another case or
   language — is decided by a model: the raw text goes to the parser or the voice as JSON data, a general rule goes
-  into `commands.md` / `voice.md`. No `contains("?")`, no ending or declension parsing, no keyword or stop-word lists,
+  into `commands.md` / `voice.md` / `conversation.md`. No `contains("?")`, no ending or declension parsing, no keyword or stop-word lists,
   no regexes over utterances or agent answers. Code does only mechanical things: trim, compare identical strings,
   cut to a length. Found an existing heuristic: replace it this way and check with the scenarios and the eval.
 - **Model choice by evals, not by habit (D40).** Models come from the providers' lists (`ModelCatalog`), the user
@@ -165,5 +165,8 @@ Key facts:
 
 Stages 0–3 are done: storage, floating blobs, text and voice addressing (GPT-Live), project folders and worktrees,
 parallel conversations, Codex and Claude over ACP, MCP per project, approval rules, voice scenarios with test
-profiles, editable prompts. Next: localization (English by default), the model list from providers, evals,
-other voice providers — see `docs/ROADMAP.md`.
+profiles and test plans, editable prompts, localization (English by default, D39), the model list from providers
+(D40), evals (D41), separate dev and release apps (D44). Being tried: the conversation choice by a decision model
+(D46, a toggle, off by default). Next: other voice providers — see `docs/ROADMAP.md`.
+
+Branches: `main` (the initial commit) and `dev`, the working branch everything goes into.

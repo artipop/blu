@@ -35,6 +35,7 @@ The key comes from `OPENAI_API_KEY` or `.env`.
 | `record` | like `parser`, and the model's answers rewrite the cassettes `bluTests/Scenarios/Cassettes/*.json` |
 | `claude` | scenarios marked `realAgent` with the real Claude over ACP in a throwaway git repository |
 | `live` | everything live at once: parser, voice, agents |
+| `eval` | the voice scenarios many times on models × prompt versions, with a report in `evals/runs/` ([evals/README.md](evals/README.md)) |
 
 Each profile is also a test plan in `TestPlans/`: in Xcode pick it in Product ▸ Test Plan and press ⌘U. Tests run
 with an English UI (set in the plans) and check the app's own words in English, whatever the system language.
@@ -133,25 +134,29 @@ Without a key or network the voice shows the reason, and text commands work as b
 5. From there on it is like the mock agent: "Blue, fix the README". The progress, permission requests ("Allow" /
    "Deny") and the outcome are in the result panel. Changed files become artifacts.
 
-Every project gets its own agent session, so tasks in different projects run in parallel, and the project's next task
-continues the same conversation (not with worktrees: every task has its own folder and a new session). Refinements
-mid-turn are not passed over ACP: they wait in the queue (D7). If the agent answers that a sign-in is needed, the
+A project keeps several conversations with its agent (one ACP session each, D33, D34). The parser decides whether a
+phrase continues a conversation, returns to an older one or starts a new one ("separately: …"). With worktrees on, a
+conversation has its own worktree and conversations run in parallel; in a plain folder the project runs one task at
+a time. Experimental: a decision model can choose the conversation instead and ask when two are equally likely
+(Settings ▸ Models, D46). Refinements mid-turn are not passed over ACP: they wait in the queue (D7). If the agent answers that a sign-in is needed, the
 result panel shows a "Sign in in Terminal" button.
 
 ## Architecture
 
 ```
-Text / voice (GPT-Live) → ProjectRouter → CommandInterpreter → TaskOrchestrator → AgentAdapter (mock | ACP)
-                                                        │                        │
-                                                   AppModel ← task events ───────┘
-                                                        │
-                                       BlobStateMachine → blobs (Metal shader)
+Text / voice (GPT-Live) → AppModel → CommandParser (OpenAI, the rules in blu/Prompts) → TaskOrchestrator → AgentAdapter (mock | ACP)
+                              │                                                                      │
+                              └──────────────────────────── task events ←───────────────────────────┘
+                              │
+                     BlobStateMachine → blobs (Metal shader)
 ```
 
 | Folder | What's inside |
 |---|---|
 | `blu/Models` | `Project`, `AgentTask`, `Artifact`, `BlobColor`, states and `BlobStateMachine` |
-| `blu/Routing` | `ProjectRouter` (name → alias → color → context), `ColorLexicon`, `CommandInterpreter` |
+| `blu/Commands` | command parsing by a language model (`ModelCommandParser`, `CommandPrompt`, OpenAI Responses), the conversation choice by a decision model (D46), the model catalog (D40) |
+| `blu/Prompts` | the rules the models get: `commands.md`, `voice.md`, `conversation.md`; your edits in the database (D38) |
+| `blu/App` | `AppModel` (projects, blob states, commands, the voice delegate), app entry, `AppIdentity` |
 | `blu/Orchestration` | `TaskOrchestrator`: a queue per project, steering or a queue of refinements, cancel, permissions, restore |
 | `blu/Agents` | the `AgentAdapter` protocol, `AgentRegistry`, `MockAgentAdapter`, `ACPAgentAdapter` (Codex/Claude), `AgentLogin` |
 | `blu/Agents/ACP` | the ACP client from savoia: JSON-RPC over stdio, protocol types, launching the agent process |
@@ -159,7 +164,7 @@ Text / voice (GPT-Live) → ProjectRouter → CommandInterpreter → TaskOrchest
 | `blu/Voice` | `GPTLiveVoiceSession` (WebSocket, delegations, interruption, reconnecting), the GPT-Live protocol, audio with echo cancellation, the key in the Keychain, the prompt, "oop-oop" |
 | `blu/Floating` | floating blob windows, the result panel next to a blob, the command bar, the hotkey |
 | `blu/UI`, `blu/Shaders` | the blob space, one shader for the whole canvas, the result panel, the project editor |
-| `bluTests` | tests of routing, intents, states, storage, the orchestrator; the ACP adapter against a fake agent in Python; live tests (off by default) |
+| `bluTests` | unit tests (parsing, states, storage, the orchestrator), the ACP adapter against a fake agent in Python, voice scenarios with cassettes, evals, live tests (off by default) |
 
 Data lives in `~/Library/Application Support/blu/blobs.sqlite`; the Debug build is a separate app, "blu dev", with
 `blu.dev/` and its own Keychain items, and `scripts/install.sh` puts the Release build into /Applications (D44). Audio is never saved. CloudKit sync (the `projects` table) turns on only if the app is

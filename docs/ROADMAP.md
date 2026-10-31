@@ -40,6 +40,13 @@ The user's list as of 2026-10-29. The order is not final; the decisions on each 
    the UI, and the voice and command language is a setting of its own. Next: more English scenarios from real
    sessions; a language hint for speech recognition once GPT-Live (or another provider) has one.
 
+12. **Conversation choice by a decision model (being tried).** D46: OpenAI Decisions picks the conversation with
+   probabilities instead of the parser's word, and a close call becomes a question. Behind a toggle in
+   Settings ▸ Models, off by default. On the scenarios the current parser makes no conversation mistakes, so the
+   gain is only seen with weaker parsers. Next: use it on real tasks and look at the `conversation differs` lines
+   of the `commands` log; turn the disagreements into scenarios from real sessions; then decide the default. If it
+   becomes the default, consider taking the conversation out of the parser's prompt and schema altogether.
+
 ## From the spec, not done yet
 
 Worth doing before the list above or along with it:

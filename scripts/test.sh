@@ -58,9 +58,13 @@ for name in BLU_COMMAND_MODEL BLU_VOICE_MODEL BLU_DECISIONS_MODEL; do
   if [[ -n "${(P)name:-}" ]]; then envs+=("TEST_RUNNER_$name=${(P)name}"); fi
 done
 
-# The OpenAI key for live profiles: OPENAI_API_KEY, else API_KEY / OPENAI_API_KEY from .env.
-if [[ "$profile" != fast && "$profile" != scenarios && -z "${OPENAI_API_KEY:-}" && -f .env ]]; then
-  key="$(grep -E '^(OPENAI_API_KEY|API_KEY)=' .env | head -1 | cut -d= -f2- | tr -d "\"' ")"
+# The OpenAI key for live profiles: OPENAI_API_KEY, else API_KEY / OPENAI_API_KEY from .env. The test runner sees
+# only TEST_RUNNER_ variables, so the key goes through as one either way.
+if [[ "$profile" != fast && "$profile" != scenarios ]]; then
+  key="${OPENAI_API_KEY:-}"
+  if [[ -z "$key" && -f .env ]]; then
+    key="$(grep -E '^(OPENAI_API_KEY|API_KEY)=' .env | head -1 | cut -d= -f2- | tr -d "\"' ")"
+  fi
   [[ -n "$key" ]] && envs+=(TEST_RUNNER_OPENAI_API_KEY="$key")
 fi
 
