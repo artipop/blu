@@ -16,11 +16,15 @@ nonisolated struct OpenAIModelProvider: ModelProvider {
     static let fallbackCommandModel = "gpt-6.1-terra"
     static let preferredVoiceModels = ["gpt-live-1"]
     static let fallbackVoiceModel = "gpt-live-1"
+    /// The models the Decisions API serves: the list has no capabilities, and OpenAI documents them by name (D46).
+    static let decisionModels = ["gpt-6-luna"]
+    static let fallbackDecisionModel = "gpt-6-luna"
 
     func preferred(_ capability: ModelCapability) -> [String] {
         switch capability {
         case .structuredOutput: Self.preferredCommandModels
         case .liveVoice: Self.preferredVoiceModels
+        case .decisions: Self.decisionModels
         }
     }
 
@@ -28,6 +32,7 @@ nonisolated struct OpenAIModelProvider: ModelProvider {
         switch capability {
         case .structuredOutput: Self.fallbackCommandModel
         case .liveVoice: Self.fallbackVoiceModel
+        case .decisions: Self.fallbackDecisionModel
         }
     }
 
@@ -49,6 +54,8 @@ nonisolated struct OpenAIModelProvider: ModelProvider {
             return family && !beforeSchemas && !special.contains { id.contains($0) }
         case .liveVoice:
             return id.hasPrefix("gpt-live") && !["transcribe", "translate"].contains { id.contains($0) }
+        case .decisions:
+            return decisionModels.contains(id) || ModelCatalog.alias(of: id).map(decisionModels.contains) == true
         }
     }
 

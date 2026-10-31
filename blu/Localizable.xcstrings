@@ -3979,6 +3979,96 @@
           }
         }
       }
+    },
+    "Conversation choice" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выбор разговора"
+          }
+        }
+      }
+    },
+    "How a decision model picks the agent conversation a phrase goes to, when that is turned on in Settings ▸ Models. Takes effect from the next phrase." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Как модель решений выбирает разговор с агентом для фразы, если это включено в Настройках ▸ Модели. Действует со следующей фразы."
+          }
+        }
+      }
+    },
+    "“%@”" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«%@»"
+          }
+        }
+      }
+    },
+    "a new conversation" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "новый разговор"
+          }
+        }
+      }
+    },
+    "Is it about %@?" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Это про %@?"
+          }
+        }
+      }
+    },
+    "Decision model" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Модель решений"
+          }
+        }
+      }
+    },
+    "Ask when closer than" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Переспрашивать, если ближе"
+          }
+        }
+      }
+    },
+    "Choose the conversation with a decision model" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выбирать разговор моделью решений"
+          }
+        }
+      }
+    },
+    "Which agent conversation a phrase continues, or whether it starts a new one. Off: the command parser decides. On: a decision model does, giving each conversation a probability; when the two likeliest are closer than the threshold, blu asks you. Experimental: needs the OpenAI Decisions API for your key." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Какой разговор с агентом продолжает фраза или она начинает новый. Выключено — решает разборщик команд. Включено — модель решений: она даёт каждому разговору вероятность, и если два самых вероятных ближе порога, blu переспросит. Эксперимент: нужен доступ ключа к OpenAI Decisions API."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

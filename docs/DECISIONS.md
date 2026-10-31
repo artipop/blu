@@ -645,3 +645,41 @@ Release keeps `org.deffun.blu` and `Application Support/blu`. `scripts/install.s
   maps a profile to its plan (`-testPlan`), narrows with `-only-testing` (`scenarios` is `Fast` narrowed) and passes
   per-run options as `TEST_RUNNER_*`, which merge with the plan's environment.
 
+
+### D46. Conversation choice by a decision model (experiment, off by default)
+
+- **Why.** The parser names the conversation in one word (`continue` / `new` / `cN`) with no sign of doubt, so a
+  close call silently goes to the wrong conversation (and a new job waits in another one's queue).
+- **What.** `DecidingCommandParser` wraps the parser: the conversation becomes a choice question to a
+  `DecisionModel` (OpenAI Decisions API, `POST /v1/decisions`, `gpt-6-luna`): the options are the project's
+  conversations — first and latest task, status, running, the agent's last answer, what it asks permission for, as
+  JSON — plus a new one; the input is the utterance, the addressee, the intent and the recent lines (the API takes
+  only user messages). The rules are a third prompt, `conversation.md` (D38), editable like the others. Probabilities
+  are renormalized over the addressed project; a status question or a cancellation never goes to a new conversation;
+  a project without conversations gets a new one without a request. A margin between the two likeliest below
+  `conversationAskMargin` makes the app ask ("Is it about “A” or a new conversation?"); the next utterance is first
+  checked against that question (the same model, the options plus `other`) and runs the waiting command.
+- **Modes** (`conversationChooser`, Settings ▸ Models): `parser` (default, as before), `afterParse` (the decision for
+  the parser's project, a second call after the parse), `concurrent` (both calls at once; the decision chooses over
+  every project's conversations, the parser's project picks which count). The decision model is a model role of its
+  own (`ModelRole.decisions`); OpenAI's list says nothing about it, so the provider lists the documented models.
+- **Measured** (`scripts/test.sh eval --choosers parser,afterParse,concurrent --ask-margin 0`, 30.10.2026):
+  - gpt-6.1-terra, 10 runs: the conversation is right 200/200 in every mode — the current parser makes no
+    conversation mistakes on these scenarios (the known «а пока …» case included). Wall-clock parse p50: 1964 ms
+    (parser), 2196 ms (afterParse, +230 ms), 1945 ms (concurrent). The decision costs about $0.0001 per call
+    (~700 input tokens at $0.10/M, output free) against ~$0.0006 for a parse.
+  - weaker parsers, 5 runs: gpt-5.4-nano 92–95% → 100% right conversations, step pass 85% → 95% (afterParse) / 93%
+    (concurrent); gpt-5.4-mini 93–96% → 100%, step pass 92% → 99% / 97%. The decision model was wrong on none of
+    ~400 steps it chose for.
+  - The ask threshold: the decision's leader was never wrong, so a question only costs. With afterParse the lowest
+    margin seen is 0.36: 0.3 asks nowhere. With concurrent margins drop to 0.2 (the choice is among all projects):
+    0.3 asks on 5–8% of the steps, all needlessly; 0.1 asks nowhere. The parser's own mistakes were not close calls
+    for the decision model (asked 0 of them under 0.5): asking does not catch them, the decision simply gets them right.
+- **Either/or, a toggle.** It is one or the other, not a safety net: with the toggle on (Settings ▸ Models, "Choose
+  the conversation with a decision model" = `concurrent`, the ask margin 0.1 by default) the decision model's choice
+  replaces the parser's; the parser's word is kept only for the log and evals. `afterParse` stays for evals. Every
+  decision is logged (`commands`: `conversation[ differs]: parser …, decision c1=0.80 new=0.20[ → ask]`), so real
+  sessions show where the two would have parted: `log show --predicate 'subsystem BEGINSWITH "org.deffun.blu" AND
+  category == "commands"' --info | grep "conversation differs"`.
+- **Not decided yet.** Whether to switch the default — Artem decides after trying it on real tasks. The scenarios have few conversation choices
+  (about ten steps per run) and none that the current parser gets wrong; the gain shows only with weaker parsers.

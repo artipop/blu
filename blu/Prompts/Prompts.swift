@@ -11,6 +11,8 @@ nonisolated let promptLog = Logger(subsystem: AppIdentity.logSubsystem, category
 nonisolated enum PromptKind: String, CaseIterable, Identifiable, Sendable {
     case commands
     case voice
+    /// The rules of the conversation choice by a decision model (D46).
+    case conversation
 
     var id: String { rawValue }
 
@@ -18,6 +20,7 @@ nonisolated enum PromptKind: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .commands: String(localized: "Command parsing")
         case .voice: String(localized: "Voice")
+        case .conversation: String(localized: "Conversation choice")
         }
     }
 
@@ -25,6 +28,7 @@ nonisolated enum PromptKind: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .commands: String(localized: "How a phrase becomes a command: who it's for, what to do, which conversation it goes to and what the agent is told. Takes effect from the next phrase.")
         case .voice: String(localized: "How the voice dispatcher talks and what it does with the app's events. Takes effect the next time the voice connects.")
+        case .conversation: String(localized: "How a decision model picks the agent conversation a phrase goes to, when that is turned on in Settings ▸ Models. Takes effect from the next phrase.")
         }
     }
 
@@ -33,6 +37,7 @@ nonisolated enum PromptKind: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .commands: UUID(uuidString: "6F1C2A10-0000-4000-8000-00000000C0DE")!
         case .voice: UUID(uuidString: "6F1C2A10-0000-4000-8000-0000000005EC")!
+        case .conversation: UUID(uuidString: "6F1C2A10-0000-4000-8000-00000000C0A7")!
         }
     }
 

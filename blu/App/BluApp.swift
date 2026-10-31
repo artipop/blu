@@ -28,7 +28,14 @@ struct BluApp: App {
             }
         }
         let prompts = PromptLibrary()
-        let parser = ModelCommandParser(model: commandModel, rules: { prompts.rules(.commands) })
+        let decisionModel = SelectedDecisionModel(secrets: secrets) {
+            await MainActor.run { catalog.resolved(.decisions) ?? OpenAIModelProvider.fallbackDecisionModel }
+        }
+        // The conversation is the parser's unless a decision model is turned on for it (D46, Settings ▸ Models).
+        let parser = DecidingCommandParser(
+            parser: ModelCommandParser(model: commandModel, rules: { prompts.rules(.commands) }),
+            model: decisionModel, rules: { prompts.rules(.conversation) },
+            settings: { ConversationChoiceSettings.current() })
         let model = AppModel.live(voice: voice, parser: parser, prompts: prompts)
         let controls = VoiceControls(voice: voice)
         _model = State(initialValue: model)

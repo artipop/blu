@@ -37,6 +37,12 @@ nonisolated struct ParsedCommand: Sendable, Equatable {
     var question: String?
     /// Which agent conversation of the project: the latest, a new one, or an older one to return to (D33, D34).
     var conversation: ConversationTarget
+    /// How the conversation was chosen by a decision model, when one was asked (D46).
+    var decision: ConversationDecision?
+    /// The conversation is a close call between these: ask the user before doing anything (D46).
+    var conversationOptions: [ConversationTarget] = []
+    /// The utterance answers the app's question which conversation was meant: `conversation` is the answer.
+    var answersConversationQuestion = false
 
     init(_ intent: CommandIntent, projectIds: [UUID] = [], question: String? = nil,
          conversation: ConversationTarget = .latest) {
@@ -77,6 +83,20 @@ nonisolated struct CommandScene: Sendable, Equatable {
         var running: Bool
         /// The agent's last answer in this conversation when its last task finished.
         var agentAnswer: String?
+        /// The latest task's text, when there is more than one task (the title is the first one).
+        var lastTask: String?
+        /// What the agent asks permission for right now.
+        var waitingFor: String?
+    }
+
+    /// The app asked which conversation of a project was meant and holds the command (D46).
+    nonisolated struct ConversationQuestion: Sendable, Equatable {
+        var projectId: UUID
+        var options: [ConversationTarget]
+        /// What the app asked, as the user heard it.
+        var asked: String
+        /// The waiting command, as data (English).
+        var command: String
     }
 
     var blobs: [Blob]
@@ -88,6 +108,7 @@ nonisolated struct CommandScene: Sendable, Equatable {
     var recent: [Line]
     /// The voice and command language (BCP 47, D39), for questions when the utterance doesn't show it.
     var userLanguage: String = VoiceLanguage.current()
+    var conversationQuestion: ConversationQuestion?
 
     nonisolated struct Line: Sendable, Equatable {
         /// "user", "app", or the project's name.
@@ -100,7 +121,7 @@ nonisolated struct CommandScene: Sendable, Equatable {
             && a.lastAddressed?.secondsAgo == b.lastAddressed?.secondsAgo
             && a.clarification?.candidates == b.clarification?.candidates
             && a.clarification?.command == b.clarification?.command && a.recent == b.recent
-            && a.userLanguage == b.userLanguage
+            && a.userLanguage == b.userLanguage && a.conversationQuestion == b.conversationQuestion
     }
 }
 

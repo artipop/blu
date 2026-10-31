@@ -16,6 +16,7 @@ struct ModelsSettingsView: View {
                 Text("Runs the spoken conversation. Only GPT-Live session models are listed. Takes effect the next time the voice connects.")
                     .font(.caption).foregroundStyle(.secondary)
             }
+            ConversationChoiceSection()
             Section {
                 HStack {
                     status
@@ -43,6 +44,33 @@ struct ModelsSettingsView: View {
         }
         .font(.caption)
         .foregroundStyle(.secondary)
+    }
+}
+
+/// Which agent conversation a phrase goes to: the parser's word, or a decision model with probabilities (D46).
+/// On is `concurrent`, the mode the evals favor (no added latency); `afterParse` stays for evals.
+private struct ConversationChoiceSection: View {
+    @AppStorage(ConversationChoiceSettings.modeKey) private var mode = ConversationChooserMode.parser.rawValue
+    @AppStorage(ConversationChoiceSettings.askMarginKey) private var askMargin = ConversationChoiceSettings.defaultAskMargin
+
+    var body: some View {
+        Section {
+            Toggle("Choose the conversation with a decision model", isOn: Binding(
+                get: { mode != ConversationChooserMode.parser.rawValue },
+                set: { mode = ($0 ? ConversationChooserMode.concurrent : .parser).rawValue }))
+            if mode != ConversationChooserMode.parser.rawValue {
+                ModelPicker(role: .decisions, title: "Decision model")
+                LabeledContent("Ask when closer than") {
+                    HStack {
+                        Slider(value: $askMargin, in: 0...0.8, step: 0.05)
+                        Text(askMargin, format: .percent.precision(.fractionLength(0))).monospacedDigit()
+                            .frame(width: 44, alignment: .trailing)
+                    }
+                }
+            }
+            Text("Which agent conversation a phrase continues, or whether it starts a new one. Off: the command parser decides. On: a decision model does, giving each conversation a probability; when the two likeliest are closer than the threshold, blu asks you. Experimental: needs the OpenAI Decisions API for your key.")
+                .font(.caption).foregroundStyle(.secondary)
+        }
     }
 }
 

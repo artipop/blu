@@ -1,6 +1,6 @@
 {
   "asOf": "2026-10-30",
-  "note": "USD per 1M text tokens, standard tier. Not from OpenAI's own page (it answered 403): older ones from memory, gpt-5.4/5.5 from third-party tables (morphllm.com, June 2026), gpt-6.1-terra from LiteLLM/Eden AI (October 2026). Check https://developers.openai.com/api/docs/pricing and fix. A model missing here gets no cost in the report; a dated snapshot matches by prefix.",
+  "note": "USD per 1M text tokens, standard tier. Not from OpenAI's own page (it answered 403): older ones from memory, gpt-5.4/5.5 from third-party tables (morphllm.com, June 2026), gpt-6.1-terra from LiteLLM/Eden AI (October 2026). Check https://developers.openai.com/api/docs/pricing and fix. A model missing here gets no cost in the report; a dated snapshot matches by prefix. gpt-6-luna (Decisions API) from https://developers.openai.com/api/docs/guides/decisions (October 2026): $0.10 input, output not charged; the cache-hit discount is not stated there, so cached input counts at the full price.",
   "models": {
     "gpt-4.1": {
       "input": 2.0,
@@ -51,6 +51,11 @@
       "input": 1.0,
       "cachedInput": 0.05,
       "output": 5.0
+    },
+    "gpt-6-luna": {
+      "input": 0.1,
+      "cachedInput": 0.1,
+      "output": 0.0
     }
   }
 }

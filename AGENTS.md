@@ -123,8 +123,8 @@ baseline (`--accept`) with the change. Details in `evals/README.md` (D41).
 | path | what |
 |---|---|
 | `blu/App` | `AppModel` (projects, blob states, command handling, voice delegate), app entry and settings |
-| `blu/Commands` | LLM command parsing: `CommandPrompt` (rules + JSON situation + JSON schema), `ModelCommandParser`, `OpenAIResponsesModel` (request parameters learned from the API's errors, `OpenAISampling`); `ModelCatalog` + `ModelProvider` (model lists, cached in `models.json`) |
-| `blu/Prompts` | built-in prompt rules `commands.md`, `voice.md` (English); `PromptLibrary` — the user's versions in the DB, three-way merge on updates |
+| `blu/Commands` | LLM command parsing: `CommandPrompt` (rules + JSON situation + JSON schema), `ModelCommandParser`, `OpenAIResponsesModel` (request parameters learned from the API's errors, `OpenAISampling`); `DecisionModel` / `OpenAIDecisionsModel` and `DecidingCommandParser` (conversation choice by probabilities, D46); `ModelCatalog` + `ModelProvider` (model lists, cached in `models.json`) |
+| `blu/Prompts` | built-in prompt rules `commands.md`, `voice.md`, `conversation.md` (English); `PromptLibrary` — the user's versions in the DB, three-way merge on updates |
 | `blu/Orchestration` | `TaskOrchestrator` (one for the app): per project — conversations (each an agent session, optionally a git worktree) and queues; `GitWorktrees` |
 | `blu/Agents` | `AgentAdapter`, `ACPAgentAdapter` (Claude/Codex over ACP), `MockAgentAdapter`, approvals mapping |
 | `blu/Agents/ACP` | ACP client (adapted from Savoia, `../six`): JSON-RPC over stdio, protocol types, process launch |
@@ -139,9 +139,12 @@ Key facts:
   project run in parallel only when its main folder is a git repository with "worktree per task" on; otherwise one
   task per project at a time.
 - **The parser picks the project and the conversation** (`continue` / `new` / an older `cN`) and rewrites the
-  utterance into a clean task for the agent.
-- **Prompts (D38):** exactly two rule texts reach models — `commands.md` and `voice.md`, in English; models answer in
-  the user's language. Context and mid-session messages are JSON data (`CommandPrompt.contextJSON`, `VoiceEvent`);
+  utterance into a clean task for the agent. Experimental (D46, off by default): a decision model (OpenAI
+  Decisions) picks the conversation instead, with probabilities, and a close call becomes a question to the user
+  (`DecidingCommandParser`, Settings ▸ Models).
+- **Prompts (D38):** only the rule texts reach models — `commands.md`, `voice.md` and, for the decision model,
+  `conversation.md` (D46) — in English; models answer in the user's language. Context and mid-session messages are
+  JSON data (`CommandPrompt.contextJSON`, `VoiceEvent`, `ConversationChoiceQuestion`);
   no natural-language instructions to a model live in code. User edits live in the `prompts` table (synced);
   `BLU_PROMPTS_DIR` points the built-in texts at a folder on disk for development and evals.
 - **MCP per project (D35):** `ProjectSettings.mcpServers` go to the agent in `session/new`/`session/load`; secret

@@ -166,22 +166,48 @@ nonisolated final class CassetteModel: LanguageModel, @unchecked Sendable {
     }
 }
 
-/// Remembers the last parse so a step can be checked against it.
+/// Remembers the last parse so a step can be checked against it, and how long it took from end to end (calls that
+/// run at once count once).
 nonisolated final class RecordingParser: CommandParser, @unchecked Sendable {
     private let base: any CommandParser
     private let lock = NSLock()
     private var parsed: ParsedCommand?
+    private var milliseconds: Double?
 
     init(_ base: any CommandParser) { self.base = base }
 
     var last: ParsedCommand? { lock.withLock { parsed } }
-    func reset() { lock.withLock { parsed = nil } }
+    var lastMilliseconds: Double? { lock.withLock { milliseconds } }
+    func reset() { lock.withLock { parsed = nil; milliseconds = nil } }
 
     func parse(_ utterance: String, scene: CommandScene) async throws -> ParsedCommand {
+        let clock = ContinuousClock()
+        let start = clock.now
         let result = try await base.parse(utterance, scene: scene)
-        lock.withLock { parsed = result }
+        let (seconds, attoseconds) = (clock.now - start).components
+        lock.withLock {
+            parsed = result
+            milliseconds = Double(seconds) * 1000 + Double(attoseconds) / 1e15
+        }
         return result
     }
+}
+
+/// Per-step metrics of the conversation choice (D46), 0 or 1 unless said otherwise; evals average them.
+nonisolated enum ConversationMetric {
+    /// From the utterance to the parsed command, wall clock.
+    static let parseWall = "parse_wall_ms"
+    /// The conversation the parser's own field named was the expected one.
+    static let parserCorrect = "conv_parser_correct"
+    /// The conversation the command went to (or would have, when the app asked) was the expected one.
+    static let finalCorrect = "conv_final_correct"
+    /// A decision model was asked; then its likeliest option was the expected one, and its margin and confidence.
+    static let decided = "conv_decided"
+    static let decisionCorrect = "conv_decision_correct"
+    static let margin = "conv_margin"
+    static let confidence = "conv_confidence"
+    /// The app asked the user instead of acting.
+    static let asked = "conv_asked"
 }
 
 // MARK: Running
@@ -201,7 +227,9 @@ final class ScenarioHarness {
     private var setupProblems: [String] = []
 
     init(languageModel: any LanguageModel, agent: (any AgentAdapter)?, language: String,
-         rules: @escaping @Sendable () -> String = { BuiltInPrompts.text(.commands) }) async throws {
+         rules: @escaping @Sendable () -> String = { BuiltInPrompts.text(.commands) },
+         conversationChoice: (model: any DecisionModel, settings: ConversationChoiceSettings,
+                              rules: @Sendable () -> String)? = nil) async throws {
         let base = try makeTempDirectory("blu-scenario")
         let pebbleFolder = base.appendingPathComponent("pebble", isDirectory: true)
         let lanternFolder = base.appendingPathComponent("lantern", isDirectory: true)
@@ -227,7 +255,14 @@ final class ScenarioHarness {
 
         let scripted = agent == nil ? ScriptedAgent(kind) : nil
         self.scripted = scripted
-        parser = RecordingParser(ModelCommandParser(model: languageModel, rules: rules))
+        let commandParser = ModelCommandParser(model: languageModel, rules: rules)
+        if let choice = conversationChoice {
+            let settings = choice.settings
+            parser = RecordingParser(DecidingCommandParser(parser: commandParser, model: choice.model,
+                                                           rules: choice.rules, settings: { settings }))
+        } else {
+            parser = RecordingParser(commandParser)
+        }
         let store = try DatabaseStore.inMemory()
         for p in projects { try store.upsert(p) }
         let defaults = UserDefaults(suiteName: UUID().uuidString)!
@@ -251,7 +286,7 @@ final class ScenarioHarness {
             switch step {
             case .say(let words, let expect):
                 var outcome = await say(words, expect: expect, step: index)
-                outcome.metrics = measureStep?() ?? [:]
+                outcome.metrics.merge(measureStep?() ?? [:]) { a, _ in a }
                 // A scripted step before this one failed: the situation is not the scenario's, say so here.
                 for problem in setupProblems { outcome.checks.append(StepCheck(name: "setup", passed: false, problem: problem)) }
                 setupProblems = []
@@ -284,6 +319,15 @@ final class ScenarioHarness {
     private func say(_ words: String, expect: Expect, step: Int) async -> StepOutcome {
         let before = Set(model.orchestrator.tasks.keys)
         let conversationsBefore = Set(model.orchestrator.tasks.values.map(\.conversationId))
+        let latestBefore = Dictionary(uniqueKeysWithValues: projects.map {
+            ($0.id, model.orchestrator.latestConversationId(for: $0.id))
+        })
+        // The conversation the step expects: nil for a new one.
+        let expectedConversation: UUID?? = switch expect.conversation {
+        case .new?: .some(nil)
+        case .sameAs(let other)?: .some(stepTasks[other].flatMap { model.orchestrator.tasks[$0]?.conversationId })
+        case nil: .none
+        }
         parser.reset()
         await model.answerVoice(words, delegationId: "step\(step)")
         let parsed = parser.last
@@ -338,8 +382,30 @@ final class ScenarioHarness {
             case nil: break
             }
         }
+        var metrics: [String: Double] = [:]
+        if let ms = parser.lastMilliseconds { metrics[ConversationMetric.parseWall] = ms }
+        if let parsed, let expected = expectedConversation, let projectId = parsed.projectIds.first,
+           parsed.projectIds.count == 1 {
+            func correct(_ target: ConversationTarget) -> Double {
+                let got: UUID? = switch target {
+                case .new: nil
+                case .latest: latestBefore[projectId] ?? nil
+                case .existing(let id): id
+                }
+                return got == expected ? 1 : 0
+            }
+            metrics[ConversationMetric.parserCorrect] = correct(parsed.decision?.parserTarget ?? parsed.conversation)
+            metrics[ConversationMetric.finalCorrect] = correct(parsed.conversation)
+            if let decision = parsed.decision, let best = decision.best {
+                metrics[ConversationMetric.decided] = 1
+                metrics[ConversationMetric.decisionCorrect] = correct(best)
+                metrics[ConversationMetric.margin] = decision.margin
+                if let confidence = decision.confidence { metrics[ConversationMetric.confidence] = confidence }
+                metrics[ConversationMetric.asked] = decision.asked ? 1 : 0
+            }
+        }
         return StepOutcome(step: step, words: words, known: expect.known, checks: checks,
-                           instruction: task?.instruction)
+                           instruction: task?.instruction, metrics: metrics)
     }
 
     static func kind(_ intent: CommandIntent) -> Expect.Intent {

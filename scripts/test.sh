@@ -10,6 +10,7 @@
 #   scripts/test.sh eval       voice scenarios N times on models × prompt versions, a report in evals/runs (evals/README.md)
 #       --runs 5  --models gpt-a,gpt-b  --prompts builtin,evals/prompts/<variant>  --scenarios a,b
 #       --max-drop 0.05  --parallel 4  --accept (the run becomes evals/scenarios-baseline.*)
+#       --choosers parser,afterParse,concurrent  --ask-margin 0.3   the conversation choice (D46)
 #
 #   BLU_COMMAND_MODEL=gpt-… scripts/test.sh record   the live runs and cassettes on another model
 #
@@ -44,14 +45,16 @@ if [[ "$profile" == eval ]]; then
       --max-drop) envs+=(TEST_RUNNER_BLU_EVAL_MAX_DROP="$2"); shift 2 ;;
       --parallel) envs+=(TEST_RUNNER_BLU_EVAL_PARALLEL="$2"); shift 2 ;;
       --accept) envs+=(TEST_RUNNER_BLU_EVAL_ACCEPT=1); shift ;;
+      --choosers) envs+=(TEST_RUNNER_BLU_EVAL_CHOOSERS="$2"); shift 2 ;;
+      --ask-margin) envs+=(TEST_RUNNER_BLU_EVAL_ASK_MARGIN="$2"); shift 2 ;;
       *) break ;;
     esac
   done
 fi
 
-# The models of live runs and recordings: BLU_COMMAND_MODEL / BLU_VOICE_MODEL, else the ones picked in the app's
+# The models of live runs and recordings: BLU_COMMAND_MODEL / BLU_VOICE_MODEL / BLU_DECISIONS_MODEL, else the ones picked in the app's
 # Settings ▸ Models, else "automatic" over the app's cached model list (bluTests/TestModels.swift, D40).
-for name in BLU_COMMAND_MODEL BLU_VOICE_MODEL; do
+for name in BLU_COMMAND_MODEL BLU_VOICE_MODEL BLU_DECISIONS_MODEL; do
   if [[ -n "${(P)name:-}" ]]; then envs+=("TEST_RUNNER_$name=${(P)name}"); fi
 done
 

@@ -22,6 +22,15 @@ nonisolated struct PendingClarification: Sendable, Equatable {
     var intent: CommandIntent
 }
 
+/// The app asked which conversation of a project was meant (D46): the command waits for the answer.
+nonisolated struct PendingConversationChoice: Sendable, Equatable {
+    var projectId: UUID
+    var intent: CommandIntent
+    var utteranceId: String?
+    var options: [ConversationTarget]
+    var asked: String
+}
+
 /// Composition root and UI state. Routes text commands, keeps blob states. Agent processes live in the adapters.
 @MainActor
 @Observable
@@ -32,6 +41,8 @@ final class AppModel {
     private(set) var addressedAt: [UUID: Date] = [:]
     private(set) var conversation: [ConversationLine] = []
     private(set) var clarification: PendingClarification?
+    /// Lives for one utterance: the next one either answers it or is a command of its own.
+    private(set) var conversationChoice: PendingConversationChoice?
     var expandedProjectId: UUID?
     private(set) var storageError: String?
     private(set) var syncStatus: CloudSync.Status = .disabled(String(localized: "not started"))
@@ -317,6 +328,8 @@ final class AppModel {
         parsingCount += 1
         defer { parsingCount -= 1 }
         let parsed: ParsedCommand
+        let pendingChoice = conversationChoice
+        conversationChoice = nil
         do {
             parsed = try await parser.parse(text, scene: scene)
         } catch {
@@ -325,6 +338,17 @@ final class AppModel {
         }
         let names = parsed.projectIds.compactMap { project($0)?.name }.joined(separator: ", ")
         commandLog.notice("parsed «\(text, privacy: .public)» → \(String(describing: parsed.intent), privacy: .public) [\(names, privacy: .public)]")
+        if let decision = parsed.decision {
+            let options = decision.options.map { "\($0.target)=\(String(format: "%.2f", $0.probability))" }.joined(separator: " ")
+            // `differs`: the parser alone would have gone elsewhere — what to look at in real sessions (D46).
+            let differs = decision.best.map { sameConversation($0, decision.parserTarget, projectId: parsed.projectIds.first) } == false
+            commandLog.notice("conversation\(differs ? " differs" : "", privacy: .public): parser \(String(describing: decision.parserTarget), privacy: .public), decision \(options, privacy: .public)\(decision.asked ? " → ask" : "", privacy: .public)")
+        }
+        if parsed.answersConversationQuestion, let pending = pendingChoice, parsed.projectIds == [pending.projectId] {
+            execute(projectId: pending.projectId, intent: pending.intent, utteranceId: pending.utteranceId,
+                    conversation: parsed.conversation)
+            return
+        }
         perform(parsed, utteranceId: utteranceId)
     }
 
@@ -367,7 +391,39 @@ final class AppModel {
         var intent = parsed.intent
         if intent == .attention, let pending = clarification, pending.candidates.contains(id) { intent = pending.intent }
         clarification = nil
+        if parsed.conversationOptions.count > 1 {
+            askConversation(projectId: id, intent: intent, utteranceId: utteranceId, options: parsed.conversationOptions)
+            return
+        }
         execute(projectId: id, intent: intent, utteranceId: utteranceId, conversation: parsed.conversation)
+    }
+
+    /// Whether two targets lead to the same conversation (`latest` is the project's latest one).
+    private func sameConversation(_ a: ConversationTarget, _ b: ConversationTarget, projectId: UUID?) -> Bool {
+        func resolved(_ target: ConversationTarget) -> UUID? {
+            switch target {
+            case .new: nil
+            case .latest: projectId.flatMap { orchestrator.latestConversationId(for: $0) }
+            case .existing(let id): id
+            }
+        }
+        return resolved(a) == resolved(b)
+    }
+
+    /// Two conversations are equally likely (D46): ask which one, and keep the command until the answer.
+    private func askConversation(projectId: UUID, intent: CommandIntent, utteranceId: String?,
+                                 options: [ConversationTarget]) {
+        let names = options.map { target -> String in
+            switch target {
+            case .existing(let id): String(localized: "“\(orchestrator.conversation(id)?.title ?? "")”")
+            case .new, .latest: String(localized: "a new conversation")
+            }
+        }
+        let asked = String(localized: "Is it about \(names.formatted(.list(type: .or)))?")
+        context = AddressContext(projectId: projectId, at: Date())
+        conversationChoice = PendingConversationChoice(projectId: projectId, intent: intent, utteranceId: utteranceId,
+                                                       options: options, asked: asked)
+        say(.project(projectId), asked)
     }
 
     func blobPositions() -> [UUID: CGPoint] {
@@ -396,7 +452,9 @@ final class AppModel {
                                              id: $0.id, title: $0.title,
                                              status: $0.latest?.status.rawValue ?? "",
                                              running: $0.active != nil,
-                                             agentAnswer: $0.latest.flatMap(Self.agentAnswer))
+                                             agentAnswer: $0.latest.flatMap(Self.agentAnswer),
+                                             lastTask: $0.tasks.count > 1 ? $0.latest.map { VoicePrompt.clip($0.instruction, 100) } : nil,
+                                             waitingFor: $0.active.flatMap { orchestrator.pendingApprovals[$0.id]?.summary })
                                      },
                                      agentAnswer: task.flatMap(Self.agentAnswer))
         }
@@ -411,9 +469,14 @@ final class AppModel {
             case .project(let id): CommandScene.Line(speaker: project(id)?.name ?? "project", text: line.text)
             }
         }
-        return CommandScene(blobs: blobs, lastAddressed: last,
-                            clarification: clarification.map { ($0.candidates, Self.describe($0.intent)) },
-                            recent: recent, userLanguage: VoiceLanguage.current(defaults))
+        var scene = CommandScene(blobs: blobs, lastAddressed: last,
+                                 clarification: clarification.map { ($0.candidates, Self.describe($0.intent)) },
+                                 recent: recent, userLanguage: VoiceLanguage.current(defaults))
+        scene.conversationQuestion = conversationChoice.map {
+            CommandScene.ConversationQuestion(projectId: $0.projectId, options: $0.options, asked: $0.asked,
+                                              command: Self.describe($0.intent))
+        }
+        return scene
     }
 
     /// A finished task's answer for the parser: whether it asks the user something is the model's call (the rules),

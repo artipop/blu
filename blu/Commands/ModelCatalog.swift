@@ -10,11 +10,14 @@ nonisolated enum ModelRole: String, CaseIterable, Sendable {
     case commands
     /// The spoken conversation: a GPT-Live session model.
     case voice
+    /// Closed questions with probabilities, e.g. which conversation a phrase goes to (`DecisionModel`, D46).
+    case decisions
 
     var capability: ModelCapability {
         switch self {
         case .commands: .structuredOutput
         case .voice: .liveVoice
+        case .decisions: .decisions
         }
     }
 
@@ -23,6 +26,7 @@ nonisolated enum ModelRole: String, CaseIterable, Sendable {
         switch self {
         case .commands: "commandModel"
         case .voice: "voiceModel"
+        case .decisions: "decisionModel"
         }
     }
 }
@@ -30,6 +34,7 @@ nonisolated enum ModelRole: String, CaseIterable, Sendable {
 nonisolated enum ModelCapability: String, Codable, Sendable {
     case structuredOutput
     case liveVoice
+    case decisions
 }
 
 /// One model as a provider lists it.

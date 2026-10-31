@@ -11,6 +11,10 @@ nonisolated enum TestModels {
         model(.commands, env: "BLU_COMMAND_MODEL") ?? OpenAIModelProvider.fallbackCommandModel
     }
 
+    static func decisions() -> String {
+        model(.decisions, env: "BLU_DECISIONS_MODEL") ?? OpenAIModelProvider.fallbackDecisionModel
+    }
+
     static func voice() -> String {
         model(.voice, env: "BLU_VOICE_MODEL") ?? OpenAIModelProvider.fallbackVoiceModel
     }

@@ -29,6 +29,8 @@ scripts/test.sh eval --accept                          # the run becomes the bas
 | `--max-drop` | 0.05 | allowed drop of the pass rate (a share: 0.05 = 5 points); a larger drop fails only when it is not noise |
 | `--parallel` | 4 | trials running at once |
 | `--accept` | off | write `scenarios-baseline.json` / `.md` |
+| `--choosers` | `parser` | how the conversation is chosen: `parser`, `afterParse`, `concurrent` (D46) |
+| `--ask-margin` | the app's default | the decision model's margin under which the app asks; `0` never asks |
 
 It spends OpenAI quota (the key from `OPENAI_API_KEY` or `.env`) and is never part of the default run. The prompt
 versions are passed as folders, like `BLU_PROMPTS_DIR`, but read by the eval itself, so several versions compare in
@@ -45,6 +47,21 @@ variants in `evals/prompts/<name>/` (commit one if it is worth discussing) or an
 - **Parse latency**: model time of the step's answered calls, median and p90. **Provider errors** (HTTP errors, timeouts) are retried and counted apart, so an outage doesn't read as a bad prompt.
 - **Tokens and price**: input (cached), output, cost from `prices.json`. Check the prices there: they were not taken
   from OpenAI's own page.
+
+## Conversation choice (D46)
+
+`--choosers parser,afterParse,concurrent` runs the same scenarios with different ways of choosing the agent
+conversation (`ConversationChooserMode`): the parser's own word, a decision model (OpenAI Decisions,
+`TestModels.decisions()`, `BLU_DECISIONS_MODEL`) after the parse, or both at once. Its rules are `conversation.md` of
+the prompt version (the built-in one when the folder has none). `--ask-margin` is the margin between the two likeliest
+conversations under which the app asks instead of acting; `0` never asks and measures the bare choice.
+
+The report gets a section of its own: over the steps that expect a conversation, how often the parser's word, the
+decision model's leader and the final choice were right, how often the app asked, the wall-clock parse time (calls
+that run at once count once, unlike *latency*), and for every threshold what it would do — how many steps it asks on,
+how many of those would have gone wrong, how many wrong ones it catches, how many of the parser's own mistakes in the
+same trial. Pick the threshold from that table, on a run with `--ask-margin 0`. Every sample with its metrics is also
+written next to the report (`runs/scenarios-<time>.samples.jsonl`).
 
 ## Reports
 
