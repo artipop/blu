@@ -62,8 +62,9 @@ final class EngineVoiceAudio: VoiceAudio {
         engine.attach(player)
         try engine.connectNode(player, to: engine.mainMixerNode, format: playFormat)
 
-        input.installTap(onBus: 0, bufferSize: AVAudioFrameCount(inFormat.sampleRate / 10), format: inFormat,
-                         block: Self.tapBlock(capture: CaptureConverter(from: inFormat), sink: onInput))
+        try input.installAudioTap(onBus: 0, bufferSize: AVAudioFrameCount(inFormat.sampleRate / 10),
+                                  format: inFormat,
+                                  tapProvider: Self.tapBlock(capture: CaptureConverter(from: inFormat), sink: onInput))
         tapInstalled = true
         engine.prepare()
         try engine.start()
@@ -122,17 +123,18 @@ final class EngineVoiceAudio: VoiceAudio {
 
     /// Built outside the main actor: the tap runs on an audio thread, and a main-actor closure would trap there.
     nonisolated private static func tapBlock(capture: CaptureConverter,
-                                             sink: (@Sendable (Data) -> Void)?) -> AVAudioNodeTapBlock {
-        { @Sendable buffer, _ in
+                                             sink: (@Sendable (Data) -> Void)?)
+        -> @Sendable (AVReadOnlyAudioPCMBuffer, AVAudioTime) -> Void {
+        { buffer, _ in
             if let data = capture.convert(buffer), !data.isEmpty { sink?(data) }
         }
     }
 
     /// Also called on an audio thread: hop to the main actor explicitly.
     nonisolated private static func playedBlock(_ owner: EngineVoiceAudio,
-                                                generation: Int) -> AVAudioPlayerNodeCompletionHandler {
+                                                generation: Int) -> @Sendable () -> Void {
         // The owner is main-actor isolated, so it is safe to carry over; the player drops the handler once called.
-        return { @Sendable _ in
+        return {
             Task { @MainActor in owner.played(generation) }
         }
     }
@@ -175,8 +177,17 @@ nonisolated final class CaptureConverter: @unchecked Sendable {
         converter?.downmix = true
     }
 
+    /// A microphone tap buffer.
+    func convert(_ buffer: AVReadOnlyAudioPCMBuffer) -> Data? {
+        firstChannel(of: buffer).flatMap(resample)
+    }
+
     func convert(_ buffer: AVAudioPCMBuffer) -> Data? {
-        guard let converter, let source = firstChannel(of: buffer) else { return nil }
+        firstChannel(of: buffer).flatMap(resample)
+    }
+
+    private func resample(_ source: AVAudioPCMBuffer) -> Data? {
+        guard let converter else { return nil }
         let ratio = outFormat.sampleRate / source.format.sampleRate
         let capacity = AVAudioFrameCount(Double(source.frameLength) * ratio) + 32
         guard let out = AVAudioPCMBuffer(pcmFormat: outFormat, frameCapacity: capacity) else { return nil }
@@ -201,6 +212,19 @@ nonisolated final class CaptureConverter: @unchecked Sendable {
               let mono = AVAudioPCMBuffer(pcmFormat: monoFormat, frameCapacity: buffer.frameLength) else { return nil }
         mono.frameLength = buffer.frameLength
         mono.floatChannelData![0].update(from: channels[0], count: Int(buffer.frameLength))
+        return mono
+    }
+
+    private func firstChannel(of buffer: AVReadOnlyAudioPCMBuffer) -> AVAudioPCMBuffer? {
+        guard let monoFormat else { return AVAudioPCMBuffer(copying: buffer) }
+        guard case .float(let samples) = buffer.channelData(0),
+              let mono = AVAudioPCMBuffer(pcmFormat: monoFormat, frameCapacity: AVAudioFrameCount(buffer.frameLength))
+        else { return nil }
+        let count = min(samples.count, buffer.frameLength)
+        guard count > 0 else { return nil }
+        mono.frameLength = AVAudioFrameCount(count)
+        let out = mono.floatChannelData![0]
+        samples.withUnsafeBufferPointer { out.update(from: $0.baseAddress!, count: count) }
         return mono
     }
 
