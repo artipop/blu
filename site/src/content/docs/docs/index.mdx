@@ -1,0 +1,41 @@
+---
+title: What is blu
+description: blu turns every project into a living blob on your screen that you can talk to, and lets coding agents do the work.
+---
+
+import { Card, CardGrid, LinkCard } from '@astrojs/starlight/components';
+
+**blu** is a native macOS app. Every project is a colored blob floating above your apps. You talk to the blobs by
+voice or text — by name, alias, color or place on the screen — and a coding agent (Claude or Codex) does the work in
+that project's folder. blu parses what you said, routes it to the right project and conversation, runs the agent,
+and reports back by voice.
+
+```text
+"Blue, fix the menu"          → a task for the blue project
+"The top one, what's up?"     → the status of the topmost blob
+"Lantern, show the result"    → the blob scatters around a preview
+```
+
+blu is general-purpose: nothing in it assumes a particular project, stack or service. Today it is tuned for
+software development and git.
+
+<CardGrid>
+	<Card title="Talk, don't click" icon="comment">
+		Commands are understood by a language model, so any wording works, in any language.
+	</Card>
+	<Card title="Real agents" icon="laptop">
+		Claude Code and Codex over the Agent Client Protocol (ACP), with your own logins.
+	</Card>
+	<Card title="Parallel work" icon="random">
+		A git worktree per conversation: several tasks at once, your working copy untouched.
+	</Card>
+	<Card title="You stay in control" icon="approve-check">
+		Agents ask before acting; you decide what is allowed for good.
+	</Card>
+</CardGrid>
+
+## Where to go next
+
+<LinkCard title="Install blu" href="/docs/start/install/" description="Requirements, building, the OpenAI key and agent sign-in." />
+<LinkCard title="First steps" href="/docs/start/first-steps/" description="The demo blobs, the command bar and your first task." />
+<LinkCard title="Talking to blobs" href="/docs/guides/addressing/" description="Names, colors, places on the screen, and what happens when it's ambiguous." />

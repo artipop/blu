@@ -1,0 +1,35 @@
+---
+title: Settings
+description: What each settings tab holds.
+sidebar:
+  order: 2
+---
+
+Open with **⌘,**.
+
+## Voice
+
+- The **OpenAI key** (stored in the Keychain). It's also used for command parsing.
+- **Voice and command language** — "Same as system" or a specific language. It's a hint for the models; the UI
+  language follows the system.
+- **Talk while holding a key** — push-to-talk on ⌥⇧Space.
+
+## General
+
+- **Floating blobs** — blobs above all apps (the default) or only in the main window.
+- **Blob style** — Liquid or Murmuration.
+
+## Models
+
+- The model for **command parsing** and for the **voice**, from the provider's current list. "Automatic" picks the
+  first fresh model from a short list chosen by evaluations.
+- The experimental **decision model** for picking the conversation (off by default).
+
+## Prompts
+
+The rules the models follow, editable. See [Prompts](/docs/reference/prompts/).
+
+## Project editor
+
+Per project: name, aliases, color, agent, main and linked folders, **A git worktree for every task**, **Preview
+address**, **MCP servers**, **Allowed without asking**.

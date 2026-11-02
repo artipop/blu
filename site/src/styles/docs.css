@@ -1,0 +1,16 @@
+/* blu blue as Starlight's accent */
+:root {
+	--sl-color-accent-low: #0d1d4d;
+	--sl-color-accent: #3873ff;
+	--sl-color-accent-high: #c4d6ff;
+}
+:root[data-theme='light'] {
+	--sl-color-accent-low: #d6e2ff;
+	--sl-color-accent: #2557d6;
+	--sl-color-accent-high: #0d1d4d;
+}
+
+.site-title img {
+	height: 1.6rem;
+	width: auto;
+}

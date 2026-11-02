@@ -115,6 +115,8 @@ baseline (`--accept`) with the change. Details in `evals/README.md` (D41).
   migration code, legacy paths or fallbacks — move or drop the local data by hand (quit the app first) and keep the code
   clean. Database migrations stay forward-only as they are; things to clean up before other users come (squashing
   migrations and the like) go to `docs/RELEASE_CHECKLIST.md`.
+- When a user-facing behavior, a setting or a UI label changes, update the guide in `site/src/content/docs` (both
+  languages).
 - Record decisions in `docs/DECISIONS.md` (next free `D` number — check, numbers are shared between sessions) and
   plans in `docs/ROADMAP.md`.
 
@@ -133,6 +135,7 @@ baseline (`--accept`) with the change. Details in `evals/README.md` (D41).
 | `blu/Voice` | `GPTLiveVoiceSession` (WebSocket, client delegation, interruption, reconnect), audio, `VoicePrompt`, `VoiceEvent`, Keychain |
 | `blu/Floating`, `blu/UI`, `blu/Shaders` | floating blob windows, result panel, project editor, settings, Metal blob shader |
 | `bluTests` | unit tests, a fake ACP agent in python, voice scenarios, live tests (off by default) |
+| `site` | the landing (Astro) and the user guide (Starlight), English + Russian; `site/README.md` (D47) |
 
 Key facts:
 - **One orchestrator, one agent process per agent kind**, one ACP session per conversation. Conversations of a

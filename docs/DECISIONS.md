@@ -683,3 +683,17 @@ Release keeps `org.deffun.blu` and `Application Support/blu`. `scripts/install.s
   category == "commands"' --info | grep "conversation differs"`.
 - **Not decided yet.** Whether to switch the default — Artem decides after trying it on real tasks. The scenarios have few conversation choices
   (about ten steps per run) and none that the current parser gets wrong; the gain shows only with weaker parsers.
+
+## 2026-11-02
+
+### D47. The site: an Astro landing and a Starlight guide in `site/`
+
+The landing and the user guide live in the repository, in `site/`, as one Astro project: the landing is plain Astro
+pages (`/`, `/ru/`), the guide is Starlight under `/docs/` (`/ru/docs/`). One project, so one build, one deploy and
+one look; Starlight gives search, the sidebar and i18n.
+- English is the default, Russian a localization with the same file names (D39). Names of UI items in the guide are
+  the app's own strings from the String Catalog; in Russian a blob is "пятно", as in the UI.
+- Links are written from the site root; a remark plugin adds `base`, so the same files serve a domain root and a
+  GitHub Pages project path. `SITE_URL`/`BASE_PATH` come from CI.
+- Astro 7 parses Markdown with Sätteri; remark plugins need `@astrojs/markdown-remark`, installed explicitly.
+- The guide follows the app: a change of behavior, a setting or a label updates both languages (AGENTS.md).

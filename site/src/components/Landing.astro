@@ -1,0 +1,144 @@
+---
+import { url, type LandingStrings } from '../i18n/landing';
+import '../styles/landing.css';
+
+interface Props {
+	t: LandingStrings;
+}
+const { t } = Astro.props;
+const blobs = ['blue', 'red', 'green', 'yellow', 'purple'] as const;
+const names: Record<(typeof blobs)[number], string> = {
+	blue: 'Lantern',
+	red: 'Portfolio',
+	green: 'Bot',
+	yellow: 'Blog',
+	purple: 'Landing',
+};
+---
+
+<!doctype html>
+<html lang={t.lang}>
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<link rel="icon" type="image/svg+xml" href={url('favicon.svg')} />
+		<title>{t.title}</title>
+		<meta name="description" content={t.description} />
+		<meta property="og:title" content={t.title} />
+		<meta property="og:description" content={t.description} />
+	</head>
+	<body>
+		<header class="nav">
+			<a class="brand" href={url(t.lang === 'en' ? '' : 'ru/')}>
+				<img src={url('favicon.svg')} alt="" width="28" height="28" />
+				<span>blu</span>
+			</a>
+			<nav>
+				<a href="#features">{t.nav.features}</a>
+				<a href="#how">{t.nav.how}</a>
+				<a href={url(t.docsHref)}>{t.nav.docs}</a>
+				<a class="lang" href={url(t.nav.otherHref)}>{t.nav.other}</a>
+			</nav>
+		</header>
+
+		<main>
+			<section class="hero">
+				<div class="hero-text">
+					<p class="kicker">{t.hero.kicker}</p>
+					<h1>{t.hero.title}<br /><span>{t.hero.titleAccent}</span></h1>
+					<p class="lead">{t.hero.lead}</p>
+					<div class="actions">
+						<a class="button primary" href={url(`${t.docsHref}start/install/`)}>{t.hero.primary}</a>
+						<a class="button" href="#how">{t.hero.secondary}</a>
+					</div>
+					<p class="note">{t.hero.note}</p>
+				</div>
+
+				<div class="stage" aria-label={t.demo.label}>
+					{
+						blobs.map((color, i) => (
+							<div class={`blob blob-${color}`} data-blob={color} style={`--i:${i}`}>
+								<div class="body" />
+								<span class="name">{names[color]}</span>
+							</div>
+						))
+					}
+					<div class="bubble" aria-live="polite">
+						<p class="said" data-said>{t.demo.lines[0].said}</p>
+						<p class="reply" data-reply>{t.demo.lines[0].reply}</p>
+					</div>
+				</div>
+			</section>
+
+			<section id="features" class="section">
+				<h2>{t.features.title}</h2>
+				<div class="grid">
+					{
+						t.features.items.map((item, i) => (
+							<article class="card" style={`--c: var(--${blobs[i % blobs.length]})`}>
+								<span class="dot" />
+								<h3>{item.title}</h3>
+								<p>{item.text}</p>
+							</article>
+						))
+					}
+				</div>
+			</section>
+
+			<section id="how" class="section">
+				<h2>{t.how.title}</h2>
+				<ol class="steps">
+					{
+						t.how.steps.map((step, i) => (
+							<li>
+								<span class="num">{i + 1}</span>
+								<h3>{step.title}</h3>
+								<p>{step.text}</p>
+							</li>
+						))
+					}
+				</ol>
+			</section>
+
+			<section class="section agents">
+				<h2>{t.agents.title}</h2>
+				<p>{t.agents.text}</p>
+				<div class="pipeline" aria-hidden="true">
+					<span>🎙 / ⌥Space</span><i>→</i><span>blu</span><i>→</i><span>Claude · Codex</span><i>→</i><span>git worktree</span>
+				</div>
+			</section>
+
+			<section class="section cta">
+				<h2>{t.cta.title}</h2>
+				<p>{t.cta.text}</p>
+				<a class="button primary" href={url(`${t.docsHref}start/install/`)}>{t.cta.button}</a>
+				<p class="note">{t.cta.requirements}</p>
+			</section>
+		</main>
+
+		<footer class="footer">
+			<p>{t.footer}</p>
+			<p><a href={url(t.docsHref)}>{t.nav.docs}</a> · <a href={url(t.nav.otherHref)}>{t.nav.other}</a></p>
+		</footer>
+
+		<script is:inline define:vars={{ lines: t.demo.lines }}>
+			const said = document.querySelector('[data-said]');
+			const reply = document.querySelector('[data-reply]');
+			const bubble = document.querySelector('.bubble');
+			const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+			let n = 0;
+			function show(i) {
+				const line = lines[i];
+				document.querySelectorAll('.blob').forEach((b) => b.classList.toggle('active', b.dataset.blob === line.blob));
+				bubble.dataset.color = line.blob;
+				said.textContent = line.said;
+				reply.textContent = line.reply;
+				bubble.classList.remove('in');
+				void bubble.offsetWidth;
+				bubble.classList.add('in');
+			}
+			show(0);
+			if (!reduce) setInterval(() => show((n = (n + 1) % lines.length)), 3600);
+		</script>
+	</body>
+</html>
