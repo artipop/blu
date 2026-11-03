@@ -19,6 +19,9 @@ Links inside the docs are written from the site root (`/docs/start/install/`); `
 the base path, so the same files work at a domain root and under a GitHub Pages project path. In Astro code use
 `url()` from `src/i18n/landing.ts`. CI passes `SITE_ORIGIN` and `BASE_PATH`; locally the site lives at `/`.
 
+The landing's language menu comes from `languages` in `src/i18n/landing.ts`; a new language is an entry there, its
+strings object, a page in `src/pages/<lang>/` and a Starlight locale in `astro.config.mjs`.
+
 A new page: add the English file, its Russian twin under `ru/`, and the slug to `sidebar` in `astro.config.mjs`.
 Names of UI items in the guide match the app's String Catalog (`blu/Localizable.xcstrings`): in Russian a blob is
 "пятно".

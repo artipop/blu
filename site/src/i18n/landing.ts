@@ -1,12 +1,18 @@
 export type Lang = 'en' | 'ru';
 
+/** The landing's languages, in menu order; `path` is the page under the site's base. */
+export const languages: { lang: Lang; label: string; path: string }[] = [
+	{ lang: 'en', label: 'English', path: '' },
+	{ lang: 'ru', label: 'Русский', path: 'ru/' },
+];
+
 type Blob = 'blue' | 'red' | 'green' | 'yellow' | 'purple';
 
 export interface LandingStrings {
 	lang: Lang;
 	title: string;
 	description: string;
-	nav: { docs: string; features: string; how: string; other: string; otherHref: string };
+	nav: { docs: string; features: string; how: string; language: string };
 	hero: { kicker: string; title: string; titleAccent: string; lead: string; primary: string; secondary: string; note: string };
 	demo: { label: string; lines: { blob: Blob; said: string; reply: string }[] };
 	features: { title: string; items: { title: string; text: string }[] };
@@ -21,7 +27,7 @@ const en: LandingStrings = {
 	lang: 'en',
 	title: 'blu — talk to your projects',
 	description: 'A native macOS app: every project is a living blob on your screen. Talk to it by voice or text, and a coding agent does the work.',
-	nav: { docs: 'Docs', features: 'Features', how: 'How it works', other: 'Русский', otherHref: 'ru/' },
+	nav: { docs: 'Docs', features: 'Features', how: 'How it works', language: 'Language' },
 	hero: {
 		kicker: 'macOS app · voice · coding agents',
 		title: 'Your projects are alive.',
@@ -79,7 +85,7 @@ const ru: LandingStrings = {
 	lang: 'ru',
 	title: 'blu — говорите со своими проектами',
 	description: 'Нативное приложение для macOS: каждый проект — живое пятно на экране. Говорите с ним голосом или текстом, а работу делает кодинг-агент.',
-	nav: { docs: 'Документация', features: 'Возможности', how: 'Как это работает', other: 'English', otherHref: '' },
+	nav: { docs: 'Документация', features: 'Возможности', how: 'Как это работает', language: 'Язык' },
 	hero: {
 		kicker: 'приложение для macOS · голос · кодинг-агенты',
 		title: 'Ваши проекты живые.',

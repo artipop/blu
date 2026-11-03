@@ -77,10 +77,66 @@ h3 {
 .nav nav a:hover {
 	color: var(--text);
 }
-.nav .lang {
+.nav nav {
+	align-items: center;
+}
+.lang {
+	position: relative;
+}
+.lang summary {
+	display: flex;
+	align-items: center;
+	gap: 0.4rem;
+	list-style: none;
+	cursor: pointer;
+	color: var(--muted);
 	border: 1px solid var(--line);
 	border-radius: 999px;
-	padding: 0 0.7rem;
+	padding: 0.15rem 0.7rem;
+	user-select: none;
+}
+.lang summary::-webkit-details-marker {
+	display: none;
+}
+.lang summary:hover,
+.lang[open] summary {
+	color: var(--text);
+	background: rgba(255, 255, 255, 0.05);
+}
+.lang .chevron {
+	transition: transform 0.15s;
+}
+.lang[open] .chevron {
+	transform: rotate(180deg);
+}
+.lang ul {
+	position: absolute;
+	right: 0;
+	top: calc(100% + 0.5rem);
+	min-width: 10rem;
+	margin: 0;
+	padding: 0.35rem;
+	list-style: none;
+	background: rgba(20, 25, 38, 0.96);
+	border: 1px solid var(--line);
+	border-radius: 14px;
+	box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
+	backdrop-filter: blur(12px);
+}
+.nav .lang ul a {
+	display: block;
+	padding: 0.45rem 0.75rem;
+	border-radius: 9px;
+	color: var(--text);
+}
+.nav .lang ul a:hover {
+	background: rgba(255, 255, 255, 0.07);
+}
+.nav .lang ul a[aria-current='page'] {
+	color: #9cb9ff;
+}
+.nav .lang ul a[aria-current='page']::after {
+	content: ' ✓';
 }
 
 /* hero */
@@ -413,7 +469,7 @@ h3 {
 	.blob-green {
 		left: 70%;
 	}
-	.nav nav a:not(.lang):not([href$='docs/']) {
+	.nav nav > a:not([href$='docs/']) {
 		display: none;
 	}
 }
