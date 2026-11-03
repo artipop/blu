@@ -3,8 +3,8 @@ import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
 import remarkBaseLinks from './plugins/remark-base-links.mjs';
 
-// SITE_URL and BASE_PATH come from CI (GitHub Pages); locally the site lives at the root.
-const site = process.env.SITE_URL || undefined;
+// SITE_ORIGIN and BASE_PATH come from CI (GitHub Pages); locally the site lives at the root.
+const site = process.env.SITE_ORIGIN || undefined;
 const base = process.env.BASE_PATH || '/';
 
 // The landing lives in src/pages (/, /ru/), the docs in src/content/docs/docs (/docs/, /ru/docs/).

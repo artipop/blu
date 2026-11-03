@@ -694,9 +694,9 @@ one look; Starlight gives search, the sidebar and i18n.
 - English is the default, Russian a localization with the same file names (D39). Names of UI items in the guide are
   the app's own strings from the String Catalog; in Russian a blob is "пятно", as in the UI.
 - Links are written from the site root; a remark plugin adds `base`, so the same files serve a domain root and a
-  GitHub Pages project path. `SITE_URL`/`BASE_PATH` come from CI.
+  GitHub Pages project path. `SITE_ORIGIN`/`BASE_PATH` come from CI.
 - Astro 7 parses Markdown with Sätteri; remark plugins need `@astrojs/markdown-remark`, installed explicitly.
 - The guide follows the app: a change of behavior, a setting or a label updates both languages (AGENTS.md).
-- Deploy: GitHub Actions (`.github/workflows/site.yml`) builds on pull requests and publishes to GitHub Pages on a
+- Deploy: GitHub Actions (`.github/workflows/pages.yml`) builds on pull requests and publishes to GitHub Pages on a
   push to `dev` that touches `site/`, or by hand. The Pages source must be "GitHub Actions" and the `github-pages`
   environment must allow `dev`.
