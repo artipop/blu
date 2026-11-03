@@ -107,7 +107,7 @@ baseline (`--accept`) with the change. Details in `evals/README.md` (D41).
   app's cached list); a cassette's `model` field says which model recorded it.
 - **Several agent sessions may edit this working tree at once.** Commit only your own changes: check `git status`,
   stage your files or hunks (`git apply --cached` with a filtered diff), never commit or revert other edits.
-  Commit only when the user asks; the working branch is not `main`.
+  Commit only when the user asks; the working branch is `main`.
 - **Restarting an app interrupts its running tasks** (they become "interrupted by restart"). Restart the dev app
   freely. Never quit or replace the release app (`scripts/install.sh` included) without asking; it checks
   `~/Library/Application\ Support/blu/blobs.sqlite` for tasks in `running`, `needsApproval`, `queued`.
@@ -172,4 +172,5 @@ profiles and test plans, editable prompts, localization (English by default, D39
 (D40), evals (D41), separate dev and release apps (D44). Being tried: the conversation choice by a decision model
 (D46, a toggle, off by default). Next: other voice providers — see `docs/ROADMAP.md`.
 
-Branches: `main` (the initial commit) and `dev`, the working branch everything goes into.
+Branch: `main`, the working branch everything goes into; the remote is `origin` (`github.com/artipop/blu`). A push to
+`main` that touches `site/` publishes the site (`.github/workflows/pages.yml`).

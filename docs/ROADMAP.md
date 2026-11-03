@@ -109,6 +109,6 @@ What it would take:
 
 First, collect the list of Node modules the adapters actually call and check whether a trimmed set would do.
 
-Current state: the `dev` branch: floating blobs (the main mode), the voice through GPT-Live 1 with client
+Current state: the `main` branch: floating blobs (the main mode), the voice through GPT-Live 1 with client
 delegation, Codex/Claude over ACP, SQLite. Postponed from the spec: Stage 4 (artifacts: WKWebView, images, diffs;
 largely the same as items 4–5), Stage 5 (libghostty), iCloud sync (needs signing).

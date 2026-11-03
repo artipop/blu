@@ -17,7 +17,7 @@ sidebar:
 ## Сборка приложения
 
 ```sh
-git clone <репозиторий> blu && cd blu
+git clone https://github.com/artipop/blu.git && cd blu
 open blu.xcodeproj    # в первый раз: ⌘B, затем «Trust & Enable» для макросов пакетов
 scripts/install.sh    # собирает Release-версию в /Applications
 ```

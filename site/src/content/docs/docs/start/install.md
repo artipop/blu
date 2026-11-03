@@ -17,7 +17,7 @@ Without an agent installed you can still try everything with the built-in test a
 ## Build the app
 
 ```sh
-git clone <repository> blu && cd blu
+git clone https://github.com/artipop/blu.git && cd blu
 open blu.xcodeproj    # first time: ⌘B, then "Trust & Enable" for the package macros
 scripts/install.sh    # builds the Release app into /Applications
 ```

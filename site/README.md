@@ -28,11 +28,9 @@ Names of UI items in the guide match the app's String Catalog (`blu/Localizable.
 
 ## Deploy (GitHub Pages)
 
-`.github/workflows/pages.yml` builds the site on pull requests and deploys it on a push to `dev` (only when `site/`
+`.github/workflows/pages.yml` builds the site on pull requests and deploys it on a push to `main` (only when `site/`
 changes) or by hand (Actions ▸ Pages ▸ Run workflow). The base path and the origin come from
 `actions/configure-pages`, so a project site (`https://<owner>.github.io/<repo>/`) and a custom domain both work.
 
-Once per repository:
-1. Settings ▸ Pages ▸ Source: **GitHub Actions**.
-2. Settings ▸ Environments ▸ `github-pages` ▸ Deployment branches: allow `dev` (by default only the default branch
-   may deploy).
+Once per repository: Settings ▸ Pages ▸ Source: **GitHub Actions**. `main` is the default branch, so the
+`github-pages` environment lets it deploy as is.

@@ -698,5 +698,5 @@ one look; Starlight gives search, the sidebar and i18n.
 - Astro 7 parses Markdown with Sätteri; remark plugins need `@astrojs/markdown-remark`, installed explicitly.
 - The guide follows the app: a change of behavior, a setting or a label updates both languages (AGENTS.md).
 - Deploy: GitHub Actions (`.github/workflows/pages.yml`) builds on pull requests and publishes to GitHub Pages on a
-  push to `dev` that touches `site/`, or by hand. The Pages source must be "GitHub Actions" and the `github-pages`
-  environment must allow `dev`.
+  push to `main` (the working branch since 2026-11-03; `dev` was renamed to it) that touches `site/`, or by hand.
+  The Pages source must be "GitHub Actions".
