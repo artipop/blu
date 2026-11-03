@@ -7,6 +7,12 @@ interface Props {
 }
 const { t } = Astro.props;
 const current = languages.find((l) => l.lang === t.lang)!;
+const themes = ['auto', 'light', 'dark'] as const;
+const themeIcons: Record<(typeof themes)[number], string> = {
+	auto: '<rect x="3" y="4" width="18" height="12" rx="2" /><path d="M8 20h8M12 16v4" />',
+	light: '<circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />',
+	dark: '<path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5Z" />',
+};
 const blobs = ['blue', 'red', 'green', 'yellow', 'purple'] as const;
 const names: Record<(typeof blobs)[number], string> = {
 	blue: 'Lantern',
@@ -27,6 +33,15 @@ const names: Record<(typeof blobs)[number], string> = {
 		<meta name="description" content={t.description} />
 		<meta property="og:title" content={t.title} />
 		<meta property="og:description" content={t.description} />
+		<script is:inline>
+			// The same key and values as Starlight's theme picker, so the landing and the docs share the choice;
+			// set before the first paint.
+			(() => {
+				const stored = localStorage.getItem('starlight-theme');
+				const light = stored ? stored === 'light' : matchMedia('(prefers-color-scheme: light)').matches;
+				document.documentElement.dataset.theme = light ? 'light' : 'dark';
+			})();
+		</script>
 	</head>
 	<body>
 		<header class="nav">
@@ -38,7 +53,7 @@ const names: Record<(typeof blobs)[number], string> = {
 				<a href="#features">{t.nav.features}</a>
 				<a href="#how">{t.nav.how}</a>
 				<a href={url(t.docsHref)}>{t.nav.docs}</a>
-				<details class="lang">
+				<details class="menu lang">
 					<summary aria-label={t.nav.language}>
 						<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm-9 9h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3Z" /></svg>
 						<span>{current.label}</span>
@@ -51,6 +66,28 @@ const names: Record<(typeof blobs)[number], string> = {
 									<a href={url(l.path)} hreflang={l.lang} lang={l.lang} aria-current={l.lang === t.lang ? 'page' : undefined}>
 										{l.label}
 									</a>
+								</li>
+							))
+						}
+					</ul>
+				</details>
+				<details class="menu theme" data-choice="auto">
+					<summary aria-label={t.theme.label}>
+						{
+							themes.map((theme) => (
+								<svg data-icon={theme} viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true" set:html={themeIcons[theme]} />
+							))
+						}
+						<svg class="chevron" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" d="m6 9 6 6 6-6" /></svg>
+					</summary>
+					<ul role="menu">
+						{
+							themes.map((theme) => (
+								<li>
+									<button type="button" role="menuitemradio" data-theme-choice={theme} aria-checked="false">
+										<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true" set:html={themeIcons[theme]} />
+										{t.theme[theme]}
+									</button>
 								</li>
 							))
 						}
@@ -140,10 +177,34 @@ const names: Record<(typeof blobs)[number], string> = {
 		</footer>
 
 		<script is:inline>
-			// Close the language menu on a click outside it or on Esc.
-			const menu = document.querySelector('details.lang');
-			document.addEventListener('click', (e) => { if (menu.open && !menu.contains(e.target)) menu.open = false; });
-			document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && menu.open) { menu.open = false; menu.querySelector('summary').focus(); } });
+			// Menus close on a click outside them, on Esc, and when another one opens.
+			const menus = [...document.querySelectorAll('details.menu')];
+			menus.forEach((m) => m.addEventListener('toggle', () => m.open && menus.forEach((o) => o !== m && (o.open = false))));
+			document.addEventListener('click', (e) => menus.forEach((m) => m.open && !m.contains(e.target) && (m.open = false)));
+			document.addEventListener('keydown', (e) => {
+				const open = menus.find((m) => m.open);
+				if (e.key === 'Escape' && open) { open.open = false; open.querySelector('summary').focus(); }
+			});
+
+			// Theme: auto (the system's), light or dark; stored as Starlight does ('' is auto).
+			const themeMenu = document.querySelector('details.theme');
+			const system = matchMedia('(prefers-color-scheme: light)');
+			const choice = () => { const v = localStorage.getItem('starlight-theme'); return v === 'light' || v === 'dark' ? v : 'auto'; };
+			function applyTheme() {
+				const c = choice();
+				document.documentElement.dataset.theme = c === 'auto' ? (system.matches ? 'light' : 'dark') : c;
+				themeMenu.dataset.choice = c;
+				themeMenu.querySelectorAll('[data-theme-choice]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.themeChoice === c)));
+			}
+			themeMenu.querySelectorAll('[data-theme-choice]').forEach((b) => b.addEventListener('click', () => {
+				const c = b.dataset.themeChoice;
+				localStorage.setItem('starlight-theme', c === 'auto' ? '' : c);
+				applyTheme();
+				themeMenu.open = false;
+			}));
+			system.addEventListener('change', applyTheme);
+			addEventListener('storage', (e) => e.key === 'starlight-theme' && applyTheme());
+			applyTheme();
 		</script>
 		<script is:inline define:vars={{ lines: t.demo.lines }}>
 			const said = document.querySelector('[data-said]');

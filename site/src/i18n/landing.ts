@@ -13,6 +13,7 @@ export interface LandingStrings {
 	title: string;
 	description: string;
 	nav: { docs: string; features: string; how: string; language: string };
+	theme: { label: string; auto: string; light: string; dark: string };
 	hero: { kicker: string; title: string; titleAccent: string; lead: string; primary: string; secondary: string; note: string };
 	demo: { label: string; lines: { blob: Blob; said: string; reply: string }[] };
 	features: { title: string; items: { title: string; text: string }[] };
@@ -28,6 +29,7 @@ const en: LandingStrings = {
 	title: 'blu — talk to your projects',
 	description: 'A native macOS app: every project is a living blob on your screen. Talk to it by voice or text, and a coding agent does the work.',
 	nav: { docs: 'Docs', features: 'Features', how: 'How it works', language: 'Language' },
+	theme: { label: 'Theme', auto: 'Auto', light: 'Light', dark: 'Dark' },
 	hero: {
 		kicker: 'macOS app · voice · coding agents',
 		title: 'Your projects are alive.',
@@ -86,6 +88,7 @@ const ru: LandingStrings = {
 	title: 'blu — говорите со своими проектами',
 	description: 'Нативное приложение для macOS: каждый проект — живое пятно на экране. Говорите с ним голосом или текстом, а работу делает кодинг-агент.',
 	nav: { docs: 'Документация', features: 'Возможности', how: 'Как это работает', language: 'Язык' },
+	theme: { label: 'Тема', auto: 'Авто', light: 'Светлая', dark: 'Тёмная' },
 	hero: {
 		kicker: 'приложение для macOS · голос · кодинг-агенты',
 		title: 'Ваши проекты живые.',
