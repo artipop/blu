@@ -49,6 +49,8 @@ nonisolated enum AgentEvent: Sendable {
     case progress(String)
     case steered(revision: Int)
     case approvalRequested(ApprovalRequest)
+    /// The agent stopped waiting for the answer by itself and goes on.
+    case approvalWithdrawn(approvalId: String)
     case completed(summary: String, artifacts: [ArtifactDraft])
     case failed(String)
     case cancelled

@@ -1,6 +1,6 @@
 import Foundation
 
-/// An MCP server the project's agent gets on `session/new` / `session/load` (ACP `mcpServers`, D35).
+/// An MCP server the project's agent gets when a session is opened (ACP `mcpServers`, D35).
 ///
 /// Same shape as Savoia's `MCPServerDefinition`: a command line to launch (with environment variables on top of
 /// the agent's), or a URL to post to (with headers). The definition lives in the project settings, which sync;

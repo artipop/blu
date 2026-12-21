@@ -68,29 +68,28 @@ Goes into items 4–5 of the list above:
 Can wait: the first-launch screen (§4): picking the agent, signing in, the first folder. The project editor and the
 "Sign in in Terminal" button replace it for now.
 
-## Watching: ACP v2 (a draft since 2026-07-20)
+## Watching: ACP v2 (Preview since 2026-11-20)
 
-We stay on v1 for now: v2 is off by default, and its authors advise against turning it on until the draft settles.
+blu speaks v2 and v1; v2 is behind a setting, off by default (D49). It also needs recent adapters: claude-agent-acp
+0.118.1 and codex-acp 2.16.1 have it, claude-agent-acp 0.79.0 and codex-acp 2.2.2 don't.
 
-- **Refinements mid-turn.** v2 doesn't have them. `session/prompt` now only confirms that the message was accepted,
-  which lays the ground for the future. The `session/inject` proposal with the `queue` and `steer` modes
-  ([#1220](https://github.com/agentclientprotocol/agent-client-protocol/discussions/1220)): once it is accepted,
-  refinements will work for all agents. Until then, cancel the turn and send a new request into the same session,
-  and for Codex, `codex app-server` with `turn/steer`.
-- **We build in the spirit of v2, so that the move comes down to replacing the layer that talks to the agent:**
-  - the `running` / `requires_action` / `idle` states with a stop reason (`cancelled` confirms a cancel);
-  - diffs as `git_patch` plus structural changes: add, delete, move;
-  - a permission request with a clear command and folder (`subject`: `command` with `cwd`).
-- **Useful later:**
-  - `session/resume` and `session/list`: continuing a conversation with the agent after the app restarts;
-  - the agent's display-only terminals (`terminal_update`, `terminal_output_chunk`), for the "window under the
-    blob";
-  - remote connections (HTTP, WebSocket), for agents not on this Mac.
-- **We lose nothing.** We never gave agents our own `fs/*` and `terminal/*`, and v2 removed them.
+- **Before v2 becomes the default:** a stable release of the protocol, and a while of real work on it with both
+  agents: long tasks, cancels, permissions, subagents.
+- **What v2 gives that blu doesn't use yet:**
+  - the agent's own work after a turn: when a background job ends, the agent may go on by itself. Such work is
+    dropped now, as no task is running to take it;
+  - the list of background work, and cancelling one tool call (`tool_call/cancel`);
+  - showing subagents, which now only ask for permissions and add to the changed files;
+  - the agent's display-only terminals (`terminal_update`), for the "window under the blob";
+  - a ready `patch` in diffs, for the diff view;
+  - `elicitation/create`: questions from the agent with a form or a link;
+  - `session/list`, session titles and config options.
+- **Refinements mid-turn.** In v2 a prompt may be sent while the agent works: the agent inserts it right away (steering)
+  or holds it until the work ends (a queue), as it chooses. blu doesn't send any yet: a refinement cancels the turn
+  and sends a new request into the same session (for Codex there is also `codex app-server` with `turn/steer`).
 
-Sources: [announcement](https://agentclientprotocol.com/announcements/acp-v2-draft),
+Sources: [migration](https://agentclientprotocol.com/protocol/v2/migration),
 [v2 overview](https://agentclientprotocol.com/rfds/v2/overview.md),
-[migration](https://agentclientprotocol.com/protocol/v2/migration),
 [prompt RFD](https://agentclientprotocol.com/rfds/v2/prompt).
 
 ## An idea for the future: our own Node-compatible runtime on JavaScriptCore

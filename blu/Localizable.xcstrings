@@ -230,6 +230,16 @@
         }
       }
     },
+    "ACP v2 (preview)" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ACP v2 (предварительная версия)"
+          }
+        }
+      }
+    },
     "Adapter found" : {
       "localizations" : {
         "ru" : {
@@ -519,6 +529,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Снова спрашивать"
+          }
+        }
+      }
+    },
+    "Asked by a subagent: %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Спрашивает субагент: %@"
           }
         }
       }
@@ -1315,6 +1335,66 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Файл"
+          }
+        }
+      }
+    },
+    "MCP “%@”: `%@` not found" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MCP «%1$@»: команда `%2$@` не найдена"
+          }
+        }
+      }
+    },
+    "MCP “%@”: the agent doesn't support local MCP servers" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MCP «%@»: агент не поддерживает локальные MCP-серверы"
+          }
+        }
+      }
+    },
+    "paused" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "приостановлено"
+          }
+        }
+      }
+    },
+    "Talk to the agents in the next version of their protocol when they support it. Takes effect when the agent has no running tasks." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Общаться с агентами на следующей версии их протокола, если они её поддерживают. Применяется, когда у агента нет задач в работе."
+          }
+        }
+      }
+    },
+    "The agent no longer needs this permission" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Агенту больше не нужно это разрешение"
+          }
+        }
+      }
+    },
+    "The agent stopped without saying whether the task is done" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Агент остановился и не сообщил, выполнена ли задача"
           }
         }
       }

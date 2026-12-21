@@ -161,7 +161,7 @@ Text / voice (GPT-Live, Gemini Live) → AppModel → CommandParser (OpenAI, the
 | `blu/App` | `AppModel` (projects, blob states, commands, the voice delegate), app entry, `AppIdentity` |
 | `blu/Orchestration` | `TaskOrchestrator`: a queue per project, steering or a queue of refinements, cancel, permissions, restore |
 | `blu/Agents` | the `AgentAdapter` protocol, `AgentRegistry`, `MockAgentAdapter`, `ACPAgentAdapter` (Codex/Claude), `AgentLogin` |
-| `blu/Agents/ACP` | the ACP client from savoia: JSON-RPC over stdio, protocol types, launching the agent process |
+| `blu/Agents/ACP` | the ACP client from savoia: JSON-RPC over stdio, protocol types, launching the agent process; v1 and, behind a setting, v2 (D49) |
 | `blu/Persistence` | SQLiteData (GRDB): a schema by the CloudKit rules, `DatabaseStore`, `CloudSync` |
 | `blu/Voice` | `LiveVoiceSession` (WebSocket, delegations, interruption, reconnecting), the GPT-Live and Gemini Live protocols, audio with echo cancellation, the keys in the Keychain, the prompt, "oop-oop" |
 | `blu/Floating` | floating blob windows, the result panel next to a blob, the command bar, the hotkey |

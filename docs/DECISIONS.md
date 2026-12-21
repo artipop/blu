@@ -733,3 +733,34 @@ GPT-Live 1.2 came out on 2026-12-18 and Gemini Live 1 on 2026-12-16.
 - **Not checked live yet:** neither model has been talked to from blu (the key in `.env` has expired, there was no
   Gemini key). Gemini's messages follow Google's guide and its SDK's types (`@google/genai` 3.12.0); `mode` of a text
   turn is only in the types. To check: `BLU_VOICE_MODEL=gemini-live-1` with the live voice test (README).
+
+### D49. ACP v2 next to v1, opt-in
+
+ACP v2 is in Preview since 2026-11-20 (checked against schema `v2.0.0-beta.8`). It is not stable, and clients are
+advised to keep it opt-in and not to drop v1, so blu speaks both.
+- **The setting.** Settings ▸ General ▸ "ACP v2 (preview)" (`acpV2` in the defaults, `ACPSettings`), off by default.
+  Off, `initialize` asks for version 1 in the v1 shape, exactly as before. On, it asks for version 2 in the v2 shape,
+  and **the agent picks**: one that only knows v1 answers with 1 and the same connection goes on in v1. The setting is
+  read before a turn; a running agent process is replaced when no other turn needs it.
+- **Where the difference ends.** `ACPClient` hides the lifecycle: a prompt returns when its work is over, in both
+  versions. `ACPAgentAdapter` and `ACPMapping` translate the two kinds of updates and permission requests into the same
+  `AgentEvent`s. The orchestrator learned one thing, and it has no version in it: an agent may withdraw a permission
+  request (`approvalWithdrawn`).
+- **The end of a prompt** (`ACPv2Session`, no I/O). The answer to `session/prompt` only says that the message was
+  inserted. The prompt is over at the first transition from active to `idle` after that; repeated `idle` snapshots and
+  the end of other work (cancelled earlier, or the agent's own) don't count. An `idle` without a stop reason is a
+  failure: the agent didn't say the task is done.
+- **`session/resume` without a replay.** blu keeps its own transcripts, so it never asks for the history. Whatever is
+  replayed anyway stays out of the turn, as does a late patch of an earlier turn's message or tool call.
+- **Updates are patches by id.** `ACPTurnTranscript` keeps messages by id and applies patches to the stored tool call.
+  A permission request may name a call only by id; its title, files and the project's approval rules come from the
+  stored call.
+- **A request that doesn't say what it is about** (no `subject`, or an unknown one) has no `ApprovalSubject`, so no
+  approval rule covers it: the agent's prose is not something to match rules against.
+- **Subagents.** Sessions announced by `subagent_update` belong to the root session's turn. Their text and state stay
+  out of the answer, the files they change count as the task's, and their permission requests reach the user marked
+  with the subagent's title.
+- **MCP servers** need an absolute `command` in v2 (adapters refuse `npx`), so blu looks the command up in the `PATH`
+  of the server or of the agent; one that isn't found is reported and skipped.
+- **Checked with the real adapters** (handshake and `session/new` only, no prompts): claude-agent-acp 0.118.1 and
+  codex-acp 2.16.1 answer with version 2; claude-agent-acp 0.79.0 and codex-acp 2.2.2 answer with version 1.

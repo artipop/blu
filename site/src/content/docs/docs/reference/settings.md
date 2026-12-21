@@ -19,6 +19,8 @@ Open with **⌘,**.
 
 - **Floating blobs** — blobs above all apps (the default) or only in the main window.
 - **Blob style** — Liquid or Murmuration.
+- **ACP v2 (preview)** — talk to the agents in the next version of their protocol, if they support it (off by
+  default). See [Coding agents](/docs/guides/agents/#protocol-version).
 
 ## Models
 

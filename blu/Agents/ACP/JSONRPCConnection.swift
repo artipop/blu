@@ -13,6 +13,11 @@ actor JSONRPCConnection {
     private var pending: [Int: CheckedContinuation<ACPJSON, Error>] = [:]
     private var requestHandler: RequestHandler?
     private var notificationHandler: NotificationHandler?
+    /// Requests from the peer that are still being handled, by their id.
+    private var incoming: [String: Task<Void, Never>] = [:]
+    /// Answer messages that ACP v2 forbids (a batch, a request with a null id) with "invalid request". In v1 they
+    /// are ignored.
+    private var rejectsInvalidMessages = false
     private var readerTask: Task<Void, Never>?
     private(set) var isClosed = false
     /// Runs once, when the peer goes away or `close()` is called.
@@ -40,6 +45,8 @@ actor JSONRPCConnection {
         requestHandler = request
         notificationHandler = notification
     }
+
+    func rejectInvalidMessages() { rejectsInvalidMessages = true }
 
     func setOnClose(_ handler: (@Sendable () -> Void)?) {
         if isClosed { handler?() } else { onClose = handler }
@@ -88,18 +95,29 @@ actor JSONRPCConnection {
 
     // MARK: Incoming
 
+    /// The peer stopped waiting for a request of its own (`$/cancel_request`): the handler's task is cancelled and
+    /// answers in its own way. An unknown or answered id is ignored.
+    func cancelIncoming(id: ACPJSON) {
+        incoming[id.description]?.cancel()
+    }
+
     private func receive(line: String) async {
         let trimmed = line.trimmingCharacters(in: .whitespaces)
         guard !trimmed.isEmpty,
-              let message = try? JSONDecoder().decode(ACPJSON.self, from: Data(trimmed.utf8)),
-              let object = message.objectValue else { return }
+              let message = try? JSONDecoder().decode(ACPJSON.self, from: Data(trimmed.utf8)) else { return }
+        if rejectsInvalidMessages, message.arrayValue != nil || (message["method"] != nil && message["id"]?.isNull == true) {
+            try? respond(id: .null, error: .invalidRequest)
+            return
+        }
+        guard let object = message.objectValue else { return }
 
         if let method = object["method"]?.stringValue {
             let params = object["params"]
             if let id = object["id"], !id.isNull {
                 // Request from the peer: answered concurrently (a permission request waits for the user).
                 let handler = requestHandler
-                Task {
+                incoming[id.description] = Task {
+                    defer { self.incoming[id.description] = nil }
                     do {
                         guard let handler else { throw JSONRPCError.methodNotFound(method) }
                         let result = try await handler(method, params)

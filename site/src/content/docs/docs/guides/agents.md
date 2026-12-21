@@ -41,3 +41,9 @@ Without git or with worktrees off, the agent works in the folder itself, and the
 
 If an agent answers that it needs a sign-in, the result panel shows **Sign in in Terminal**. blu opens Terminal with
 the agent's login command; the tokens stay with the agent.
+
+## Protocol version
+
+blu talks to the agents in ACP v1. The next version, v2, is still a preview: to try it, turn on **ACP v2 (preview)**
+in Settings ▸ General. An agent that doesn't support v2 keeps working in v1, so update the agent's ACP adapter if you
+want the new version. The setting takes effect when the agent has no running tasks.

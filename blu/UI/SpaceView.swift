@@ -161,6 +161,7 @@ struct SettingsPopover: View {
     @Environment(AppModel.self) private var model
     @Environment(FloatingBlobsController.self) private var floating
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
+    @AppStorage(ACPSettings.v2Key) private var usesACPv2 = false
 
     var body: some View {
         @Bindable var model = model
@@ -180,6 +181,10 @@ struct SettingsPopover: View {
             }
             .pickerStyle(.segmented)
             .help("Liquid is one body; murmuration is a flock of hundreds of birds. Either way the blob scatters around the result's preview")
+            Toggle("ACP v2 (preview)", isOn: $usesACPv2)
+            Text("Talk to the agents in the next version of their protocol when they support it. Takes effect when the agent has no running tasks.")
+                .font(.caption).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .toggleStyle(.switch)
         .padding(16)

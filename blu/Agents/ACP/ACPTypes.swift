@@ -2,11 +2,18 @@
 import Foundation
 
 // Agent Client Protocol (https://agentclientprotocol.com) wire types, protocol version 1 — only what blu uses.
+// Version 2 is in ACPv2Types.swift (D49).
 // Property keys are camelCase; discriminator values are snake_case. Enum-like fields are kept as strings so
 // a value added by a newer agent does not make the whole message undecodable.
 
 nonisolated enum ACP {
-    static let protocolVersion = 1
+    /// The versions blu speaks. The client asks for the latest one it may use, the agent picks that or a lower one.
+    enum ProtocolVersion: Int, Comparable, Sendable {
+        case v1 = 1
+        case v2 = 2
+
+        static func < (lhs: Self, rhs: Self) -> Bool { lhs.rawValue < rhs.rawValue }
+    }
 
     // MARK: initialize
 
@@ -27,7 +34,7 @@ nonisolated enum ACP {
     }
 
     struct InitializeRequest: Codable, Sendable {
-        var protocolVersion = ACP.protocolVersion
+        var protocolVersion = ProtocolVersion.v1.rawValue
         var clientCapabilities = ClientCapabilities()
         var clientInfo: Implementation?
     }
@@ -155,9 +162,19 @@ nonisolated enum ACP {
         var line: Int?
     }
 
+    /// One file of a v2 diff. `operation`: add, delete, modify, move, copy.
+    struct FileChange: Sendable, Equatable {
+        var operation: String
+        var path: String
+        /// Where a moved or copied file came from.
+        var oldPath: String?
+    }
+
     enum ToolCallContent: Sendable, Equatable {
         case content(ContentBlock)
         case diff(path: String, oldText: String?, newText: String)
+        /// A v2 diff: the files it changes.
+        case changes([FileChange])
         case terminal(terminalId: String)
 
         init?(json: ACPJSON) {
@@ -172,6 +189,15 @@ nonisolated enum ACP {
                 self = .terminal(terminalId: json["terminalId"]?.stringValue ?? "")
             default:
                 return nil
+            }
+        }
+
+        /// The files a diff touches; empty for other content.
+        var changedPaths: [String] {
+            switch self {
+            case .diff(let path, _, _): [path]
+            case .changes(let changes): changes.flatMap { [$0.oldPath, $0.path].compactMap(\.self) }
+            case .content, .terminal: []
             }
         }
     }
@@ -208,6 +234,12 @@ nonisolated enum ACP {
             content = json["content"]?.arrayValue?.compactMap(ToolCallContent.init(json:))
             locations = json["locations"]?.arrayValue?.compactMap { try? $0.decode(ToolCallLocation.self) }
             toolName = json["_meta"]?["claudeCode"]?["toolName"]?.stringValue
+        }
+
+        /// Every file the call names, in its locations and its diffs.
+        var paths: [String] {
+            let all = (locations ?? []).map(\.path) + (content ?? []).flatMap(\.changedPaths)
+            return all.reduce(into: []) { if !$0.contains($1) { $0.append($1) } }
         }
     }
 

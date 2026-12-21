@@ -2,7 +2,7 @@
 import Foundation
 
 /// JSON-RPC 2.0 error object.
-nonisolated struct JSONRPCError: Error, Codable, Sendable, LocalizedError {
+nonisolated struct JSONRPCError: Error, Codable, Sendable, Equatable, LocalizedError {
     var code: Int
     var message: String
     var data: ACPJSON?
@@ -46,6 +46,10 @@ nonisolated struct JSONRPCError: Error, Codable, Sendable, LocalizedError {
     static func methodNotFound(_ method: String) -> JSONRPCError { .init(code: -32601, message: "Method not found: \(method)") }
     static func invalidParams(_ detail: String) -> JSONRPCError { .init(code: -32602, message: "Invalid params: \(detail)") }
     static func internalError(_ detail: String) -> JSONRPCError { .init(code: -32603, message: detail) }
+    /// ACP: the request was cancelled before it took effect.
+    static let requestCancelledCode = -32800
+    /// ACP v2: no such session, or it isn't active on this connection.
+    static let resourceNotFoundCode = -32002
     /// Local code (not sent by agents): the agent process went away. Distinct from ACP's -32000 `auth_required`.
     static let connectionClosedCode = -32099
     static let connectionClosed = JSONRPCError(code: connectionClosedCode, message: "Connection closed")

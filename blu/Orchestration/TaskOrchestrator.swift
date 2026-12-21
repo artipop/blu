@@ -475,6 +475,14 @@ final class TaskOrchestrator {
             update(task)
             pendingApprovals[taskId] = request
             onBlobEvent(task.projectId, .approvalRequested)
+        case .approvalWithdrawn(let approvalId):
+            guard pendingApprovals[taskId]?.id == approvalId else { return }
+            pendingApprovals[taskId] = nil
+            task.status = .running
+            task.transcript.append(TranscriptEntry(at: now(), role: .system,
+                                                   text: String(localized: "The agent no longer needs this permission")))
+            update(task)
+            onBlobEvent(task.projectId, .approvalResolved)
         case .completed(let summary, let drafts):
             task.resultSummary = summary
             tasks[taskId] = task

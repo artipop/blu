@@ -129,7 +129,7 @@ baseline (`--accept`) with the change. Details in `evals/README.md` (D41).
 | `blu/Prompts` | built-in prompt rules `commands.md`, `voice.md`, `conversation.md` (English); `PromptLibrary` — the user's versions in the DB, three-way merge on updates |
 | `blu/Orchestration` | `TaskOrchestrator` (one for the app): per project — conversations (each an agent session, optionally a git worktree) and queues; `GitWorktrees` |
 | `blu/Agents` | `AgentAdapter`, `ACPAgentAdapter` (Claude/Codex over ACP), `MockAgentAdapter`, approvals mapping |
-| `blu/Agents/ACP` | ACP client (adapted from Savoia, `../six`): JSON-RPC over stdio, protocol types, process launch |
+| `blu/Agents/ACP` | ACP client (adapted from Savoia, `../six`): JSON-RPC over stdio, protocol types, process launch; v1 and, behind a setting, v2 (`ACPv2Types`, `ACPv2Session`, D49) |
 | `blu/Models` | `Project` (+ settings: worktrees, MCP servers, approval rules), `AgentTask`, `BlobColor`, states |
 | `blu/Persistence` | SQLiteData (GRDB), schema by CloudKit rules, `DatabaseStore`, `CloudSync` |
 | `blu/Voice` | `LiveVoiceSession` (WebSocket, delegation, interruption, reconnect), a `VoiceWire` per provider (`GPTLiveWire`, `GeminiLiveWire`; D48), audio, `VoicePrompt`, `VoiceEvent`, Keychain |
@@ -150,14 +150,16 @@ Key facts:
   JSON data (`CommandPrompt.contextJSON`, `VoiceEvent`, `ConversationChoiceQuestion`);
   no natural-language instructions to a model live in code. User edits live in the `prompts` table (synced);
   `BLU_PROMPTS_DIR` points the built-in texts at a folder on disk for development and evals.
-- **MCP per project (D35):** `ProjectSettings.mcpServers` go to the agent in `session/new`/`session/load`; secret
+- **MCP per project (D35):** `ProjectSettings.mcpServers` go to the agent when a session is opened or restored; secret
   values are in the Keychain (`<bundle id>.mcp`, account `<project>/<server>/<NAME>`), never in synced settings.
+- **ACP versions (D49):** the agent picks v1 or v2 in the handshake; v2 is asked for only with the setting on. Apart
+  from the toggle, nothing outside `blu/Agents` knows the version.
 - **Approval rules (D36):** "always allow similar" / a whole MCP server / everything, stored per project; covered
   requests are approved by the orchestrator without asking.
 - **Storage:** `~/Library/Application Support/blu/` (dev: `blu.dev/`; `blobs.sqlite`, `Worktrees/`, `models.json`); projects and prompts sync through CloudKit
   when the app is signed with a container; folders, tasks and paths are local. The OpenAI key is in the Keychain
   (`<bundle id>.openai`), the optional Gemini one too (`<bundle id>.gemini`).
-- **Logs:** subsystem = the bundle identifier (`org.deffun.blu`, `org.deffun.blu.dev`; `BEGINSWITH "org.deffun.blu"` for both), categories `voice`, `commands`, `prompts`, `models`.
+- **Logs:** subsystem = the bundle identifier (`org.deffun.blu`, `org.deffun.blu.dev`; `BEGINSWITH "org.deffun.blu"` for both), categories `voice`, `commands`, `prompts`, `models`, `agents`.
 
 ## Related repositories
 
@@ -170,7 +172,7 @@ Stages 0–3 are done: storage, floating blobs, text and voice addressing (GPT-L
 parallel conversations, Codex and Claude over ACP, MCP per project, approval rules, voice scenarios with test
 profiles and test plans, editable prompts, localization (English by default, D39), the model list from providers
 (D40), evals (D41), separate dev and release apps (D44), Gemini Live next to GPT-Live (D48, not checked live yet). Being tried: the conversation choice by a decision model
-(D46, a toggle, off by default). Next: more voice providers — see `docs/ROADMAP.md`.
+(D46, a toggle, off by default) and ACP v2 (D49, a toggle, off by default). Next: more voice providers — see `docs/ROADMAP.md`.
 
 Branch: `main`, the working branch everything goes into; the remote is `origin` (`github.com/artipop/blu`). A push to
 `main` that touches `site/` publishes the site (`.github/workflows/pages.yml`).
