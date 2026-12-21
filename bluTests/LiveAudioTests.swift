@@ -11,7 +11,7 @@ struct LiveAudioTests {
         let audio = EngineVoiceAudio()
         let received = Counter()
         audio.onInput = { data in received.add(data.count) }
-        try audio.start()
+        try audio.start(inputSampleRate: LiveProtocol.sampleRate)
         defer { audio.stop() }
         try await Task.sleep(for: .seconds(1.5))
         #expect(received.value > 0, "no microphone audio arrived")
@@ -31,7 +31,7 @@ struct LiveAudioTests {
 
         // Restart works after a stop (no leftover tap).
         audio.stop()
-        try audio.start()
+        try audio.start(inputSampleRate: LiveProtocol.sampleRate)
     }
 }
 

@@ -700,3 +700,36 @@ one look; Starlight gives search, the sidebar and i18n.
 - Deploy: GitHub Actions (`.github/workflows/pages.yml`) builds on pull requests and publishes to GitHub Pages on a
   push to `main` (the working branch since 2026-11-03; `dev` was renamed to it) that touches `site/`, or by hand.
   The Pages source must be "GitHub Actions".
+
+## 2026-12-21
+
+### D48. Two voice providers: GPT-Live 1.2 and Gemini Live 1
+
+GPT-Live 1.2 came out on 2026-12-18 and Gemini Live 1 on 2026-12-16.
+- **GPT-Live 1.2** speaks the same protocol, so it is only the new first preference (then 1.1, then 1) and the
+  fallback. An account that doesn't list it yet gets the next one. Its new features aren't used: video needs WebRTC,
+  `speech_eagerness` stays at its default.
+- **One session, a wire per provider.** `LiveVoiceSession` (was `GPTLiveVoiceSession`) owns audio, states, reconnects
+  and key handling; a `VoiceWire` only encodes and decodes messages, with one value per connection. The provider
+  follows from the picked voice model, there is no separate setting. The model is fixed from turning the voice on until
+  turning it off, reconnects included: the provider decides the microphone's sample rate (24 kHz or 16 kHz).
+- **Gemini over the Live Interactions API** (WebSocket, `v1beta`), not the older `BidiGenerateContent`: text turns have
+  delivery modes there. `queue` is "say it", `silent` is "keep it in mind".
+- **Delegation is a function call**, `delegate_to_app(words)`: the model passes the user's words itself, so there is no
+  matching of transcripts by time. The rule for it is in `voice.md`; the declaration only names things. The first
+  answer to a request is the function's result, the task's outcome later is a text turn (a call takes one result).
+- **Interruption** comes from `output.interrupted`. The user's transcript can't be the sign, as it is for GPT-Live: it
+  may trail behind the model's answer and would cut it off.
+- **No Gemini Live Duplex 1**, though it is full-duplex like GPT-Live: it takes no text during a session, so it could
+  not tell about a finished task; it is also tuned for English and not meant for always-on apps. `gemini-4-live` and
+  older speak only the old protocol.
+- **Gemini is optional.** Its key is a Keychain item of its own (`<bundle id>.gemini`), without it the provider isn't
+  asked for models (`ModelProvider.isConfigured`). "Automatic" never picks Gemini. The OpenAI key is needed either way:
+  commands are parsed by an OpenAI model.
+- When the server drains a Gemini connection, the voice starts a new session instead of resuming the old one, as with
+  GPT-Live: the instructions carry the projects and their last tasks.
+- **A rejected key or session start is reported at once** for both providers instead of after five reconnects. Checked
+  with a wrong key: OpenAI answers 401 to the handshake, Gemini opens the socket and sends an `invalid_request` error.
+- **Not checked live yet:** neither model has been talked to from blu (the key in `.env` has expired, there was no
+  Gemini key). Gemini's messages follow Google's guide and its SDK's types (`@google/genai` 3.12.0); `mode` of a text
+  turn is only in the types. To check: `BLU_VOICE_MODEL=gemini-live-1` with the live voice test (README).

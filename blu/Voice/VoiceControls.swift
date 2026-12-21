@@ -6,11 +6,11 @@ import Observation
 @MainActor
 @Observable
 final class VoiceControls {
-    let voice: GPTLiveVoiceSession
+    let voice: LiveVoiceSession
     private(set) var hotKeyTitle: String?
     @ObservationIgnored private var hotKey: GlobalHotKey?
 
-    init(voice: GPTLiveVoiceSession) {
+    init(voice: LiveVoiceSession) {
         self.voice = voice
         guard ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil else { return }
         hotKey = GlobalHotKey(modifiers: optionKey | shiftKey,

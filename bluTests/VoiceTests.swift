@@ -4,7 +4,7 @@ import Testing
 
 // MARK: Fakes
 
-/// Scripted GPT-Live socket: records what the app sends, delivers what the test pushes.
+/// Scripted voice socket: records what the app sends, delivers what the test pushes.
 nonisolated final class FakeLiveTransport: LiveTransport, @unchecked Sendable {
     private let lock = NSLock()
     private var _sent: [String] = []
@@ -21,7 +21,7 @@ nonisolated final class FakeLiveTransport: LiveTransport, @unchecked Sendable {
     /// Sent events of one type, decoded.
     func sent(_ type: String) -> [[String: Any]] {
         sent.compactMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) as? [String: Any] }
-            .filter { $0["type"] as? String == type }
+            .filter { ($0["type"] ?? $0["event_type"]) as? String == type }
     }
 
     func connect() async throws {}
@@ -36,7 +36,7 @@ nonisolated final class FakeLiveTransport: LiveTransport, @unchecked Sendable {
         let data = try! JSONSerialization.data(withJSONObject: event)
         continuation.yield(String(decoding: data, as: UTF8.self))
     }
-    func drop() { continuation.finish(throwing: URLError(.networkConnectionLost)) }
+    func drop(_ error: any Error = URLError(.networkConnectionLost)) { continuation.finish(throwing: error) }
 }
 
 @MainActor
@@ -45,10 +45,14 @@ final class FakeVoiceAudio: VoiceAudio {
     var onPlaybackIdle: (() -> Void)?
     private(set) var isPlaying = false
     private(set) var started = false
+    private(set) var inputSampleRate: Double?
     private(set) var played: [Data] = []
     private(set) var flushCount = 0
 
-    func start() throws { started = true }
+    func start(inputSampleRate: Double) throws {
+        started = true
+        self.inputSampleRate = inputSampleRate
+    }
     func stop() { started = false; isPlaying = false }
     func play(_ pcm: Data) { played.append(pcm); isPlaying = true }
     func flush() { flushCount += 1; isPlaying = false }
@@ -70,7 +74,7 @@ final class RecordingVoiceDelegate: VoiceSessionDelegate {
 @Suite("GPT-Live protocol")
 struct LiveProtocolTests {
     @Test func decodesRealEvents() {
-        // Shapes recorded from a live gpt-live-1 session.
+        // Shapes recorded from a live GPT-Live session.
         #expect(LiveProtocol.decode(#"{"event_id":"e","type":"session.started","client_event_id":"start1","session":{"id":"live_u0_x","model":"gpt-live-1"}}"#)
                 == .started(sessionId: "live_u0_x"))
         #expect(LiveProtocol.decode(#"{"type":"session.input_transcript.delta","start_ms":2400,"end_ms":2600,"delta":" Blue","event_id":"e"}"#)
@@ -89,10 +93,10 @@ struct LiveProtocolTests {
     }
 
     @Test func sessionStartUsesClientDelegationAndPCM24k() throws {
-        let json = try #require(try JSONSerialization.jsonObject(with: Data(LiveProtocol.sessionStart(instructions: "hi").utf8)) as? [String: Any])
+        let json = try #require(try JSONSerialization.jsonObject(with: Data(LiveProtocol.sessionStart(instructions: "hi", model: "picked").utf8)) as? [String: Any])
         #expect(json["type"] as? String == "session.start")
         let session = try #require(json["session"] as? [String: Any])
-        #expect(session["model"] as? String == "gpt-live-1")
+        #expect(session["model"] as? String == "picked")
         #expect(session["instructions"] as? String == "hi")
         #expect((session["delegation"] as? [String: Any])?["type"] as? String == "client")
         let format = (session["audio"] as? [String: Any])?["format"] as? [String: Any]
@@ -179,21 +183,21 @@ struct LiveProtocolTests {
 
 // MARK: Session
 
-@Suite("GPT-Live session")
+@Suite("Live voice session")
 @MainActor
-struct GPTLiveVoiceSessionTests {
+struct LiveVoiceSessionTests {
     final class Rig {
         var transports: [FakeLiveTransport] = []
         let audio = FakeVoiceAudio()
         let delegate = RecordingVoiceDelegate()
-        let session: GPTLiveVoiceSession
+        let session: LiveVoiceSession
 
-        init(key: String? = "sk-test", microphone: Bool = true) {
+        init(key: String? = "sk-test", gemini: String? = nil, microphone: Bool = true) {
             let box = TransportBox()
-            session = GPTLiveVoiceSession(secrets: InMemorySecretStore(key), audio: audio,
-                                          defaults: UserDefaults(suiteName: UUID().uuidString)!,
-                                          makeTransport: { _ in box.make() },
-                                          requestMicrophone: { microphone })
+            session = LiveVoiceSession(secrets: [.openai: InMemorySecretStore(key), .gemini: InMemorySecretStore(gemini)],
+                                       audio: audio, defaults: UserDefaults(suiteName: UUID().uuidString)!,
+                                       makeTransport: { _, _ in box.make() },
+                                       requestMicrophone: { microphone })
             session.transcriptGrace = .zero
             session.reconnectDelays = [.milliseconds(10), .milliseconds(10)]
             session.delegate = delegate
@@ -221,7 +225,7 @@ struct GPTLiveVoiceSessionTests {
 
     @Test func withoutKeyItFailsHonestly() async {
         let rig = Rig(key: nil)
-        #expect(rig.session.unavailableReason == GPTLiveVoiceSession.noKeyReason)
+        #expect(rig.session.unavailableReason == VoiceProvider.openai.noKeyReason)
         await rig.session.start()
         #expect(rig.session.state == .error)
         #expect(rig.transports.isEmpty)
@@ -348,6 +352,25 @@ struct GPTLiveVoiceSessionTests {
         rig.transport.push(["type": "error", "error": ["code": "invalid_api_key", "message": "Incorrect API key"]])
         #expect(await waitUntil { rig.session.state == .error })
         #expect(rig.session.unavailableReason?.contains("Incorrect API key") == true)
+    }
+
+    /// A wrong key or model is reported at once, not after a minute of reconnecting.
+    @Test func aRejectedSessionStartIsFatal() async {
+        let rig = Rig()
+        await rig.session.start()
+        rig.transport.push(["type": "error", "error": ["code": "invalid_request", "message": "No such model"]])
+        #expect(await waitUntil { rig.session.state == .error })
+        #expect(rig.session.unavailableReason?.contains("No such model") == true)
+        #expect(rig.transports.count == 1)
+    }
+
+    @Test func aRefusedKeyIsNotRetried() async {
+        let rig = Rig()
+        await rig.session.start()
+        rig.transport.drop(LiveKeyRefused(status: 401))
+        #expect(await waitUntil { rig.session.state == .error })
+        #expect(rig.session.unavailableReason?.contains("401") == true)
+        #expect(rig.transports.count == 1)
     }
 
     @Test func stopClosesEverything() async {

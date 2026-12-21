@@ -7,7 +7,7 @@ Guide for coding agents working in this repository. The app is called **blu** ev
 A native macOS app (Swift 6, SwiftUI, macOS 27, Xcode 27). Every project is a living colored blob floating on the
 screen; the user talks to blobs by voice or text — by name, alias, color or place on the screen ("blue, fix the
 menu", "the top one, what's up?"). Coding agents (Claude, Codex) do the work in the projects over ACP; the app
-parses commands with an LLM, routes them, runs the agents and reports back by voice (GPT-Live).
+parses commands with an LLM, routes them, runs the agents and reports back by voice (GPT-Live or Gemini Live).
 
 The app and its agents are **general-purpose** (for now skewed towards software development and git). Nothing in
 code or prompts may assume a particular project, phrase, service or stack.
@@ -33,7 +33,7 @@ scripts/install.sh                       # Release "blu" into /Applications (ref
 ```
 
 **Two apps, separate data (D44).** Debug is "blu dev" (`org.deffun.blu.dev`): its own data folder
-(`Application Support/blu.dev`), Keychain items (`org.deffun.blu.dev.openai`, `….mcp`), defaults and log subsystem.
+(`Application Support/blu.dev`), Keychain items (`org.deffun.blu.dev.openai`, `….gemini`, `….mcp`), defaults and log subsystem.
 Release is "blu" (`org.deffun.blu`, `Application Support/blu`) — the one Artem uses every day from /Applications.
 Develop, run and test only the dev app; never touch the release app's data. Names come from `AppIdentity`, never
 hardcode a bundle identifier, folder or Keychain service. When another session holds the default DerivedData, build
@@ -132,7 +132,7 @@ baseline (`--accept`) with the change. Details in `evals/README.md` (D41).
 | `blu/Agents/ACP` | ACP client (adapted from Savoia, `../six`): JSON-RPC over stdio, protocol types, process launch |
 | `blu/Models` | `Project` (+ settings: worktrees, MCP servers, approval rules), `AgentTask`, `BlobColor`, states |
 | `blu/Persistence` | SQLiteData (GRDB), schema by CloudKit rules, `DatabaseStore`, `CloudSync` |
-| `blu/Voice` | `GPTLiveVoiceSession` (WebSocket, client delegation, interruption, reconnect), audio, `VoicePrompt`, `VoiceEvent`, Keychain |
+| `blu/Voice` | `LiveVoiceSession` (WebSocket, delegation, interruption, reconnect), a `VoiceWire` per provider (`GPTLiveWire`, `GeminiLiveWire`; D48), audio, `VoicePrompt`, `VoiceEvent`, Keychain |
 | `blu/Floating`, `blu/UI`, `blu/Shaders` | floating blob windows, result panel, project editor, settings, Metal blob shader |
 | `bluTests` | unit tests, a fake ACP agent in python, voice scenarios, live tests (off by default) |
 | `site` | the landing (Astro) and the user guide (Starlight), English + Russian; `site/README.md` (D47) |
@@ -156,7 +156,7 @@ Key facts:
   requests are approved by the orchestrator without asking.
 - **Storage:** `~/Library/Application Support/blu/` (dev: `blu.dev/`; `blobs.sqlite`, `Worktrees/`, `models.json`); projects and prompts sync through CloudKit
   when the app is signed with a container; folders, tasks and paths are local. The OpenAI key is in the Keychain
-  (`<bundle id>.openai`).
+  (`<bundle id>.openai`), the optional Gemini one too (`<bundle id>.gemini`).
 - **Logs:** subsystem = the bundle identifier (`org.deffun.blu`, `org.deffun.blu.dev`; `BEGINSWITH "org.deffun.blu"` for both), categories `voice`, `commands`, `prompts`, `models`.
 
 ## Related repositories
@@ -169,8 +169,8 @@ Key facts:
 Stages 0–3 are done: storage, floating blobs, text and voice addressing (GPT-Live), project folders and worktrees,
 parallel conversations, Codex and Claude over ACP, MCP per project, approval rules, voice scenarios with test
 profiles and test plans, editable prompts, localization (English by default, D39), the model list from providers
-(D40), evals (D41), separate dev and release apps (D44). Being tried: the conversation choice by a decision model
-(D46, a toggle, off by default). Next: other voice providers — see `docs/ROADMAP.md`.
+(D40), evals (D41), separate dev and release apps (D44), Gemini Live next to GPT-Live (D48, not checked live yet). Being tried: the conversation choice by a decision model
+(D46, a toggle, off by default). Next: more voice providers — see `docs/ROADMAP.md`.
 
 Branch: `main`, the working branch everything goes into; the remote is `origin` (`github.com/artipop/blu`). A push to
 `main` that touches `site/` publishes the site (`.github/workflows/pages.yml`).

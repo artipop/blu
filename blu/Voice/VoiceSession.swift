@@ -30,7 +30,7 @@ extension VoiceSessionDelegate {
     func voiceSessionDidStart() {}
 }
 
-/// One shared voice session per app (GPT-Live with client delegation).
+/// One shared voice session per app.
 /// Independent from task state: losing voice never affects running tasks.
 @MainActor
 protocol VoiceSession: AnyObject {

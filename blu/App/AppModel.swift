@@ -715,7 +715,7 @@ final class AppModel {
 }
 
 extension AppModel: VoiceSessionDelegate {
-    /// GPT-Live handed over the user's words: route them exactly like a typed command, then answer by voice
+    /// The voice model handed over the user's words: route them exactly like a typed command, then answer by voice
     /// with what the blobs said. Repeated delegation ids are deduplicated by the orchestrator.
     func voiceSession(didDelegate delegationId: String, transcript: String) {
         let text = transcript.trimmingCharacters(in: .whitespacesAndNewlines)

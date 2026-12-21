@@ -27,12 +27,10 @@ The user's list as of 2026-10-29. The order is not final; the decisions on each 
    the first fresh model from a short list chosen by evals (`gpt-6.1-terra` now), and tests and cassettes take
    the picked model. Next: the on-device model's provider together with item 7; the prices of new models for the
    evals.
-10. **Other voice providers (next up).** The voice is only GPT-Live now (`GPTLiveVoiceSession`). Try Grok (the
-   xAI voice realtime API), Gemini Live, the Qwen realtime model (Omni) and ElevenLabs (their realtime agents).
-   Check what exactly is available and under which names at the time of the work. Each is its own `VoiceSession`
-   implementation, with the provider and the voice picked in the settings. GPT-Live delegates to the app with
-   client delegation, the others with a tool call (function calling); the "delegating the user's words" event
-   should become common. The voice prompt and the events (D38) no longer depend on the provider. Compare by evals:
+10. **Other voice providers (started).** GPT-Live and Gemini Live 1 work through one session, `LiveVoiceSession`, with
+   a `VoiceWire` per provider (D48). First, talk to both for real: Gemini hasn't been checked live. Then try Grok (the
+   xAI voice realtime API), the Qwen realtime model (Omni) and ElevenLabs (their realtime agents): each is another
+   `VoiceWire` with delegation as a function call. Picking the voice itself in the settings isn't done. Compare by evals:
    understanding Russian speech, latency to the first sound, interruption, price per minute. The eval (D41,
    `evals/README.md`) has a place for it: a voice suite over the same report, with `first_audio_ms`, `barge_in_ms`
    and cost as metrics.
@@ -109,6 +107,5 @@ What it would take:
 
 First, collect the list of Node modules the adapters actually call and check whether a trimmed set would do.
 
-Current state: the `main` branch: floating blobs (the main mode), the voice through GPT-Live 1 with client
-delegation, Codex/Claude over ACP, SQLite. Postponed from the spec: Stage 4 (artifacts: WKWebView, images, diffs;
+Current state: the `main` branch: floating blobs (the main mode), the voice through GPT-Live or Gemini Live, Codex/Claude over ACP, SQLite. Postponed from the spec: Stage 4 (artifacts: WKWebView, images, diffs;
 largely the same as items 4–5), Stage 5 (libghostty), iCloud sync (needs signing).

@@ -1,13 +1,17 @@
 import Foundation
 
-/// Wire format of the GPT-Live primary WebSocket (`wss://api.openai.com/v1/live/sessions`).
-/// Pure encode/decode, no I/O. Only the events this app uses are modelled; everything else is `.other`.
+/// What a voice provider's socket tells the session (`VoiceWire`). Only what this app uses; everything else is `.other`.
 nonisolated enum LiveServerEvent: Equatable, Sendable {
     case started(sessionId: String)
     case inputTranscript(LiveTranscriptFragment)
     case outputTranscript(LiveTranscriptFragment)
     case outputAudio(Data)
+    /// A request without its text (GPT-Live): the words are the user's transcript before `offsetMs`.
     case delegationCreated(id: String, offsetMs: Int)
+    /// A request with its words (a function call of the model).
+    case delegated(id: String, words: String)
+    /// The user talks over the model, which has stopped.
+    case interrupted
     /// `session.{commentary,thinking,instructions}.appended`: context accepted.
     case appended(clientEventId: String?)
     case closed(reason: String?)
@@ -27,6 +31,7 @@ nonisolated struct LiveError: Equatable, Sendable {
     var clientEventId: String?
 }
 
+/// Wire format of the GPT-Live primary WebSocket. Pure encode/decode, no I/O.
 nonisolated enum LiveProtocol {
     static let url = URL(string: "wss://api.openai.com/v1/live/sessions")!
     /// The model is picked in Settings ▸ Models (D40); this one is used when nothing else is known.

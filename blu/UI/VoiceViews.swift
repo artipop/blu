@@ -1,34 +1,19 @@
 import SwiftUI
 
-/// Voice settings: API key in the Keychain, microphone mode, status.
+/// Voice settings: API keys in the Keychain, microphone mode, status.
 struct VoiceSettingsView: View {
-    @Environment(GPTLiveVoiceSession.self) private var voice
+    @Environment(LiveVoiceSession.self) private var voice
     @Environment(VoiceControls.self) private var controls
-    @State private var keyDraft = ""
-    @State private var keyError: String?
     @AppStorage(VoiceLanguage.defaultsKey) private var voiceLanguage = ""
 
     var body: some View {
         @Bindable var voice = voice
         Form {
-            Section("GPT-Live") {
-                if voice.hasAPIKey {
-                    LabeledContent("OpenAI key") {
-                        HStack {
-                            Label("in the Keychain", systemImage: "key.fill").foregroundStyle(.secondary)
-                            Button("Delete", role: .destructive) { voice.deleteAPIKey() }
-                        }
-                    }
-                } else {
-                    SecureField("OpenAI key (sk-…)", text: $keyDraft)
-                        .onSubmit(saveKey)
-                    HStack {
-                        Text("Kept only in the macOS Keychain.").font(.caption).foregroundStyle(.secondary)
-                        Spacer()
-                        Button("Save", action: saveKey).disabled(keyDraft.trimmingCharacters(in: .whitespaces).isEmpty)
-                    }
-                }
-                if let keyError { Text(keyError).font(.caption).foregroundStyle(.red) }
+            Section("API keys") {
+                VoiceKeyRow(provider: .openai)
+                VoiceKeyRow(provider: .gemini)
+                Text("Kept only in the macOS Keychain. The OpenAI key is also used to parse commands. The Gemini key is optional: it adds Gemini Live to the voice models in Settings ▸ Models.")
+                    .font(.caption).foregroundStyle(.secondary)
             }
             Section("Microphone") {
                 Picker("Mode", selection: $voice.micMode) {
@@ -67,21 +52,61 @@ struct VoiceSettingsView: View {
         case .pushToTalk: String(localized: "Hold \(key) while you talk; the rest of the time the model hears silence.")
         }
     }
+}
 
-    private func saveKey() {
-        do {
-            try voice.saveAPIKey(keyDraft)
-            keyDraft = ""
-            keyError = nil
-        } catch {
-            keyError = error.localizedDescription
+/// A provider's key: where it is, or a field to add it.
+private struct VoiceKeyRow: View {
+    @Environment(LiveVoiceSession.self) private var voice
+    @Environment(ModelCatalog.self) private var catalog
+    let provider: VoiceProvider
+    @State private var draft = ""
+    @State private var error: String?
+
+    var body: some View {
+        if voice.keys.contains(provider) {
+            LabeledContent(title) {
+                HStack {
+                    Label("in the Keychain", systemImage: "key.fill").foregroundStyle(.secondary)
+                    Button("Delete", role: .destructive) {
+                        voice.deleteAPIKey(for: provider)
+                        refreshModels()
+                    }
+                }
+            }
+        } else {
+            HStack {
+                SecureField(title, text: $draft).onSubmit(save)
+                Button("Save", action: save).disabled(draft.trimmingCharacters(in: .whitespaces).isEmpty)
+            }
+        }
+        if let error { Text(error).font(.caption).foregroundStyle(.red) }
+    }
+
+    private var title: String {
+        switch provider {
+        case .openai: String(localized: "OpenAI key")
+        case .gemini: String(localized: "Gemini key")
         }
     }
+
+    private func save() {
+        do {
+            try voice.saveAPIKey(draft, for: provider)
+            draft = ""
+            error = nil
+            refreshModels()
+        } catch {
+            self.error = error.localizedDescription
+        }
+    }
+
+    /// The key decides which models are listed.
+    private func refreshModels() { Task { await catalog.refresh() } }
 }
 
 /// Microphone button: shows the voice state and toggles voice.
 struct VoiceToggleButton: View {
-    @Environment(GPTLiveVoiceSession.self) private var voice
+    @Environment(LiveVoiceSession.self) private var voice
     @Environment(VoiceControls.self) private var controls
     var size: CGFloat = 20
 
@@ -124,7 +149,7 @@ struct VoiceToggleButton: View {
 
 /// What the voice model is saying now.
 struct VoiceCaption: View {
-    @Environment(GPTLiveVoiceSession.self) private var voice
+    @Environment(LiveVoiceSession.self) private var voice
 
     var body: some View {
         if !voice.caption.isEmpty {

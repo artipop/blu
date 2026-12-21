@@ -13,7 +13,7 @@ struct ModelsSettingsView: View {
             }
             Section {
                 ModelPicker(role: .voice, title: "Voice")
-                Text("Runs the spoken conversation. Only GPT-Live session models are listed. Takes effect the next time the voice connects.")
+                Text("Runs the spoken conversation: GPT-Live, or Gemini Live once its key is in the voice settings. Takes effect the next time you turn the voice on.")
                     .font(.caption).foregroundStyle(.secondary)
             }
             ConversationChoiceSection()

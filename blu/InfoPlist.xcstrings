@@ -44,13 +44,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "The microphone lets you talk to your projects. Audio goes to GPT-Live only while the voice is on and is never saved."
+            "value" : "The microphone lets you talk to your projects. Audio goes to the voice model you picked (OpenAI or Google) only while the voice is on and is never saved."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Микрофон нужен, чтобы говорить с проектами голосом. Аудио передаётся в GPT-Live только пока включён голосовой режим и нигде не сохраняется."
+            "value" : "Микрофон нужен, чтобы говорить с проектами голосом. Аудио передаётся выбранной голосовой модели (OpenAI или Google), только пока включён голосовой режим, и нигде не сохраняется."
           }
         }
       }

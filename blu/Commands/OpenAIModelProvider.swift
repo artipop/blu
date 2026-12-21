@@ -14,8 +14,9 @@ nonisolated struct OpenAIModelProvider: ModelProvider {
     static let preferredCommandModels = ["gpt-6.1-terra", "gpt-5.6-luna", "gpt-6-astra"]
     /// When the list never loaded.
     static let fallbackCommandModel = "gpt-6.1-terra"
-    static let preferredVoiceModels = ["gpt-live-1"]
-    static let fallbackVoiceModel = "gpt-live-1"
+    /// The newest first: one protocol, and no voice eval yet to choose by.
+    static let preferredVoiceModels = ["gpt-live-1.2", "gpt-live-1.1", "gpt-live-1"]
+    static let fallbackVoiceModel = "gpt-live-1.2"
     /// The models the Decisions API serves: the list has no capabilities, and OpenAI documents them by name (D46).
     static let decisionModels = ["gpt-6-luna"]
     static let fallbackDecisionModel = "gpt-6-luna"

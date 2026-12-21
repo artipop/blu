@@ -3,7 +3,7 @@ import SwiftUI
 @main
 struct BluApp: App {
     @State private var model: AppModel
-    @State private var voice: GPTLiveVoiceSession
+    @State private var voice: LiveVoiceSession
     @State private var voiceControls: VoiceControls
     @State private var floating: FloatingBlobsController
     @State private var catalog: ModelCatalog
@@ -11,16 +11,16 @@ struct BluApp: App {
     init() {
         // One cached key for the voice and for command parsing: the Keychain is asked once.
         let secrets = CachingSecretStore(KeychainSecretStore())
-        let voice = GPTLiveVoiceSession(secrets: secrets)
+        let geminiSecrets = CachingSecretStore(KeychainSecretStore.gemini)
+        let voice = LiveVoiceSession(secrets: [.openai: secrets, .gemini: geminiSecrets])
         // Models come from the providers' lists, cached on disk (D40). A stale list is refreshed in the background
         // when the key is read anyway (a command, the voice connecting, Settings), not at launch: reading the
         // key may ask for the Keychain password.
-        let catalog = ModelCatalog(providers: [OpenAIModelProvider(secrets: secrets)],
+        let catalog = ModelCatalog(providers: [OpenAIModelProvider(secrets: secrets),
+                                               GeminiModelProvider(secrets: geminiSecrets)],
                                    cacheURL: ModelCatalog.defaultCacheURL)
-        voice.model = {
-            catalog.refreshIfStale()
-            return catalog.resolved(.voice) ?? LiveProtocol.defaultModel
-        }
+        voice.model = { catalog.resolved(.voice) ?? LiveProtocol.defaultModel }
+        voice.onStart = { catalog.refreshIfStale() }
         let commandModel = SelectedOpenAIModel(secrets: secrets) {
             await MainActor.run {
                 catalog.refreshIfStale()

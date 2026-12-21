@@ -6,14 +6,14 @@ sidebar:
 ---
 
 ```text
-Text / voice (GPT-Live) → AppModel → CommandParser (OpenAI) → TaskOrchestrator → AgentAdapter (mock | ACP)
-                             │                                                        │
-                             └──────────────────── task events ←──────────────────────┘
-                             │
-                    BlobStateMachine → blobs (Metal shader)
+Text / voice (GPT-Live, Gemini Live) → AppModel → CommandParser (OpenAI) → TaskOrchestrator → AgentAdapter (mock | ACP)
+                                          │                                                        │
+                                          └──────────────────── task events ←──────────────────────┘
+                                          │
+                                 BlobStateMachine → blobs (Metal shader)
 ```
 
-1. **Input.** A typed command or a voice delegation from GPT-Live goes into `AppModel.handleCommand` — the same path
+1. **Input.** A typed command or a voice delegation from the voice model goes into `AppModel.handleCommand` — the same path
    for both.
 2. **Parsing.** `ModelCommandParser` sends the rule text (`commands.md`) plus the scene as JSON to the model and gets
    back the intent, the project ids, the conversation and a clean task text, constrained by a JSON schema.
@@ -34,7 +34,7 @@ Text / voice (GPT-Live) → AppModel → CommandParser (OpenAI) → TaskOrchestr
 | `blu/Agents`, `blu/Agents/ACP` | the adapter protocol, ACP client, approvals mapping |
 | `blu/Models` | `Project`, `AgentTask`, `BlobColor`, states |
 | `blu/Persistence` | SQLiteData (GRDB), schema by CloudKit rules, sync |
-| `blu/Voice` | `GPTLiveVoiceSession`, audio, voice prompt and events |
+| `blu/Voice` | `LiveVoiceSession`, a `VoiceWire` per provider, audio, voice prompt and events |
 | `blu/Floating`, `blu/UI`, `blu/Shaders` | floating windows, panels, editors, the Metal blob shader |
 
 ## Principles

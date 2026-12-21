@@ -22,7 +22,8 @@ nonisolated enum TestModels {
     private static func model(_ role: ModelRole, env: String) -> String? {
         if let value = ProcessInfo.processInfo.environment[env], !value.isEmpty { return value }
         let defaults = UserDefaults(suiteName: AppIdentity.bundleIdentifier) ?? .standard
-        return ModelChoice.effective(role, providers: [OpenAIModelProvider(secrets: InMemorySecretStore(nil))],
+        return ModelChoice.effective(role, providers: [OpenAIModelProvider(secrets: InMemorySecretStore(nil)),
+                                                       GeminiModelProvider(secrets: InMemorySecretStore(nil))],
                                      cacheURL: ModelCatalog.defaultCacheURL, defaults: defaults)
     }
 }

@@ -6,14 +6,14 @@ sidebar:
 ---
 
 ```text
-Текст / голос (GPT-Live) → AppModel → CommandParser (OpenAI) → TaskOrchestrator → AgentAdapter (mock | ACP)
-                              │                                                        │
-                              └──────────────────── события задач ←────────────────────┘
-                              │
-                     BlobStateMachine → пятна (Metal-шейдер)
+Текст / голос (GPT-Live, Gemini Live) → AppModel → CommandParser (OpenAI) → TaskOrchestrator → AgentAdapter (mock | ACP)
+                                           │                                                        │
+                                           └──────────────────── события задач ←────────────────────┘
+                                           │
+                                  BlobStateMachine → пятна (Metal-шейдер)
 ```
 
-1. **Ввод.** Текстовая команда или делегирование голоса от GPT-Live попадает в `AppModel.handleCommand` — один путь
+1. **Ввод.** Текстовая команда или делегирование от голосовой модели попадает в `AppModel.handleCommand` — один путь
    для обоих.
 2. **Разбор.** `ModelCommandParser` отправляет модели текст правил (`commands.md`) и сцену в JSON и получает
    намерение, id проектов, разговор и чистый текст задачи — в рамках JSON-схемы.
@@ -35,7 +35,7 @@ sidebar:
 | `blu/Agents`, `blu/Agents/ACP` | протокол адаптера, ACP-клиент, маппинг разрешений |
 | `blu/Models` | `Project`, `AgentTask`, `BlobColor`, состояния |
 | `blu/Persistence` | SQLiteData (GRDB), схема по правилам CloudKit, синхронизация |
-| `blu/Voice` | `GPTLiveVoiceSession`, звук, промпт и события голоса |
+| `blu/Voice` | `LiveVoiceSession`, `VoiceWire` для каждого провайдера, звук, промпт и события голоса |
 | `blu/Floating`, `blu/UI`, `blu/Shaders` | плавающие окна, панели, редакторы, Metal-шейдер пятен |
 
 ## Принципы

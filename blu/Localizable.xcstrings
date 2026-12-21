@@ -1499,9 +1499,6 @@
         }
       }
     },
-    "GPT-Live" : {
-      "shouldTranslate" : false
-    },
     "Green" : {
       "localizations" : {
         "ru" : {
@@ -1548,16 +1545,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Удерживайте %@, пока говорите. В остальное время модель получает тишину."
-          }
-        }
-      }
-    },
-    "Runs the spoken conversation. Only GPT-Live session models are listed. Takes effect the next time the voice connects." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ведёт голосовой разговор. В списке только модели сессий GPT-Live. Применится при следующем подключении голоса."
           }
         }
       }
@@ -1754,16 +1741,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Хранить значение в связке ключей этого Mac"
-          }
-        }
-      }
-    },
-    "Kept only in the macOS Keychain." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Хранится только в связке ключей macOS."
           }
         }
       }
@@ -2111,16 +2088,6 @@
         }
       }
     },
-    "No connection to GPT-Live (%@). Text commands still work" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Нет связи с GPT-Live (%@). Текстовые команды работают"
-          }
-        }
-      }
-    },
     "no details" : {
       "localizations" : {
         "ru" : {
@@ -2303,16 +2270,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ключ OpenAI"
-          }
-        }
-      }
-    },
-    "OpenAI key (sk-…)" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ключ OpenAI (sk-…)"
           }
         }
       }
@@ -4066,6 +4023,86 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Какой разговор с агентом продолжает фраза или она начинает новый. Выключено — решает разборщик команд. Включено — модель решений: она даёт каждому разговору вероятность, и если два самых вероятных ближе порога, blu переспросит. Эксперимент: нужен доступ ключа к OpenAI Decisions API."
+          }
+        }
+      }
+    },
+    "API keys" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ключи API"
+          }
+        }
+      }
+    },
+    "Gemini key" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ключ Gemini"
+          }
+        }
+      }
+    },
+    "Kept only in the macOS Keychain. The OpenAI key is also used to parse commands. The Gemini key is optional: it adds Gemini Live to the voice models in Settings ▸ Models." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Хранятся только в Связке ключей macOS. Ключ OpenAI нужен и для разбора команд. Ключ Gemini необязателен: с ним среди моделей голоса в «Настройки ▸ Модели» появится Gemini Live."
+          }
+        }
+      }
+    },
+    "No Gemini key: add it in the voice settings" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нет ключа Gemini: добавьте его в настройках голоса"
+          }
+        }
+      }
+    },
+    "No connection to %@ (%@). Text commands still work" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нет связи с %1$@ (%2$@). Текстовые команды работают"
+          }
+        }
+      }
+    },
+    "%@ refused the API key (HTTP %lld): replace it in the voice settings" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ не принимает ключ API (HTTP %2$lld): замените его в настройках голоса"
+          }
+        }
+      }
+    },
+    "Unknown Gemini Live error" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Неизвестная ошибка Gemini Live"
+          }
+        }
+      }
+    },
+    "Runs the spoken conversation: GPT-Live, or Gemini Live once its key is in the voice settings. Takes effect the next time you turn the voice on." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ведёт голосовой разговор: GPT-Live или, если в настройках голоса есть ключ Gemini, Gemini Live. Применится при следующем включении голоса."
           }
         }
       }

@@ -3,7 +3,7 @@
 A native macOS app: projects are living colored blobs, and you address any of them by name or color: "Blue, fix
 the menu", "Lantern, show the result". Spec: version 0.1 of 28.10.2026.
 
-**Stages 0–3** are done: the skeleton, storage, living blobs above the screen, text and voice addressing (GPT-Live 1)
+**Stages 0–3** are done: the skeleton, storage, living blobs above the screen, text and voice addressing (GPT-Live or Gemini Live)
 by name, color and place on the screen, linked folders and a git worktree per task, a mock agent and the real
 coding agents Codex and Claude over ACP. A built-in terminal and artifact viewers are the next stages.
 
@@ -19,9 +19,10 @@ TEST_RUNNER_BLU_LIVE_AGENTS=1 xcodebuild test -scheme blu -destination 'platform
 ```
 
 Live tests are off by default: they need installed adapters, a login and the network. `TEST_RUNNER_BLU_LIVE_CLAUDE=1`
-adds the same test for Claude. `TEST_RUNNER_BLU_LIVE_VOICE=1` runs the voice against the real GPT-Live: the
+adds the same test for Claude. `TEST_RUNNER_BLU_LIVE_VOICE=1` runs the voice against the real voice model: the
 phrases "Blue, make a menu" and "Red, make a footer", synthesized with `say`, must become tasks of two projects.
-The key comes from `OPENAI_API_KEY` or `.env`.
+The key comes from `OPENAI_API_KEY` or `.env`. `TEST_RUNNER_BLU_VOICE_MODEL=gemini-live-1` runs it on Gemini and also
+needs `GEMINI_API_KEY` from the same places.
 
 ### Test profiles
 
@@ -103,7 +104,7 @@ Commands are typed in the bar on **⌥Space** (if the shortcut is taken, ⌃⌥S
 main window with the shared space opens from the menu bar menu; floating mode is turned off there or in the
 settings (D20).
 
-### Voice (GPT-Live)
+### Voice (GPT-Live or Gemini Live)
 
 1. ⌘, → "Voice": paste the OpenAI key, it is saved in the Keychain. On first use macOS asks for access to the
    microphone and to the key (in a debug build, after every rebuild, D25).
@@ -114,6 +115,7 @@ settings (D20).
 4. You can interrupt: the model stops talking, the agents keep working. "Be quiet" silences the voice, "stop the
    task" cancels the task.
 5. "Talk while holding a key" mode in the settings: then ⌥⇧Space works like a walkie-talkie.
+6. For Gemini Live add a Gemini key on the same tab and pick `gemini-live-1` in ⌘, → "Models" → "Voice" (D48).
 
 Without a key or network the voice shows the reason, and text commands work as before.
 
@@ -144,7 +146,7 @@ result panel shows a "Sign in in Terminal" button.
 ## Architecture
 
 ```
-Text / voice (GPT-Live) → AppModel → CommandParser (OpenAI, the rules in blu/Prompts) → TaskOrchestrator → AgentAdapter (mock | ACP)
+Text / voice (GPT-Live, Gemini Live) → AppModel → CommandParser (OpenAI, the rules in blu/Prompts) → TaskOrchestrator → AgentAdapter (mock | ACP)
                               │                                                                      │
                               └──────────────────────────── task events ←───────────────────────────┘
                               │
@@ -161,7 +163,7 @@ Text / voice (GPT-Live) → AppModel → CommandParser (OpenAI, the rules in blu
 | `blu/Agents` | the `AgentAdapter` protocol, `AgentRegistry`, `MockAgentAdapter`, `ACPAgentAdapter` (Codex/Claude), `AgentLogin` |
 | `blu/Agents/ACP` | the ACP client from savoia: JSON-RPC over stdio, protocol types, launching the agent process |
 | `blu/Persistence` | SQLiteData (GRDB): a schema by the CloudKit rules, `DatabaseStore`, `CloudSync` |
-| `blu/Voice` | `GPTLiveVoiceSession` (WebSocket, delegations, interruption, reconnecting), the GPT-Live protocol, audio with echo cancellation, the key in the Keychain, the prompt, "oop-oop" |
+| `blu/Voice` | `LiveVoiceSession` (WebSocket, delegations, interruption, reconnecting), the GPT-Live and Gemini Live protocols, audio with echo cancellation, the keys in the Keychain, the prompt, "oop-oop" |
 | `blu/Floating` | floating blob windows, the result panel next to a blob, the command bar, the hotkey |
 | `blu/UI`, `blu/Shaders` | the blob space, one shader for the whole canvas, the result panel, the project editor |
 | `bluTests` | unit tests (parsing, states, storage, the orchestrator), the ACP adapter against a fake agent in Python, voice scenarios with cassettes, evals, live tests (off by default) |

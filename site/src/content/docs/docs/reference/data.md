@@ -11,7 +11,7 @@ sidebar:
 |---|---|
 | projects, tasks, conversations | `~/Library/Application Support/blu/blobs.sqlite` |
 | agent working copies | `~/Library/Application Support/blu/Worktrees/` |
-| the OpenAI key, MCP secrets | the macOS Keychain |
+| the OpenAI and Gemini keys, MCP secrets | the macOS Keychain |
 
 The development build (**blu dev**) keeps all of this separately, in `blu.dev/` and its own Keychain items.
 
@@ -20,6 +20,9 @@ The development build (**blu dev**) keeps all of this separately, in `blu.dev/` 
 For parsing a command and for the voice: your utterance, the projects' names, aliases and colors, the blobs' places
 in words, short task statuses and the recent lines of the conversation. Audio streams to the voice model while the
 microphone is on and is **never saved**. Requests are sent with storage off.
+
+If you pick Gemini Live for the voice, the audio and the voice's part of this data go to Google instead; commands are
+still parsed by OpenAI.
 
 ## What goes to the agents
 

@@ -1,7 +1,7 @@
 import AVFoundation
 import Foundation
 
-/// Microphone capture and speech playback in the GPT-Live wire format (mono PCM16, 24 kHz).
+/// Microphone capture and speech playback in the voice providers' wire format (mono PCM16; speech at 24 kHz).
 /// Separate from the short local sounds (`LocalSounds`), which never go through here.
 @MainActor
 protocol VoiceAudio: AnyObject {
@@ -10,7 +10,8 @@ protocol VoiceAudio: AnyObject {
     /// Called (on the main actor) when everything queued for playback has been played.
     var onPlaybackIdle: (() -> Void)? { get set }
     var isPlaying: Bool { get }
-    func start() throws
+    /// `inputSampleRate`: what the provider takes from the microphone.
+    func start(inputSampleRate: Double) throws
     func stop()
     func play(_ pcm: Data)
     /// Drops everything queued for playback right now (barge-in, "be quiet").
@@ -34,10 +35,10 @@ final class EngineVoiceAudio: VoiceAudio {
     private var running = false
     private var tapInstalled = false
 
-    func start() throws {
+    func start(inputSampleRate: Double) throws {
         guard !running else { return }
         do {
-            try startEngine()
+            try startEngine(inputSampleRate: inputSampleRate)
         } catch {
             // Leave nothing half-built: a tap left on the input node crashes the next start.
             teardown()
@@ -46,7 +47,7 @@ final class EngineVoiceAudio: VoiceAudio {
         running = true
     }
 
-    private func startEngine() throws {
+    private func startEngine(inputSampleRate: Double) throws {
         let input = engine.inputNode
         try input.setVoiceProcessingEnabled(true)
         // Don't make the user's music nearly silent while voice is on.
@@ -64,7 +65,8 @@ final class EngineVoiceAudio: VoiceAudio {
 
         try input.installAudioTap(onBus: 0, bufferSize: AVAudioFrameCount(inFormat.sampleRate / 10),
                                   format: inFormat,
-                                  tapProvider: Self.tapBlock(capture: CaptureConverter(from: inFormat), sink: onInput))
+                                  tapProvider: Self.tapBlock(capture: CaptureConverter(from: inFormat, to: inputSampleRate),
+                                                             sink: onInput))
         tapInstalled = true
         engine.prepare()
         try engine.start()
@@ -156,7 +158,8 @@ final class EngineVoiceAudio: VoiceAudio {
     }
 }
 
-/// Converts microphone buffers (any rate, any channel count) to mono PCM16 at 24 kHz. Runs on the audio thread.
+/// Converts microphone buffers (any rate, any channel count) to mono PCM16 at the provider's rate. Runs on the audio
+/// thread.
 ///
 /// With voice processing on, a MacBook's input node delivers several channels (7 on macOS 27): the first one is
 /// the processed voice, the rest are raw mics and references. Downmixing them all would smear the echo
@@ -164,10 +167,10 @@ final class EngineVoiceAudio: VoiceAudio {
 nonisolated final class CaptureConverter: @unchecked Sendable {
     private let converter: AVAudioConverter?
     private let monoFormat: AVAudioFormat?
-    private let outFormat = AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: LiveProtocol.sampleRate,
-                                          channels: 1, interleaved: true)!
+    private let outFormat: AVAudioFormat
 
-    init(from format: AVAudioFormat) {
+    init(from format: AVAudioFormat, to sampleRate: Double) {
+        outFormat = AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: sampleRate, channels: 1, interleaved: true)!
         if format.channelCount > 1, format.commonFormat == .pcmFormatFloat32, !format.isInterleaved {
             monoFormat = AVAudioFormat(standardFormatWithSampleRate: format.sampleRate, channels: 1)
         } else {
@@ -229,11 +232,11 @@ nonisolated final class CaptureConverter: @unchecked Sendable {
     }
 
     /// Whole file → wire format (used by the live test with a synthesized phrase).
-    static func pcm(fromFile url: URL) throws -> Data {
+    static func pcm(fromFile url: URL, sampleRate: Double) throws -> Data {
         let file = try AVAudioFile(forReading: url)
         guard let buffer = AVAudioPCMBuffer(pcmFormat: file.processingFormat,
                                             frameCapacity: AVAudioFrameCount(file.length)) else { return Data() }
         try file.read(into: buffer)
-        return CaptureConverter(from: file.processingFormat).convert(buffer) ?? Data()
+        return CaptureConverter(from: file.processingFormat, to: sampleRate).convert(buffer) ?? Data()
     }
 }

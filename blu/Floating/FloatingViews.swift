@@ -180,7 +180,7 @@ struct FloatingCommandBar: View {
 /// Menu bar extra: floating mode toggle, command bar, main window, quit.
 struct FloatingMenu: View {
     @Environment(FloatingBlobsController.self) private var floating
-    @Environment(GPTLiveVoiceSession.self) private var voice
+    @Environment(LiveVoiceSession.self) private var voice
     @Environment(VoiceControls.self) private var voiceControls
     @Environment(\.openWindow) private var openWindow
 

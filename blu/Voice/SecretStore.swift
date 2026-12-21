@@ -1,7 +1,7 @@
 import Foundation
 import Security
 
-/// Where the OpenAI API key lives. The app never reads keys from other tools' storage.
+/// Where an API key lives. The app never reads keys from other tools' storage.
 nonisolated protocol SecretStore: Sendable {
     func load() -> String?
     /// Whether a secret is stored, without reading it (no Keychain access prompt).
@@ -15,6 +15,9 @@ nonisolated struct KeychainSecretStore: SecretStore {
     var service = AppIdentity.keychainService("openai")
     var account = "api-key"
     var label = "\(AppIdentity.displayName) — OpenAI API key"
+
+    static let gemini = KeychainSecretStore(service: AppIdentity.keychainService("gemini"),
+                                            label: "\(AppIdentity.displayName) — Gemini API key")
 
     private var query: [String: Any] {
         [kSecClass as String: kSecClassGenericPassword,

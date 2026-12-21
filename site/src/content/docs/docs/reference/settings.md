@@ -10,6 +10,7 @@ Open with **⌘,**.
 ## Voice
 
 - The **OpenAI key** (stored in the Keychain). It's also used for command parsing.
+- The **Gemini key** (optional, also in the Keychain). It adds Gemini Live to the voice models.
 - **Voice and command language** — "Same as system" or a specific language. It's a hint for the models; the UI
   language follows the system.
 - **Talk while holding a key** — push-to-talk on ⌥⇧Space.
@@ -21,7 +22,7 @@ Open with **⌘,**.
 
 ## Models
 
-- The model for **command parsing** and for the **voice**, from the provider's current list. "Automatic" picks the
+- The model for **command parsing** and for the **voice**, from the providers' current lists. "Automatic" picks the
   first fresh model from a short list chosen by evaluations.
 - The experimental **decision model** for picking the conversation (off by default).
 

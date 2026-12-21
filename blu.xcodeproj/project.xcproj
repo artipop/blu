@@ -64,7 +64,7 @@
         "INFOPLIST_KEY_CFBundleDisplayName[config=Debug]": "blu dev",
         "INFOPLIST_KEY_CFBundleDisplayName[config=Release]": "blu",
         "INFOPLIST_KEY_NSHumanReadableCopyright": "",
-        "INFOPLIST_KEY_NSMicrophoneUsageDescription": "The microphone lets you talk to your projects. Audio goes to GPT-Live only while the voice is on and is never saved.",
+        "INFOPLIST_KEY_NSMicrophoneUsageDescription": "The microphone lets you talk to your projects. Audio goes to the voice model you picked (OpenAI or Google) only while the voice is on and is never saved.",
         "LD_RUNPATH_SEARCH_PATHS": [
           "$(inherited)",
           "@executable_path/../Frameworks",

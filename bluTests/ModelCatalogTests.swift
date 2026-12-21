@@ -13,6 +13,7 @@ private let listed: [[String: Any]] = [
     ["id": "gpt-4", "created": 1_687_824_000, "shutdown_date": "2026-10-23"],
     ["id": "o3", "created": 1_744_243_200, "shutdown_date": "2026-12-11"],
     ["id": "gpt-live-1", "created": 1_789_516_800, "shutdown_date": NSNull()],
+    ["id": "gpt-live-1.2", "created": 1_797_552_000, "shutdown_date": NSNull()],
     ["id": "gpt-live-transcribe", "created": 1_785_110_400, "shutdown_date": NSNull()],
     ["id": "gpt-realtime-2.1", "created": 1_782_259_200, "shutdown_date": NSNull()],
     ["id": "gpt-image-2", "created": 1_776_384_000, "shutdown_date": NSNull()],
@@ -24,6 +25,7 @@ private let now = ISO8601DateFormatter().date(from: "2026-10-30T00:00:00Z")!
 
 nonisolated private struct FakeProvider: ModelProvider {
     var id = "fake"
+    var isConfigured = true
     var models: [ModelInfo]?
     var preferredCommands: [String] = []
 
@@ -56,7 +58,7 @@ struct ModelListTests {
         #expect(Set(commands) == ["gpt-4.1-mini", "gpt-4.1-mini-2025-04-14", "gpt-5.4-mini", "gpt-5.4-mini-2026-03-17",
                                   "gpt-6-luna", "o3"])
         let voice = listed.compactMap { $0["id"] as? String }.filter { OpenAIModelProvider.supports($0, .liveVoice) }
-        #expect(voice == ["gpt-live-1"])
+        #expect(voice == ["gpt-live-1", "gpt-live-1.2"])
     }
 
     @Test func automaticIsTheFirstFreshPreference() {
@@ -105,6 +107,28 @@ struct ModelListTests {
     }
 }
 
+@Suite("Gemini models")
+struct GeminiModelListTests {
+    @Test func onlyVoiceModelsThatTakeTextDuringTheSession() {
+        let models = GeminiModelProvider.decode([
+            ["name": "models/gemini-live-1", "displayName": "Gemini Live 1"],
+            ["name": "models/gemini-live-duplex-1"], ["name": "models/gemini-4-live"],
+            ["name": "models/gemini-transcribe-live-1"], ["name": "models/gemini-helium"], ["displayName": "no name"],
+        ])
+        #expect(models.count == 5)
+        let provider = GeminiModelProvider(secrets: InMemorySecretStore(nil))
+        #expect(models.filter { provider.supports($0, .liveVoice) }.map(\.id) == ["gemini-live-1"])
+        #expect(models.allSatisfy { !provider.supports($0, .structuredOutput) && !provider.supports($0, .decisions) })
+        #expect(!provider.isConfigured)
+        #expect(provider.fallback(.liveVoice) == nil)
+    }
+
+    @Test func theModelNamesItsVoiceProvider() {
+        #expect(VoiceProvider(model: "gemini-live-1") == .gemini)
+        #expect(VoiceProvider(model: OpenAIModelProvider.fallbackVoiceModel) == .openai)
+    }
+}
+
 @Suite("Model catalog")
 @MainActor
 struct ModelCatalogTests {
@@ -121,7 +145,7 @@ struct ModelCatalogTests {
         await catalog.refresh()
         #expect(catalog.lastError == nil)
         #expect(catalog.resolved(.commands) == "gpt-5.4-mini")
-        #expect(catalog.resolved(.voice) == "gpt-live-1")
+        #expect(catalog.resolved(.voice) == "gpt-live-1.2")
         #expect(catalog.available(.commands).map(\.id) == ["gpt-5.4-mini", "gpt-6-luna", "gpt-4.1-mini", "o3"])
 
         // Next launch, offline: the cached list is still there and the failed refresh keeps it.
@@ -135,6 +159,26 @@ struct ModelCatalogTests {
         // The same choice without the catalog object (tests and evals use this).
         #expect(ModelChoice.effective(.commands, providers: [online], cacheURL: url, defaults: defaults, now: now)
                 == "gpt-5.4-mini")
+    }
+
+    /// A provider without its key is neither asked nor listed, and its models are only ever picked by hand.
+    @Test func anOptionalProviderComesAndGoesWithItsKey() async throws {
+        let url = try temp()
+        let defaults = UserDefaults(suiteName: UUID().uuidString)!
+        let openai = FakeProvider(models: OpenAIModelProvider.decode(listed))
+        let second = FakeProvider(id: "second", models: [ModelInfo(id: "gpt-live-other")])
+        let catalog = ModelCatalog(providers: [openai, second], cacheURL: url, defaults: defaults, now: { now })
+        await catalog.refresh()
+        #expect(catalog.available(.voice).contains { $0.id == "gpt-live-other" })
+        #expect(catalog.automatic(.voice) != "gpt-live-other")
+        catalog.pick("gpt-live-other", for: .voice)
+        #expect(catalog.resolved(.voice) == "gpt-live-other")
+
+        let keyless = ModelCatalog(providers: [openai, FakeProvider(id: "second", isConfigured: false)], cacheURL: url,
+                                   defaults: defaults, now: { now })
+        await keyless.refresh()
+        #expect(keyless.lastError == nil)
+        #expect(keyless.resolved(.voice) == keyless.automatic(.voice))
     }
 
     @Test func thePickIsRemembered() async throws {

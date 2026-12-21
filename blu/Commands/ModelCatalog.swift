@@ -8,7 +8,7 @@ let modelsLog = Logger(subsystem: AppIdentity.logSubsystem, category: "models")
 nonisolated enum ModelRole: String, CaseIterable, Sendable {
     /// Command parsing: strict JSON-schema output (`LanguageModel`).
     case commands
-    /// The spoken conversation: a GPT-Live session model.
+    /// The spoken conversation: a live session model; its provider runs the voice (D48).
     case voice
     /// Closed questions with probabilities, e.g. which conversation a phrase goes to (`DecisionModel`, D46).
     case decisions
@@ -53,6 +53,8 @@ nonisolated struct ModelInfo: Codable, Hashable, Sendable, Identifiable {
 nonisolated protocol ModelProvider: Sendable {
     /// Stable id, the key of the cache.
     var id: String { get }
+    /// Whether the user set the provider up (its key). One that isn't is skipped and lists nothing.
+    var isConfigured: Bool { get }
     func fetchModels() async throws -> [ModelInfo]
     /// Whether the model can do what the capability needs. Providers rarely publish capabilities, so this may be
     /// a rule over the listed fields; a wrong guess shows up as the model's own error on first use.
@@ -61,6 +63,10 @@ nonisolated protocol ModelProvider: Sendable {
     func preferred(_ capability: ModelCapability) -> [String]
     /// Used when the list never loaded.
     func fallback(_ capability: ModelCapability) -> String?
+}
+
+nonisolated extension ModelProvider {
+    var isConfigured: Bool { true }
 }
 
 /// The default and the effective model of a role (pure, so tests can check every case).
@@ -220,7 +226,7 @@ final class ModelCatalog {
 
     /// Refreshes in the background when a list is older than `maxAge`; after a failure, not again for `retryAfter`.
     func refreshIfStale() {
-        let oldest = providers.map { snapshots[$0.id]?.fetchedAt ?? .distantPast }.min() ?? .distantPast
+        let oldest = providers.filter(\.isConfigured).map { snapshots[$0.id]?.fetchedAt ?? .distantPast }.min() ?? .distantPast
         guard now().timeIntervalSince(oldest) > maxAge,
               now().timeIntervalSince(lastAttempt ?? .distantPast) > retryAfter else { return }
         Task { await refresh() }
@@ -233,6 +239,10 @@ final class ModelCatalog {
         defer { isRefreshing = false }
         var errors: [String] = []
         for provider in providers {
+            guard provider.isConfigured else {
+                snapshots[provider.id] = nil
+                continue
+            }
             do {
                 let models = try await provider.fetchModels()
                 snapshots[provider.id] = Snapshot(models: models, fetchedAt: now())

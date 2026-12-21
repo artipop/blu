@@ -66,6 +66,8 @@ if [[ "$profile" != fast && "$profile" != scenarios ]]; then
     key="$(grep -E '^(OPENAI_API_KEY|API_KEY)=' .env | head -1 | cut -d= -f2- | tr -d "\"' ")"
   fi
   [[ -n "$key" ]] && envs+=(TEST_RUNNER_OPENAI_API_KEY="$key")
+  # Only a Gemini voice model needs this one (BLU_VOICE_MODEL=gemini-…); the test reads .env itself.
+  [[ -n "${GEMINI_API_KEY:-}" ]] && envs+=(TEST_RUNNER_GEMINI_API_KEY="$GEMINI_API_KEY")
 fi
 
 started="$(mktemp)"
