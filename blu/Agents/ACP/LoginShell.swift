@@ -1,4 +1,4 @@
-// Adapted from Savoia (../six/Savoia/ACP/AgentToolchain.swift)
+// Adapted from Savoia (https://github.com/artipop/savoia/tree/main/Savoia/ACP/AgentToolchain.swift)
 import Foundation
 
 /// The user's shell environment as a terminal would have it. nvm usually lives in `.zshrc`, so the PATH is taken

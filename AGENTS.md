@@ -129,7 +129,7 @@ baseline (`--accept`) with the change. Details in `evals/README.md` (D41).
 | `blu/Prompts` | built-in prompt rules `commands.md`, `voice.md`, `conversation.md` (English); `PromptLibrary` — the user's versions in the DB, three-way merge on updates |
 | `blu/Orchestration` | `TaskOrchestrator` (one for the app): per project — conversations (each an agent session, optionally a git worktree) and queues; `GitWorktrees` |
 | `blu/Agents` | `AgentAdapter`, `ACPAgentAdapter` (Claude/Codex over ACP), `MockAgentAdapter`, approvals mapping |
-| `blu/Agents/ACP` | ACP client (adapted from Savoia, `../six`): JSON-RPC over stdio, protocol types, process launch; v1 and, behind a setting, v2 (`ACPv2Types`, `ACPv2Session`, D49) |
+| `blu/Agents/ACP` | ACP client (adapted from [Savoia](https://github.com/artipop/savoia)): JSON-RPC over stdio, protocol types, process launch; v1 and, behind a setting, v2 (`ACPv2Types`, `ACPv2Session`, D49) |
 | `blu/Models` | `Project` (+ settings: worktrees, MCP servers, approval rules), `AgentTask`, `BlobColor`, states |
 | `blu/Persistence` | SQLiteData (GRDB), schema by CloudKit rules, `DatabaseStore`, `CloudSync` |
 | `blu/Voice` | `LiveVoiceSession` (WebSocket, delegation, interruption, reconnect), a `VoiceWire` per provider (`GPTLiveWire`, `GeminiLiveWire`; D48), audio, `VoicePrompt`, `VoiceEvent`, Keychain |
@@ -163,7 +163,7 @@ Key facts:
 
 ## Related repositories
 
-- `../six` (Savoia, a browser) — origin of the ACP client, the MCP server definition shape and many conventions.
+- [Savoia](https://github.com/artipop/savoia) (a browser) — origin of the ACP client, the MCP server definition shape and many conventions.
 - `../kaiten` — the user's own Kaiten MCP app (an MCP App with a window, used by Savoia).
 
 ## Where things stand

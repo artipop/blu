@@ -1,4 +1,4 @@
-// Adapted from Savoia (../six/Savoia/ACP)
+// Adapted from Savoia (https://github.com/artipop/savoia/tree/main/Savoia/ACP)
 import Foundation
 
 /// JSON-RPC 2.0 error object.

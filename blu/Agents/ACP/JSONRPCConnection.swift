@@ -1,4 +1,4 @@
-// Adapted from Savoia (../six/Savoia/ACP)
+// Adapted from Savoia (https://github.com/artipop/savoia/tree/main/Savoia/ACP)
 import Foundation
 
 /// A JSON-RPC 2.0 peer over newline-delimited JSON (the ACP transport). Both sides can send requests:

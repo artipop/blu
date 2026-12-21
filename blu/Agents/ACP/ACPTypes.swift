@@ -1,4 +1,4 @@
-// Adapted from Savoia (../six/Savoia/ACP)
+// Adapted from Savoia (https://github.com/artipop/savoia/tree/main/Savoia/ACP)
 import Foundation
 
 // Agent Client Protocol (https://agentclientprotocol.com) wire types, protocol version 1 — only what blu uses.

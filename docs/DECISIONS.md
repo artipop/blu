@@ -23,7 +23,7 @@ The agents (Codex, Claude over ACP) run as child processes with the user's toolc
 doesn't work in the sandbox; savoia is without it for the same reason. Picking the project folder doesn't count as
 a sandbox (spec §12).
 
-### D4. Storage is SQLiteData (GRDB), as in savoia (`../six`)
+### D4. Storage is SQLiteData (GRDB), as in [Savoia](https://github.com/artipop/savoia)
 Instead of a home-made wrapper over `sqlite3`, `pointfreeco/sqlite-data` is used. From day one the schema follows the
 CloudKit rules: primary keys are UUIDs in TEXT with `NOT NULL ON CONFLICT REPLACE`, no `UNIQUE` on other columns,
 `STRICT` tables, columns are only added. So turning sync on is configuration, not a migration.

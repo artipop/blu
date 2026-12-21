@@ -1,4 +1,4 @@
-// Adapted from Savoia (../six/Savoia/ACP)
+// Adapted from Savoia (https://github.com/artipop/savoia/tree/main/Savoia/ACP)
 import Foundation
 
 /// How to launch an ACP agent as a subprocess. Injectable so tests can point the adapter at a fake agent.

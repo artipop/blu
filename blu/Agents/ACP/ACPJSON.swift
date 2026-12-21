@@ -1,4 +1,4 @@
-// Adapted from Savoia (../six/Savoia/ACP)
+// Adapted from Savoia (https://github.com/artipop/savoia/tree/main/Savoia/ACP)
 import Foundation
 
 /// Minimal dynamic JSON representation used for JSON-RPC envelopes and loosely-typed ACP fields.
