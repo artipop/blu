@@ -55,6 +55,16 @@ actor ACPClient {
     /// Accepted prompts whose work goes on, by session.
     private var waiters: [String: CheckedContinuation<ACPv2.TurnEnd, Error>] = [:]
 
+    /// How hard the agent thinks in a session, when it lets the client choose (config option `thought_level`).
+    private struct ThoughtLevel {
+        var configId: String
+        var usual: String
+        var current: String
+    }
+    private var thoughtLevels: [String: ThoughtLevel] = [:]
+    /// The value both Claude and Codex offer for quick answers.
+    private static let quickLevel = "low"
+
     init(definition: ACPAgentDefinition, environment: [String: String],
          onUpdate: @escaping UpdateHandler, onPermission: @escaping PermissionHandler) throws {
         self.definition = definition
@@ -205,7 +215,9 @@ actor ACPClient {
         let request = ACP.NewSessionRequest(cwd: cwd.path,
                                             additionalDirectories: additionalDirectories.isEmpty ? nil : additionalDirectories.map(\.path),
                                             mcpServers: mcpServers)
-        let response: ACP.NewSessionResponse = try await connection.request("session/new", params: ACPJSON(encoding: request)).decode()
+        let result = try await connection.request("session/new", params: ACPJSON(encoding: request))
+        let response: ACP.NewSessionResponse = try result.decode()
+        readThoughtLevel(result, sessionId: response.sessionId)
         return response.sessionId
     }
 
@@ -219,7 +231,34 @@ actor ACPClient {
         case .v1: "session/load"
         case .v2: "session/resume"
         }
-        _ = try await connection.request(method, params: ACPJSON(encoding: request))
+        let result = try await connection.request(method, params: ACPJSON(encoding: request))
+        readThoughtLevel(result, sessionId: id)
+    }
+
+    private func readThoughtLevel(_ setup: ACPJSON, sessionId: String) {
+        let option = setup["configOptions"]?.arrayValue?.first { $0["category"]?.stringValue == "thought_level" }
+        guard let option, let configId = (option["configId"] ?? option["id"])?.stringValue,
+              let current = option["currentValue"]?.stringValue,
+              option["options"]?.arrayValue?.contains(where: { $0["value"]?.stringValue == Self.quickLevel }) == true
+        else { return }
+        thoughtLevels[sessionId] = ThoughtLevel(configId: configId, usual: current, current: current)
+    }
+
+    /// Less thinking for a quicker answer, or back to the session's usual level. An agent without such a choice
+    /// stays as it is.
+    func setQuick(_ quick: Bool, sessionId: String) async {
+        guard let level = thoughtLevels[sessionId] else { return }
+        let value = quick ? Self.quickLevel : level.usual
+        guard value != level.current else { return }
+        thoughtLevels[sessionId]?.current = value
+        var params: [String: ACPJSON] = ["sessionId": .string(sessionId), "configId": .string(level.configId),
+                                         "value": .string(value)]
+        if version == .v2 { params["type"] = "id" }
+        do {
+            _ = try await connection.request("session/set_config_option", params: .object(params))
+        } catch {
+            agentsLog.error("\(self.definition.name, privacy: .public): the thought level stays: \(error.localizedDescription, privacy: .public)")
+        }
     }
 
     /// Whether the agent is at work in the session, on its own initiative included. Always false in v1, which
@@ -256,6 +295,25 @@ actor ACPClient {
         }
         guard !hasClosed else { throw JSONRPCError.connectionClosed }
         return try await withCheckedThrowingContinuation { waiters[sessionId] = $0 }
+    }
+
+    /// Sends one more message into the work of the session's current prompt (v2 only: `session/prompt` in any state)
+    /// and returns once the agent has inserted it. The prompt it joins then ends together with the work on both.
+    func join(sessionId: String, text: String) async throws {
+        guard let number = sessions[sessionId]?.joinSent() else { throw JSONRPCError.internalError("No work to join") }
+        let end: ACPv2.TurnEnd?
+        do {
+            let request = try ACPJSON(encoding: ACP.PromptRequest(sessionId: sessionId, prompt: [.text(text)]))
+            let result = try await connection.request("session/prompt", params: request)
+            guard let messageId = result["messageId"]?.stringValue else { throw JSONRPCError.invalidParams("messageId") }
+            end = sessions[sessionId]?.joined(number, messageId: messageId)
+        } catch {
+            if let end = sessions[sessionId]?.joinRejected(number) {
+                waiters.removeValue(forKey: sessionId)?.resume(returning: end)
+            }
+            throw error
+        }
+        if let end { waiters.removeValue(forKey: sessionId)?.resume(returning: end) }
     }
 
     func cancel(sessionId: String) async throws {

@@ -15,6 +15,15 @@ nonisolated struct VoiceEvent: Sendable, Equatable, Encodable {
         case emptyCommand = "empty_command"
         case userSilenced = "user_silenced"
         case projectsChanged = "projects_changed"
+        /// The user now talks to `project` directly (D50).
+        case directLineOpened = "direct_line_opened"
+        case directLineClosed = "direct_line_closed"
+        /// Words said on the direct line reached the project's agent, which is at work on them.
+        case sentToProject = "sent_to_project"
+        /// The next words of the project on the direct line, while it is still at work.
+        case projectSays = "project_says"
+        /// What a project is busy with right now: to know, not to say.
+        case projectState = "project_state"
     }
 
     struct ProjectInfo: Sendable, Equatable, Encodable {
@@ -23,14 +32,21 @@ nonisolated struct VoiceEvent: Sendable, Equatable, Encodable {
     }
 
     var event: Kind
+    /// From the project the user is talking to directly: true or left out.
+    var direct: Bool?
     var project: String?
     var color: String?
     /// The agent conversation, when the project has several.
     var conversation: String?
     var task: String?
+    /// `TaskStatus` of the task, and the agent's latest step while it works.
+    var status: String?
+    var doing: String?
     var reply: String?
     /// The agent's answer (both ends of it when long): it may ask the user something, the voice judges.
     var summary: String?
+    /// What the project says right now.
+    var text: String?
     var error: String?
     /// What the agent asks permission for.
     var asks: String?

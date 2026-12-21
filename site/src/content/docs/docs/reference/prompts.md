@@ -12,6 +12,8 @@ The models get only rule texts; everything else — the projects, positions, con
 | **Command parsing** | the model that works out who you mean and what to do |
 | **Voice** | the realtime voice model |
 | **Conversation** | the experimental decision model |
+| **Direct conversation** | the decision model that tells whom a phrase is for while you talk to a blob directly |
+| **Calling a blob** | the decision model that tells when a phrase only calls a blob, so that it answers at once |
 
 The built-in texts are in English (models follow English rules best); the models answer in your language.
 

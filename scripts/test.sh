@@ -27,7 +27,7 @@ only=()
 case "$profile" in
   fast) plan=Fast ;;
   scenarios) plan=Fast; only=(-only-testing:bluTests/VoiceScenarioTests) ;;
-  parser) plan=Parser; only=(-only-testing:bluTests/VoiceScenarioTests -only-testing:bluTests/LiveCommandParsingTests) ;;
+  parser) plan=Parser; only=(-only-testing:bluTests/VoiceScenarioTests -only-testing:bluTests/LiveCommandParsingTests -only-testing:bluTests/LiveDirectLineTests) ;;
   record) plan=Record; only=(-only-testing:bluTests/VoiceScenarioTests) ;;
   claude) plan=Claude; only=('-only-testing:bluTests/VoiceScenarioTests/scenarioWithClaude(_:)') ;;
   live) plan=Live ;;

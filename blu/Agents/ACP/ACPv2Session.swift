@@ -6,6 +6,9 @@ import Foundation
 /// `idle`, which may arrive before that answer, and which may end other work: the agent's own follow-up, or a turn
 /// cancelled earlier. A prompt is over at the first active → `idle` transition after its insertion. What proves the
 /// insertion is the answer itself or the `user_message` with the id from the answer.
+///
+/// A message sent while the prompt's work goes on joins it (`joinSent`). The agent takes it into that work or holds it
+/// until the work ends and then goes on, as it chooses; the prompt is over when nothing it was joined by is left.
 nonisolated struct ACPv2Session: Sendable {
     private struct Prompt {
         var number: Int
@@ -18,6 +21,10 @@ nonisolated struct ACPv2Session: Sendable {
         /// with how many of those messages preceded it.
         var userMessages: [String] = []
         var ends: [(after: Int, end: ACPv2.TurnEnd)] = []
+        /// Messages sent into this work that the agent hasn't answered yet.
+        var joining: Set<Int> = []
+        /// The work ended while some of them were unanswered: whether this is the end depends on where they went.
+        var heldEnd: (after: Int, end: ACPv2.TurnEnd)?
     }
 
     /// Foreground work is in progress (or in a state that isn't known to be idle).
@@ -42,11 +49,46 @@ nonisolated struct ACPv2Session: Sendable {
         current.accepted = true
         prompt = current
         if let index = current.userMessages.firstIndex(of: messageId),
-           let end = current.ends.first(where: { $0.after > index })?.end {
+           let end = current.ends.first(where: { $0.after > index }) {
+            if !current.joining.isEmpty {
+                prompt?.heldEnd = current.ends.last ?? end
+                return nil
+            }
             prompt = nil
-            return end
+            return end.end
         }
         return endIfCancelledBeforeWork()
+    }
+
+    /// Another message goes into the current prompt's work. Returns its number, nil when there is no such work.
+    mutating func joinSent() -> Int? {
+        guard prompt != nil else { return nil }
+        lastNumber += 1
+        prompt?.joining.insert(lastNumber)
+        return lastNumber
+    }
+
+    /// The agent inserted the joined message. Returns the end of the prompt if the work that took it in is over.
+    mutating func joined(_ number: Int, messageId: String) -> ACPv2.TurnEnd? {
+        guard prompt?.joining.remove(number) != nil else { return nil }
+        if let held = prompt?.heldEnd {
+            // Inserted after that end: the agent goes on with it, and another end will come.
+            let index = prompt?.userMessages.firstIndex(of: messageId) ?? .max
+            if index >= held.after { prompt?.heldEnd = nil }
+        }
+        return endIfNothingJoins()
+    }
+
+    /// The agent didn't take the joined message.
+    mutating func joinRejected(_ number: Int) -> ACPv2.TurnEnd? {
+        guard prompt?.joining.remove(number) != nil else { return nil }
+        return endIfNothingJoins()
+    }
+
+    private mutating func endIfNothingJoins() -> ACPv2.TurnEnd? {
+        guard let current = prompt, current.joining.isEmpty, let held = current.heldEnd else { return nil }
+        prompt = nil
+        return held.end
     }
 
     /// The agent refused the prompt: nothing was inserted.
@@ -88,6 +130,11 @@ nonisolated struct ACPv2Session: Sendable {
             }
             guard current.accepted else {
                 prompt?.ends.append((current.userMessages.count, end))
+                return nil
+            }
+            // A cancel drops what hasn't been inserted.
+            if !current.joining.isEmpty, !current.cancelled {
+                prompt?.heldEnd = (current.userMessages.count, end)
                 return nil
             }
             prompt = nil

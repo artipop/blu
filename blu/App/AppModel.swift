@@ -4,7 +4,7 @@ import Observation
 import os
 import SQLiteData
 
-let commandLog = Logger(subsystem: AppIdentity.logSubsystem, category: "commands")
+nonisolated let commandLog = Logger(subsystem: AppIdentity.logSubsystem, category: "commands")
 
 /// One line of the conversation strip: what the user said and how the system answered.
 nonisolated struct ConversationLine: Identifiable, Sendable, Hashable {
@@ -43,6 +43,8 @@ final class AppModel {
     private(set) var clarification: PendingClarification?
     /// Lives for one utterance: the next one either answers it or is a command of its own.
     private(set) var conversationChoice: PendingConversationChoice?
+    /// The project the user is talking to directly by voice (D50).
+    private(set) var directLine: DirectLine?
     var expandedProjectId: UUID?
     private(set) var storageError: String?
     private(set) var syncStatus: CloudSync.Status = .disabled(String(localized: "not started"))
@@ -75,6 +77,19 @@ final class AppModel {
     @ObservationIgnored var onBlobCreated: ((UUID) -> Void)?
     /// Set while a command asked the voice to be quiet: the answer is then not spoken.
     @ObservationIgnored private var silenced = false
+    /// Tells whom the words said on a direct line are for; nil: there are no direct lines.
+    @ObservationIgnored private let directLineGate: (any DirectLineGate)?
+    /// How long both sides may be silent before a direct line closes. The agent's work doesn't count as silence.
+    @ObservationIgnored var directLineTimeout: Duration = .seconds(120)
+    @ObservationIgnored private var directLineTimer: Task<Void, Never>?
+    /// Voice requests whose words went to the agent on a direct line: nothing to say until it answers.
+    @ObservationIgnored private var sentDirectly: Set<String> = []
+    /// Answers being told on a direct line while their agents still work, by task.
+    @ObservationIgnored private var spokenAnswers: [UUID: SpokenAnswer] = [:]
+    /// What the voice model was last told each project is busy with.
+    @ObservationIgnored private var notedStates: [UUID: (event: VoiceEvent, at: ContinuousClock.Instant)] = [:]
+    /// The steps of an agent at work are told to the voice model no more often than this.
+    @ObservationIgnored var progressNoteInterval: Duration = .seconds(10)
     /// Task updates that came while the voice was off: told when it is on again.
     @ObservationIgnored private(set) var unspokenUpdates: [VoiceEvent] = []
     /// The editable prompts (D38): a person's version from the database, else the built-in text.
@@ -87,10 +102,11 @@ final class AppModel {
     init(projectStore: ProjectStore, taskStore: TaskStore, registry: AgentRegistry, parser: any CommandParser,
          workspaces: (any TaskWorkspaces)? = nil,
          voice: VoiceSession = UnavailableVoiceSession(), defaults: UserDefaults = .standard,
-         prompts: PromptLibrary = PromptLibrary()) {
+         prompts: PromptLibrary = PromptLibrary(), directLineGate: (any DirectLineGate)? = nil) {
         self.projectStore = projectStore
         self.prompts = prompts
         self.parser = parser
+        self.directLineGate = directLineGate
         self.voice = voice
         self.defaults = defaults
         self.reduceMotion = defaults.bool(forKey: "reduceMotion")
@@ -98,12 +114,15 @@ final class AppModel {
         self.orchestrator = TaskOrchestrator(store: taskStore, registry: registry, workspaces: workspaces)
         orchestrator.projectLookup = { [weak self] id in self?.projects.first { $0.id == id } }
         orchestrator.onBlobEvent = { [weak self] id, event in self?.apply(event, to: id) }
+        orchestrator.onAgentWords = { [weak self] task, words, ends in self?.tellAloud(task, words, ends: ends) }
+        orchestrator.onProgress = { [weak self] in self?.noteProgress($0) }
         orchestrator.onError = { [weak self] message in self?.storageError = message }
         voice.delegate = self
     }
 
     /// Opens the database on disk, starts sync when iCloud is configured, restores state.
-    static func live(voice: VoiceSession, parser: any CommandParser, prompts: PromptLibrary) -> AppModel {
+    static func live(voice: VoiceSession, parser: any CommandParser, prompts: PromptLibrary,
+                     directLineGate: any DirectLineGate) -> AppModel {
         let registry = AgentRegistry([MockAgentAdapter(), ACPAgentAdapter(.codex), ACPAgentAdapter(.claude)])
         // Agent processes are children of the app: stop them on quit so none is left behind.
         NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil,
@@ -113,7 +132,8 @@ final class AppModel {
             let store = DatabaseStore(database: database)
             prompts.attach(store)
             let model = AppModel(projectStore: store, taskStore: store, registry: registry, parser: parser,
-                                 workspaces: GitWorktrees(), voice: voice, prompts: prompts)
+                                 workspaces: GitWorktrees(), voice: voice, prompts: prompts,
+                                 directLineGate: directLineGate)
             model.promptUpdates = prompts.applyBuiltInUpdates()
             let (engine, status) = CloudSync.makeEngine(for: database)
             model.syncEngine = engine
@@ -124,7 +144,8 @@ final class AppModel {
             let store = try! DatabaseStore.inMemory()
             prompts.attach(store)
             let model = AppModel(projectStore: store, taskStore: store, registry: registry, parser: parser,
-                                 workspaces: GitWorktrees(), voice: voice, prompts: prompts)
+                                 workspaces: GitWorktrees(), voice: voice, prompts: prompts,
+                                 directLineGate: directLineGate)
             model.storageError = String(localized: "The database is unavailable, data won't be saved: \(error.localizedDescription)")
             model.load(seedIfEmpty: true)
             return model
@@ -220,6 +241,7 @@ final class AppModel {
             updateMCPSecrets(project: emptied, previous: project.settings.mcpServers, typed: [:])
         }
         orchestrator.cancel(projectId: projectId)
+        if directLine?.projectId == projectId { closeDirectLine() }
         projects.removeAll { $0.id == projectId }
         blobStates[projectId] = nil
         if expandedProjectId == projectId { expandedProjectId = nil }
@@ -327,11 +349,20 @@ final class AppModel {
         say(.user, text)
         parsingCount += 1
         defer { parsingCount -= 1 }
+        if let utteranceId, await handledOnDirectLine(text, utteranceId: utteranceId, scene: scene) { return }
         let parsed: ParsedCommand
         let pendingChoice = conversationChoice
         conversationChoice = nil
         do {
-            parsed = try await parser.parse(text, scene: scene)
+            let isCallPossible = utteranceId?.hasPrefix(Self.voicePrefix) == true && pendingChoice == nil && clarification == nil
+            switch try await understand(text, scene: scene, isCallPossible: isCallPossible) {
+            case .call(let id):
+                commandLog.notice("called «\(text, privacy: .public)» → \(self.project(id)?.name ?? "-", privacy: .public)")
+                execute(projectId: id, intent: .attention, utteranceId: utteranceId)
+                return
+            case .command(let command):
+                parsed = command
+            }
         } catch {
             say(.system, String(localized: "Couldn't parse the command: \(error.localizedDescription)"))
             return
@@ -352,6 +383,128 @@ final class AppModel {
         perform(parsed, utteranceId: utteranceId)
     }
 
+    private nonisolated enum Understood: Sendable {
+        case call(UUID)
+        case command(ParsedCommand)
+    }
+
+    /// The parser's answer, or just the project the words call: a closed question tells that sooner, and a call is
+    /// what a talk on a direct line begins with. Both are asked at once, so nothing waits for the other.
+    private func understand(_ text: String, scene: CommandScene, isCallPossible: Bool) async throws -> Understood {
+        let parser = parser
+        guard isCallPossible, let directLineGate, DirectLineSettings.isOn(defaults) else {
+            return .command(try await parser.parse(text, scene: scene))
+        }
+        return try await withThrowingTaskGroup(of: Understood?.self) { group in
+            group.addTask { .command(try await parser.parse(text, scene: scene)) }
+            group.addTask {
+                // Without an answer the parser's one is as good.
+                guard let id = try? await directLineGate.calledProject(in: text, scene: scene) else { return nil }
+                return .call(id)
+            }
+            defer { group.cancelAll() }
+            while let first = try await group.next() {
+                if let first { return first }
+            }
+            throw CancellationError()
+        }
+    }
+
+    // MARK: Direct line (D50)
+
+    /// Words said while a direct line is open: the agent gets them as they are, unless they are not for it.
+    /// False: a command for the parser, as without a line.
+    private func handledOnDirectLine(_ text: String, utteranceId: String, scene: CommandScene) async -> Bool {
+        guard let line = directLine, let directLineGate, utteranceId.hasPrefix(Self.voicePrefix) else { return false }
+        guard DirectLineSettings.isOn(defaults) else {
+            closeDirectLine()
+            return false
+        }
+        // The app has just asked the user something: the parser knows the question.
+        guard clarification == nil, conversationChoice == nil else { return false }
+        // The user is talking: the line must not close while the model thinks.
+        directLineTimer?.cancel()
+        defer { keepDirectLine() }
+        let addressee: DirectLineAddressee
+        do {
+            addressee = try await directLineGate.addressee(of: text, line: line, scene: scene)
+        } catch {
+            commandLog.error("direct line: the choice failed, the parser takes over: \(error.localizedDescription, privacy: .public)")
+            return false
+        }
+        commandLog.notice("direct line «\(text, privacy: .public)» → \(addressee.rawValue, privacy: .public)")
+        // Another phrase may have closed or moved the line meanwhile.
+        guard directLine?.projectId == line.projectId else { return false }
+        switch addressee {
+        case .partner:
+            let conversation: ConversationTarget = directLine?.conversationId.map { .existing($0) } ?? .latest
+            // An agent at work hears the words right away if it can; otherwise they wait for their turn.
+            let joins = orchestrator.canSteer(projectId: line.projectId, conversation: conversation)
+            execute(projectId: line.projectId, intent: joins ? .refine(text) : .instruct(text), utteranceId: utteranceId,
+                    conversation: conversation)
+            return true
+        case .end:
+            closeDirectLine()
+            say(.project(line.projectId), String(localized: "Okay, call me if you need me"))
+            return true
+        case .app:
+            return false
+        }
+    }
+
+    /// Opens the line to the project the user has just addressed by voice, or moves it there.
+    private func openDirectLine(_ projectId: UUID, conversation: ConversationTarget) {
+        guard directLineGate != nil, DirectLineSettings.isOn(defaults), let project = project(projectId) else { return }
+        let conversationId: UUID? = switch conversation {
+        case .existing(let id): id
+        case .latest: orchestrator.latestConversationId(for: projectId)
+        case .new: nil
+        }
+        if directLine?.projectId != projectId {
+            voice.note(VoiceEvent(.directLineOpened, project: project, language: VoiceLanguage.current(defaults)))
+        }
+        directLine = DirectLine(projectId: projectId, conversationId: conversationId)
+        keepDirectLine()
+    }
+
+    private func closeDirectLine() {
+        directLineTimer?.cancel()
+        directLineTimer = nil
+        guard let line = directLine else { return }
+        directLine = nil
+        voice.note(VoiceEvent(.directLineClosed, project: project(line.projectId), language: VoiceLanguage.current(defaults)))
+    }
+
+    /// Someone has just spoken: the silence is counted anew. While the agent works the line stays open, and the end
+    /// of the work starts the count.
+    private func keepDirectLine() {
+        directLineTimer?.cancel()
+        guard directLine != nil else { return }
+        let timeout = directLineTimeout
+        directLineTimer = Task { [weak self] in
+            try? await Task.sleep(for: timeout)
+            guard !Task.isCancelled, let self, let line = self.directLine else { return }
+            guard !self.orchestrator.conversations(for: line.projectId).contains(where: \.hasWork) else { return }
+            self.closeDirectLine()
+        }
+    }
+
+    /// The next words of the project on the line: said at once, without waiting for the end of its work.
+    private func tellAloud(_ task: AgentTask, _ words: String, ends: Bool) {
+        guard isOnDirectLine(task), voice.state.isActive, let project = project(task.projectId),
+              let piece = spokenAnswers[task.id, default: SpokenAnswer()].add(words, ends: ends) else { return }
+        var event = VoiceEvent(.projectSays, project: project, language: VoiceLanguage.current(defaults))
+        event.direct = true
+        event.text = piece
+        voice.say(event, delegationId: voiceRequests[task.projectId])
+    }
+
+    /// Whether the task belongs to the conversation the user is in right now.
+    private func isOnDirectLine(_ task: AgentTask) -> Bool {
+        guard let line = directLine, line.projectId == task.projectId else { return false }
+        return line.conversationId == nil || line.conversationId == task.conversationId
+    }
+
     private func perform(_ parsed: ParsedCommand, utteranceId: String?) {
         let ids = parsed.projectIds.filter { project($0) != nil }
         switch parsed.intent {
@@ -364,12 +517,20 @@ final class AppModel {
             return
         case .stopSpeaking where ids.count != 1:
             // "Be quiet" on its own is for the voice, whoever is talking. It never cancels a task.
-            voice.stopSpeaking()
-            silenced = true
+            silenceVoice()
             say(.system, String(localized: "Okay, I'll be quiet. The work goes on"))
             return
         case .unclear:
-            say(.system, parsed.question ?? String(localized: "Sorry, I didn't catch what to do"))
+            let question = parsed.question ?? String(localized: "Sorry, I didn't catch what to do")
+            // Whom the user has turned to is clear, only not what for: the blob asks itself, and the answer is said to it.
+            if ids.count == 1, let utteranceId, utteranceId.hasPrefix(Self.voicePrefix), directLineGate != nil,
+               DirectLineSettings.isOn(defaults) {
+                clarification = nil
+                execute(projectId: ids[0], intent: .unclear, utteranceId: utteranceId, conversation: parsed.conversation,
+                        question: question)
+            } else {
+                say(.system, question)
+            }
             return
         default:
             break
@@ -396,6 +557,13 @@ final class AppModel {
             return
         }
         execute(projectId: id, intent: intent, utteranceId: utteranceId, conversation: parsed.conversation)
+    }
+
+    /// "Be quiet": what the agents go on saying while they work isn't told aloud either.
+    private func silenceVoice() {
+        voice.stopSpeaking()
+        silenced = true
+        for id in spokenAnswers.keys { spokenAnswers[id]?.mute() }
     }
 
     /// Whether two targets lead to the same conversation (`latest` is the project's latest one).
@@ -503,24 +671,39 @@ final class AppModel {
         }
     }
 
+    /// `question`: what the blob asks back when it isn't clear what the user wants from it.
     private func execute(projectId: UUID, intent: CommandIntent, utteranceId: String?,
-                         conversation: ConversationTarget = .latest) {
+                         conversation: ConversationTarget = .latest, question: String? = nil) {
         guard let project = project(projectId) else { return }
         context = AddressContext(projectId: projectId, at: Date())
         if let utteranceId, utteranceId.hasPrefix(Self.voicePrefix) {
             voiceRequests[projectId] = String(utteranceId.dropFirst(Self.voicePrefix.count))
         }
         address(projectId)
+        let isVoice = utteranceId?.hasPrefix(Self.voicePrefix) == true
+        if isVoice, intent != .stopSpeaking, intent != .collapse {
+            let isNew = directLine?.projectId != projectId
+            openDirectLine(projectId, conversation: conversation)
+            // A task gets its agent ready by itself; a mere call is the moment to do it beforehand.
+            if isNew, directLine != nil, orchestrator.activeTasks(for: projectId).isEmpty {
+                switch intent {
+                case .instruct, .refine: break
+                default: orchestrator.prepare(projectId: projectId, conversation: conversation)
+                }
+            }
+        }
 
         switch intent {
         case .attention, .newBlob, .unclear:
-            say(.project(projectId), String(localized: "Listening"))
+            say(.project(projectId), question ?? String(localized: "Listening"))
         case .instruct(let instruction):
+            let quick = isVoice && directLine?.projectId == projectId && DirectLineSettings.isQuick(defaults)
             report(projectId, orchestrator.submit(projectId: projectId, instruction: instruction, utteranceId: utteranceId,
-                                                  conversation: conversation))
+                                                  conversation: conversation, quick: quick),
+                   utteranceId: isVoice ? utteranceId : nil)
         case .refine(let refinement):
             report(projectId, orchestrator.refine(projectId: projectId, text: refinement, utteranceId: utteranceId,
-                                                  conversation: conversation))
+                                                  conversation: conversation), utteranceId: isVoice ? utteranceId : nil)
         case .cancelTask:
             if orchestrator.cancel(projectId: projectId, conversation: conversation) != nil {
                 say(.project(projectId), String(localized: "Stopping the task"))
@@ -528,8 +711,7 @@ final class AppModel {
                 say(.project(projectId), String(localized: "Nothing to stop right now"))
             }
         case .stopSpeaking:
-            voice.stopSpeaking()
-            silenced = true
+            silenceVoice()
             say(.project(projectId), String(localized: "Okay, I'll be quiet. The work goes on"))
         case .showResult:
             open(projectId)
@@ -544,16 +726,35 @@ final class AppModel {
         }
     }
 
-    private func report(_ projectId: UUID, _ outcome: SubmitOutcome) {
+    /// `utteranceId`: the voice request the task came from, nil for a typed one.
+    private func report(_ projectId: UUID, _ outcome: SubmitOutcome, utteranceId: String?) {
+        if utteranceId != nil, directLine?.projectId == projectId {
+            switch outcome {
+            case .started(let id), .queued(let id), .refined(let id, _):
+                directLine?.conversationId = orchestrator.tasks[id]?.conversationId
+            case .duplicate, .rejected: break
+            }
+        }
+        noteState(projectId)
         switch outcome {
         case .started:
             acknowledge(projectId)
+            if let utteranceId, directLine?.projectId == projectId {
+                sentDirectly.insert(utteranceId)
+                return
+            }
             say(.project(projectId), Self.startedMessage(for: project(projectId)?.agentKind ?? .mock))
         case .queued:
             acknowledge(projectId)
             say(.project(projectId), String(localized: "Got it. It'll start after the current task"))
-        case .refined(_, let revision):
+        case .refined(let id, let revision):
             acknowledge(projectId)
+            if let utteranceId, let task = orchestrator.tasks[id], isOnDirectLine(task),
+               orchestrator.canSteer(projectId: projectId, conversation: .existing(task.conversationId)) {
+                spokenAnswers[id]?.userSpoke()
+                sentDirectly.insert(utteranceId)
+                return
+            }
             say(.project(projectId), String(localized: "Got the correction (revision \(revision))"))
         case .duplicate:
             say(.project(projectId), String(localized: "Already got that one"))
@@ -642,8 +843,16 @@ final class AppModel {
         }
         blobStates[projectId] = next
         switch event {
+        case .taskCompleted, .taskFailed, .taskCancelled, .approvalRequested, .approvalResolved:
+            if directLine?.projectId == projectId { keepDirectLine() }
+        default: break
+        }
+        switch event {
         case .taskCompleted:
-            say(.project(projectId), String(localized: "Done. Say “show the result”"))
+            // On a direct line the project answers with its own words, not with "done".
+            let answer = lastFinished(projectId, .completed).flatMap { isOnDirectLine($0) ? $0.resultSummary : nil }
+                .map { VoicePrompt.speakableEnds($0, limit: 600) } ?? ""
+            say(.project(projectId), answer.isEmpty ? String(localized: "Done. Say “show the result”") : answer)
             speakTaskUpdate(projectId, .taskCompleted)
         case .taskFailed:
             say(.project(projectId), String(localized: "The task failed"))
@@ -653,23 +862,51 @@ final class AppModel {
             speakTaskUpdate(projectId, .approvalNeeded)
         default: break
         }
+        switch event {
+        case .taskCompleted, .taskFailed, .taskCancelled, .approvalRequested, .approvalResolved: noteState(projectId)
+        default: break
+        }
+        spokenAnswers = spokenAnswers.filter { orchestrator.tasks[$0.key]?.status.isTerminal == false }
+    }
+
+    /// Keeps the voice model aware of what the project is busy with, so that it can say something true at once instead
+    /// of "one moment" while the app or the agent is still thinking.
+    private func noteState(_ projectId: UUID) {
+        guard voice.state.isActive, let project = project(projectId),
+              let task = orchestrator.activeTask(for: projectId) ?? orchestrator.latestTask(for: projectId) else { return }
+        var event = VoiceEvent(.projectState, project: project, language: VoiceLanguage.current(defaults))
+        event.task = VoicePrompt.clip(task.instruction, 80)
+        event.status = task.status.rawValue
+        event.doing = VoicePrompt.doing(task)
+        guard notedStates[projectId]?.event != event else { return }
+        notedStates[projectId] = (event, .now)
+        voice.note(event)
+    }
+
+    private func noteProgress(_ task: AgentTask) {
+        if let last = notedStates[task.projectId]?.at, ContinuousClock.now - last < progressNoteInterval { return }
+        noteState(task.projectId)
+    }
+
+    /// With parallel conversations the task that has just ended isn't necessarily the latest one.
+    private func lastFinished(_ projectId: UUID, _ status: TaskStatus) -> AgentTask? {
+        orchestrator.tasks(for: projectId).filter { $0.status == status }
+            .max { ($0.finishedAt ?? .distantPast) < ($1.finishedAt ?? .distantPast) }
     }
 
     /// Tells the voice model about a finished task or a needed approval, as an event: short, verified, no code.
     private func speakTaskUpdate(_ projectId: UUID, _ kind: VoiceEvent.Kind) {
         guard let project = project(projectId) else { return }
-        // With parallel conversations the task this is about isn't necessarily the latest one.
         let all = orchestrator.tasks(for: projectId)
-        func lastFinished(_ status: TaskStatus) -> AgentTask? {
-            all.filter { $0.status == status }.max { ($0.finishedAt ?? .distantPast) < ($1.finishedAt ?? .distantPast) }
-        }
         let task: AgentTask? = switch kind {
-        case .taskCompleted: lastFinished(.completed)
-        case .taskFailed: lastFinished(.failed)
+        case .taskCompleted: lastFinished(projectId, .completed)
+        case .taskFailed: lastFinished(projectId, .failed)
         default: all.last { $0.status == .needsApproval } ?? all.last
         }
         var event = VoiceEvent(kind, project: project, language: VoiceLanguage.current(defaults))
         if let task {
+            let direct = isOnDirectLine(task)
+            if direct { event.direct = true }
             event.task = VoicePrompt.clip(task.instruction, 80)
             if orchestrator.conversations(for: projectId).count > 1 {
                 event.conversation = orchestrator.conversation(task.conversationId)?.title
@@ -677,9 +914,17 @@ final class AppModel {
             switch kind {
             case .taskCompleted:
                 // The voice judges from the summary whether the agent is waiting for an answer (voice.md).
-                if let summary = task.resultSummary.map({ VoicePrompt.speakableEnds($0, limit: 600) }), !summary.isEmpty {
-                    event.summary = summary
+                var answer = task.resultSummary ?? ""
+                if direct, let spoken = spokenAnswers[task.id], spoken.hasSpoken {
+                    answer = spoken.rest(of: answer)
+                    if answer.isEmpty {
+                        // All of it has been said while the agent was working.
+                        voice.note(event, delegationId: voiceRequests[projectId])
+                        return
+                    }
                 }
+                let summary = VoicePrompt.speakableEnds(answer, limit: direct ? 900 : 600)
+                if !summary.isEmpty { event.summary = summary }
             case .taskFailed:
                 event.error = task.error.map { VoicePrompt.clip($0, 160) }
             case .approvalNeeded:
@@ -730,10 +975,17 @@ extension AppModel: VoiceSessionDelegate {
     func answerVoice(_ text: String, delegationId: String) async {
         let before = conversation.count
         silenced = false
-        await handleCommand(text, utteranceId: Self.voicePrefix + delegationId)
+        let utteranceId = Self.voicePrefix + delegationId
+        await handleCommand(text, utteranceId: utteranceId)
+        let sent = sentDirectly.remove(utteranceId) != nil
         if silenced {
             silenced = false
             voice.note(VoiceEvent(.userSilenced), delegationId: delegationId)
+            return
+        }
+        if sent, let line = directLine, let project = project(line.projectId) {
+            voice.note(VoiceEvent(.sentToProject, project: project, language: VoiceLanguage.current(defaults)),
+                       delegationId: delegationId)
             return
         }
         let answers = conversation.suffix(from: min(before, conversation.count)).compactMap { line -> String? in
@@ -757,10 +1009,16 @@ extension AppModel: VoiceSessionDelegate {
         voice.say(event)
     }
 
+    func voiceSessionIsSpeaking() { keepDirectLine() }
+
     func voiceSessionInstructions() -> String {
         var latest: [UUID: AgentTask] = [:]
-        for project in projects { latest[project.id] = orchestrator.latestTask(for: project.id) }
+        for project in projects {
+            latest[project.id] = orchestrator.activeTask(for: project.id) ?? orchestrator.latestTask(for: project.id)
+        }
+        notedStates = [:]
         return VoicePrompt.instructions(projects: projects, tasks: latest, rules: prompts.rules(.voice),
-                                        userLanguage: VoiceLanguage.current(defaults))
+                                        userLanguage: VoiceLanguage.current(defaults),
+                                        directLine: directLine?.projectId)
     }
 }

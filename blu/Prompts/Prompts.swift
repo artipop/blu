@@ -13,6 +13,10 @@ nonisolated enum PromptKind: String, CaseIterable, Identifiable, Sendable {
     case voice
     /// The rules of the conversation choice by a decision model (D46).
     case conversation
+    /// Who the words said on a direct line are for (D50).
+    case direct
+    /// Whether the words only call a project, which opens a direct line (D50).
+    case calls
 
     var id: String { rawValue }
 
@@ -21,6 +25,8 @@ nonisolated enum PromptKind: String, CaseIterable, Identifiable, Sendable {
         case .commands: String(localized: "Command parsing")
         case .voice: String(localized: "Voice")
         case .conversation: String(localized: "Conversation choice")
+        case .direct: String(localized: "Direct conversation")
+        case .calls: String(localized: "Calling a blob")
         }
     }
 
@@ -29,6 +35,8 @@ nonisolated enum PromptKind: String, CaseIterable, Identifiable, Sendable {
         case .commands: String(localized: "How a phrase becomes a command: who it's for, what to do, which conversation it goes to and what the agent is told. Takes effect from the next phrase.")
         case .voice: String(localized: "How the voice dispatcher talks and what it does with the app's events. Takes effect the next time the voice connects.")
         case .conversation: String(localized: "How a decision model picks the agent conversation a phrase goes to, when that is turned on in Settings ▸ Models. Takes effect from the next phrase.")
+        case .direct: String(localized: "How a decision model tells, during a direct conversation, whether a phrase is for the project or for the app. Takes effect from the next phrase.")
+        case .calls: String(localized: "How a decision model tells that a phrase only calls a blob, so that it answers at once and a direct conversation begins. Takes effect from the next phrase.")
         }
     }
 
@@ -38,6 +46,8 @@ nonisolated enum PromptKind: String, CaseIterable, Identifiable, Sendable {
         case .commands: UUID(uuidString: "6F1C2A10-0000-4000-8000-00000000C0DE")!
         case .voice: UUID(uuidString: "6F1C2A10-0000-4000-8000-0000000005EC")!
         case .conversation: UUID(uuidString: "6F1C2A10-0000-4000-8000-00000000C0A7")!
+        case .direct: UUID(uuidString: "6F1C2A10-0000-4000-8000-00000000D1EC")!
+        case .calls: UUID(uuidString: "6F1C2A10-0000-4000-8000-00000000CA11")!
         }
     }
 

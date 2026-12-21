@@ -125,8 +125,8 @@ baseline (`--accept`) with the change. Details in `evals/README.md` (D41).
 | path | what |
 |---|---|
 | `blu/App` | `AppModel` (projects, blob states, command handling, voice delegate), app entry and settings |
-| `blu/Commands` | LLM command parsing: `CommandPrompt` (rules + JSON situation + JSON schema), `ModelCommandParser`, `OpenAIResponsesModel` (request parameters learned from the API's errors, `OpenAISampling`); `DecisionModel` / `OpenAIDecisionsModel` and `DecidingCommandParser` (conversation choice by probabilities, D46); `ModelCatalog` + `ModelProvider` (model lists, cached in `models.json`) |
-| `blu/Prompts` | built-in prompt rules `commands.md`, `voice.md`, `conversation.md` (English); `PromptLibrary` — the user's versions in the DB, three-way merge on updates |
+| `blu/Commands` | `DirectLine` (whom the words said on a direct line are for, D50); LLM command parsing: `CommandPrompt` (rules + JSON situation + JSON schema), `ModelCommandParser`, `OpenAIResponsesModel` (request parameters learned from the API's errors, `OpenAISampling`); `DecisionModel` / `OpenAIDecisionsModel` and `DecidingCommandParser` (conversation choice by probabilities, D46); `ModelCatalog` + `ModelProvider` (model lists, cached in `models.json`) |
+| `blu/Prompts` | built-in prompt rules `commands.md`, `voice.md`, `conversation.md`, `direct.md`, `calls.md` (English); `PromptLibrary` — the user's versions in the DB, three-way merge on updates |
 | `blu/Orchestration` | `TaskOrchestrator` (one for the app): per project — conversations (each an agent session, optionally a git worktree) and queues; `GitWorktrees` |
 | `blu/Agents` | `AgentAdapter`, `ACPAgentAdapter` (Claude/Codex over ACP), `MockAgentAdapter`, approvals mapping |
 | `blu/Agents/ACP` | ACP client (adapted from [Savoia](https://github.com/artipop/savoia)): JSON-RPC over stdio, protocol types, process launch; v1 and, behind a setting, v2 (`ACPv2Types`, `ACPv2Session`, D49) |
@@ -145,8 +145,16 @@ Key facts:
   utterance into a clean task for the agent. Experimental (D46, off by default): a decision model (OpenAI
   Decisions) picks the conversation instead, with probabilities, and a close call becomes a question to the user
   (`DecidingCommandParser`, Settings ▸ Models).
+- **Direct line (D50, experimental, off by default):** a blob called by voice stays the addressee. Until a goodbye,
+  another addressee or two minutes of silence, spoken words skip the parser and go to its agent verbatim; a decision
+  model first tells whether they are for the agent. Calling the blob warms its agent up (`AgentAdapter.prepare`), and the answer is told while
+  it is being written (`SpokenAnswer`). A mere call is recognized next to the parser, not after it (`calls.md`). Words said while
+  the agent works join its turn in ACP v2 (`steer`), else they wait. State and timing are in `AppModel` (`directLine`).
+  Step by step: `docs/DIRECT_LINE.md`; keep it current.
+- **The voice model knows what projects are busy with:** `project_state` notes (task, status, current step), so it can say
+  something true while the app is still working on the answer.
 - **Prompts (D38):** only the rule texts reach models — `commands.md`, `voice.md` and, for the decision model,
-  `conversation.md` (D46) — in English; models answer in the user's language. Context and mid-session messages are
+  `conversation.md` (D46), `direct.md` and `calls.md` (D50) — in English; models answer in the user's language. Context and mid-session messages are
   JSON data (`CommandPrompt.contextJSON`, `VoiceEvent`, `ConversationChoiceQuestion`);
   no natural-language instructions to a model live in code. User edits live in the `prompts` table (synced);
   `BLU_PROMPTS_DIR` points the built-in texts at a folder on disk for development and evals.
@@ -172,7 +180,7 @@ Stages 0–3 are done: storage, floating blobs, text and voice addressing (GPT-L
 parallel conversations, Codex and Claude over ACP, MCP per project, approval rules, voice scenarios with test
 profiles and test plans, editable prompts, localization (English by default, D39), the model list from providers
 (D40), evals (D41), separate dev and release apps (D44), Gemini Live next to GPT-Live (D48, not checked live yet). Being tried: the conversation choice by a decision model
-(D46, a toggle, off by default) and ACP v2 (D49, a toggle, off by default). Next: more voice providers — see `docs/ROADMAP.md`.
+(D46, a toggle, off by default), ACP v2 (D49, a toggle, off by default) and the direct line (D50, a toggle, off by default). Next: more voice providers — see `docs/ROADMAP.md`.
 
 Branch: `main`, the working branch everything goes into; the remote is `origin` (`github.com/artipop/blu`). A push to
 `main` that touches `site/` publishes the site (`.github/workflows/pages.yml`).

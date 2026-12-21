@@ -9,6 +9,8 @@ import Foundation
 ///   it and starts no work, both until `session/cancel`;
 /// - `early` → everything, the end included, comes before the answer to `session/prompt`;
 /// - `other work` → the agent's own work ends between the prompt and its insertion;
+/// - `long job` → works until a message that says `also` joins it; `afterwards` joins only when that work is over, and
+///   then starts work of its own; `never joins` is refused;
 /// - `late` → also patches entities of the previous turn; `strange` → sends things no client knows;
 /// - `subagent` → a child session (and a grandchild that asks for a permission) works alongside;
 /// - `refuse`, `fail`, `auth`, `noreason`, `inactive` → that end; `setup` → answers with the request that opened the session;
@@ -25,6 +27,7 @@ known = json.load(open(store)) if os.path.exists(store) else []
 setup = {}
 cancelled = {}
 waiters = {}
+jobs = {}
 counter = [1000]
 
 def send(obj):
@@ -99,6 +102,27 @@ def prompt(mid, params):
     if "inactive" in words:
         send({"jsonrpc": "2.0", "id": mid, "error": {"code": -32002, "message": "Resource not found", "data": {"sessionId": sid}}})
         return
+    if "also" in words or "afterwards" in words or "never joins" in words:
+        job = jobs[sid]
+        if "never joins" in words:
+            job["go"].set()
+            job["over"].wait(30)
+            send({"jsonrpc": "2.0", "id": mid, "error": {"code": -32603, "message": "Can't take it"}})
+        elif "also" in words:
+            inserted()
+            accept()
+            job["words"] = words
+            job["go"].set()
+        else:
+            job["go"].set()
+            job["over"].wait(30)
+            time.sleep(0.2)
+            state(sid, "running")
+            inserted()
+            accept()
+            say(sid, "Second part: " + words)
+            end()
+        return
     if "held" in words:
         stop.wait(30)
         send({"jsonrpc": "2.0", "id": mid, "error": {"code": -32800, "message": "Request cancelled"}})
@@ -121,6 +145,15 @@ def prompt(mid, params):
         begin()
         say(sid, "The asked work")
         end()
+        return
+    if "long job" in words:
+        job = jobs[sid] = {"go": threading.Event(), "over": threading.Event(), "words": "nothing"}
+        begin()
+        say(sid, "Working.\n")
+        job["go"].wait(30)
+        say(sid, "Took in: " + job["words"] + "\n")
+        end()
+        job["over"].set()
         return
     begin()
     if "wait" in words:
@@ -251,7 +284,13 @@ for line in sys.stdin:
         with open(store, "w") as f:
             json.dump(known, f)
         setup[sid] = dict(params, method=method)
-        send({"jsonrpc": "2.0", "id": mid, "result": {"sessionId": sid}})
+        setup[sid]["effort"] = "high"
+        send({"jsonrpc": "2.0", "id": mid, "result": {"sessionId": sid, "configOptions": [
+            {"configId": "brain", "category": "thought_level", "type": "select", "currentValue": "high",
+             "options": [{"value": "low"}, {"value": "high"}]}]}})
+    elif method == "session/set_config_option" and params["configId"] == "brain" and params["type"] == "id":
+        setup[params["sessionId"]]["effort"] = params["value"]
+        send({"jsonrpc": "2.0", "id": mid, "result": {"configOptions": []}})
     elif method == "session/resume":
         sid = params["sessionId"]
         if sid not in known:

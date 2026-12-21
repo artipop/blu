@@ -69,10 +69,14 @@ struct FloatingBlobView: View {
 
     private func label(_ project: Project) -> some View {
         let state = model.blobState(project.id)
+        let isTalking = model.directLine?.projectId == project.id
         return VStack(spacing: 1) {
-            Text(project.name)
-                .font(.system(size: 13, weight: .semibold, design: .rounded))
-                .foregroundStyle(.white)
+            HStack(spacing: 4) {
+                if isTalking { DirectLineMark() }
+                Text(project.name)
+            }
+            .font(.system(size: 13, weight: .semibold, design: .rounded))
+            .foregroundStyle(.white)
             Text(state.displayName)
                 .font(.system(size: 10.5, weight: .medium, design: .rounded))
                 .foregroundStyle(captionColor(state))
@@ -81,7 +85,8 @@ struct FloatingBlobView: View {
         .padding(.horizontal, 11)
         .padding(.vertical, 4)
         .background(.black.opacity(0.42), in: Capsule())
-        .overlay(Capsule().strokeBorder(.white.opacity(0.12)))
+        .overlay(Capsule().strokeBorder(isTalking ? project.color.swiftUIColor : .white.opacity(0.12),
+                                        lineWidth: isTalking ? 2 : 1))
         .shadow(color: .black.opacity(0.35), radius: 3, y: 1)
         .fixedSize()
     }
@@ -94,6 +99,14 @@ struct FloatingBlobView: View {
         case .working, .addressed, .acknowledging: .white.opacity(0.8)
         case .idle: .white.opacity(0.6)
         }
+    }
+}
+
+/// By the name of the blob the user is talking to directly (D50).
+struct DirectLineMark: View {
+    var body: some View {
+        Image(systemName: "waveform")
+            .accessibilityLabel("Direct conversation")
     }
 }
 

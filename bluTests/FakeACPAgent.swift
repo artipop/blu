@@ -225,6 +225,10 @@ actor EventCollector {
         return nil
     }
 
+    var words: String {
+        events.compactMap { if case .words(let text, _) = $0 { text } else { nil } }.joined()
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
     var progress: [String] {
         events.compactMap { if case .progress(let text) = $0 { text } else { nil } }
     }

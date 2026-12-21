@@ -24,10 +24,13 @@ protocol VoiceSessionDelegate: AnyObject {
     func voiceSessionInstructions() -> String
     /// The session is up and can speak: a good moment for updates that came while it was off.
     func voiceSessionDidStart()
+    /// The voice is saying something (words, not just sound: a live model may stream silence all the time).
+    func voiceSessionIsSpeaking()
 }
 
 extension VoiceSessionDelegate {
     func voiceSessionDidStart() {}
+    func voiceSessionIsSpeaking() {}
 }
 
 /// One shared voice session per app.

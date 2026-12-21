@@ -13,11 +13,15 @@ nonisolated enum ACPSettings {
 /// Real coding agent (Codex via `codex-acp`, Claude via `claude-agent-acp`) over the Agent Client Protocol.
 ///
 /// One agent process per adapter, started lazily and restarted if it died. Each project gets its own ACP session
-/// (cwd = project folder), so several projects run concurrently on one process. ACP has no `turn/steer`, so
-/// refinements are queued by the orchestrator (D7). Permission requests are never answered without the user.
+/// (cwd = project folder), so several projects run concurrently on one process. A running turn takes refinements in
+/// ACP v2 only; in v1 the orchestrator keeps them until the turn ends (D7). Permission requests are never answered
+/// without the user.
 actor ACPAgentAdapter: AgentAdapter {
     nonisolated let kind: AgentKind
-    nonisolated let capabilities = AgentCapabilities(supportsSteering: false, supportsApprovals: true, isMock: false)
+    /// The agent may still pick v1 when v2 is asked for: `steer` then throws.
+    nonisolated var capabilities: AgentCapabilities {
+        AgentCapabilities(supportsSteering: latestVersion() == .v2, supportsApprovals: true, isMock: false)
+    }
     nonisolated let definition: ACPAgentDefinition
 
     private struct PendingApproval {
@@ -60,6 +64,10 @@ actor ACPAgentAdapter: AgentAdapter {
     private var busySessions: Set<String> = []
     private var sessionTurns: [String: String] = [:]
     private var turns: [String: Turn] = [:]
+    /// Preparations under way, by project: a turn waits for its project's one instead of doing the same work.
+    private var preparing: [UUID: Task<Void, Never>] = [:]
+    /// Sessions opened beforehand that no turn has used yet, one per scope.
+    private var spareSessions: [(scope: SessionScope, id: String)] = []
 
     /// `definition` overrides the launch command (tests point it at a fake agent).
     init(_ kind: AgentKind, definition: ACPAgentDefinition? = nil, mcpSecrets: any MCPSecrets = KeychainMCPSecrets.shared,
@@ -82,8 +90,39 @@ actor ACPAgentAdapter: AgentAdapter {
         return stream
     }
 
+    /// Launches the agent and opens the conversation's session, or a spare one for a new conversation. Problems are
+    /// left for the turn to run into and report.
+    func prepare(_ request: AgentTurnRequest) async {
+        if let running = preparing[request.projectId] { return await running.value }
+        let task = Task { await self.warmUp(request) }
+        preparing[request.projectId] = task
+        await task.value
+        preparing[request.projectId] = nil
+    }
+
+    private func warmUp(_ request: AgentTurnRequest) async {
+        var isDirectory: ObjCBool = false
+        guard let cwd = request.workingDirectory?.standardizedFileURL,
+              FileManager.default.fileExists(atPath: cwd.path, isDirectory: &isDirectory), isDirectory.boolValue,
+              let client = try? await connectedClient(ownTurns: 0) else { return }
+        let linked = existingDirectories(request.additionalDirectories, excluding: cwd)
+        let additional = features.additionalDirectories ? linked : []
+        let mcp = mcpServers(request, turnId: "", cwd: cwd)
+        let scope = SessionScope(cwd: cwd.path, additional: additional.map(\.path), mcpServers: mcp.servers)
+        if request.sessionId == nil, spareSessions.contains(where: { $0.scope == scope }) { return }
+        guard let sessionId = try? await openSession(client, requested: request.sessionId, cwd: cwd, additional: additional,
+                                                     mcp: mcp),
+              sessionId != request.sessionId, liveSessions[sessionId] != nil else { return }
+        spareSessions.append((scope, sessionId))
+    }
+
     func steer(turnId: String, revision: Int, instruction: String) async throws {
-        throw AgentError.steeringUnsupported
+        guard features.version == .v2 else { throw AgentError.steeringUnsupported }
+        guard let sessionId = turns[turnId]?.sessionId, let client, busySessions.contains(sessionId) else {
+            throw AgentError.unknownTurn(turnId)
+        }
+        try await client.join(sessionId: sessionId, text: instruction)
+        emit(turnId, .steered(revision: revision))
     }
 
     func interrupt(turnId: String) async {
@@ -127,6 +166,7 @@ actor ACPAgentAdapter: AgentAdapter {
         let client = client
         self.client = nil
         liveSessions = [:]
+        spareSessions = []
         await client?.shutdown()
     }
 
@@ -148,6 +188,7 @@ actor ACPAgentAdapter: AgentAdapter {
             return
         }
 
+        if let preparation = preparing[request.projectId] { await preparation.value }
         let client: ACPClient
         do {
             client = try await connectedClient()
@@ -183,6 +224,9 @@ actor ACPAgentAdapter: AgentAdapter {
         emit(turnId, .turnStarted(turnId: turnId))
 
         busySessions.insert(sessionId)
+        if request.prefersQuickAnswer { await client.setQuick(true, sessionId: sessionId) }
+        // Back to the usual level at once: the same session also does the real work.
+        defer { if request.prefersQuickAnswer { Task { await client.setQuick(false, sessionId: sessionId) } } }
         do {
             let stopReason = try await client.prompt(sessionId: sessionId, text: instruction)
             busySessions.remove(sessionId)
@@ -251,6 +295,7 @@ actor ACPAgentAdapter: AgentAdapter {
         case .v2(let update): turns[turnId]?.transcript.apply(update, child: child?.id)
         }
         for line in lines ?? [] { emit(turnId, .progress(line)) }
+        if let words = turns[turnId]?.transcript.takeWords() { emit(turnId, .words(words.text, ends: words.ends)) }
     }
 
     private func requestPermission(_ sessionId: String, _ child: ACPChildSession?,
@@ -294,9 +339,10 @@ actor ACPAgentAdapter: AgentAdapter {
 
     // MARK: Process & sessions
 
-    private func connectedClient() async throws -> ACPClient {
+    /// `ownTurns`: how many of the turns are the caller's.
+    private func connectedClient(ownTurns: Int = 1) async throws -> ACPClient {
         // The setting changed: start again with the new version, unless that would stop another turn.
-        if let client, requestedVersion != latestVersion(), turns.count == 1, busySessions.isEmpty {
+        if let client, requestedVersion != latestVersion(), turns.count <= ownTurns, busySessions.isEmpty {
             dropClient(client)
         }
         if let client {
@@ -339,6 +385,7 @@ actor ACPAgentAdapter: AgentAdapter {
         }
         self.client = client
         liveSessions = [:]
+        spareSessions = []
         await client.setOnClose { [weak self] in
             Task { await self?.dropClient(client) }
         }
@@ -349,6 +396,7 @@ actor ACPAgentAdapter: AgentAdapter {
         guard client === dead else { return }
         client = nil
         liveSessions = [:]
+        spareSessions = []
         Task { await dead.shutdown() }
     }
 
@@ -382,6 +430,7 @@ actor ACPAgentAdapter: AgentAdapter {
                 }
             }
         }
+        if let spare = spareSessions.firstIndex(where: { $0.scope == scope }) { return spareSessions.remove(at: spare).id }
         let sessionId = try await client.newSession(cwd: cwd, additionalDirectories: additional, mcpServers: mcp.json)
         liveSessions[sessionId] = scope
         return sessionId

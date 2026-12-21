@@ -37,6 +37,25 @@ Talk the way you'd type: "Blue, make a menu", "Bot, what's up?". The addressed b
 away, the voice confirms, and when the task ends it tells you the outcome by itself — including permission requests
 and errors.
 
+## Talking to one blob directly
+
+An experiment, off by default: **Settings ▸ Voice ▸ Talk to a blob directly**. Call a blob ("Hi, Blue") or give it a
+task, and from then on you are talking to it: your words go to its agent exactly as you said them, and the blob
+answers for itself, starting to speak while it is still working. While you talk, its label has a waveform and an outline in its color.
+
+The conversation ends when you say goodbye, or after two minutes of silence; the time the agent works doesn't count.
+Turning to another blob ("Red, what's up?") moves the conversation there. "Be quiet", "stop the task" and "show the
+result" work as usual. Permission requests are still answered with the buttons in the blob's panel.
+
+You can also talk while the agent is working: with [ACP v2](/docs/guides/agents/#protocol-version) turned on, it hears
+your words between its steps. In v1 they wait until it finishes.
+
+**Quicker answers in a direct conversation**, right below the switch, makes the agent think less about what you say to
+it directly, tasks included. In other work it thinks as usual. Off by default.
+
+Typed commands are not affected. A small OpenAI decision model tells whether a phrase is for the blob, so your key
+needs access to the Decisions API; without it phrases go through command parsing as usual.
+
 ## Interrupting, silencing, cancelling
 
 These are three different things:

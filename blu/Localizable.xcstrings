@@ -609,6 +609,26 @@
         }
       }
     },
+    "Call a blob by voice and keep talking: your words go to its agent as you said them, and it answers for itself. The conversation ends when you say goodbye, turn to another blob, or after two minutes of silence. Experimental: needs the OpenAI Decisions API for your key." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Позовите пятно голосом и говорите дальше: ваши слова уходят его агенту как есть, и отвечает оно само. Разговор заканчивается, когда вы прощаетесь, обращаетесь к другому пятну или после двух минут тишины. Эксперимент: нужен доступ ключа к OpenAI Decisions API."
+          }
+        }
+      }
+    },
+    "Calling a blob" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Обращение к пятну"
+          }
+        }
+      }
+    },
     "Cancel" : {
       "localizations" : {
         "ru" : {
@@ -1109,6 +1129,16 @@
         }
       }
     },
+    "Direct conversation" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Прямой разговор"
+          }
+        }
+      }
+    },
     "Discard edits" : {
       "localizations" : {
         "ru" : {
@@ -1339,6 +1369,36 @@
         }
       }
     },
+    "How a decision model tells that a phrase only calls a blob, so that it answers at once and a direct conversation begins. Takes effect from the next phrase." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Как модель решений понимает, что фраза просто зовёт пятно: тогда оно сразу отвечает и начинается прямой разговор. Действует со следующей фразы."
+          }
+        }
+      }
+    },
+    "How a decision model tells, during a direct conversation, whether a phrase is for the project or for the app. Takes effect from the next phrase." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Как модель решений во время прямого разговора понимает, проекту сказана фраза или приложению. Действует со следующей фразы."
+          }
+        }
+      }
+    },
+    "I'm a mock agent: I can't answer or do anything, I only repeat. For real work pick Claude or Codex in this project's settings. You said: %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Я тестовый агент: отвечать и делать ничего не умею, только повторяю. Для настоящей работы выберите Claude или Codex в настройках проекта. Вы сказали: %@"
+          }
+        }
+      }
+    },
     "MCP “%@”: `%@` not found" : {
       "localizations" : {
         "ru" : {
@@ -1359,12 +1419,42 @@
         }
       }
     },
+    "Okay, call me if you need me" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Хорошо, зови, если понадоблюсь"
+          }
+        }
+      }
+    },
     "paused" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "приостановлено"
+          }
+        }
+      }
+    },
+    "Quicker answers in a direct conversation" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Быстрее отвечать в прямом разговоре"
+          }
+        }
+      }
+    },
+    "Talk to a blob directly" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Говорить с пятном напрямую"
           }
         }
       }
@@ -1395,6 +1485,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Агент остановился и не сообщил, выполнена ли задача"
+          }
+        }
+      }
+    },
+    "The agent thinks less about what you say to it directly, tasks included. In other work it thinks as usual." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Агент меньше думает над тем, что ты говоришь ему напрямую, включая задачи. В остальной работе думает как обычно."
           }
         }
       }
@@ -3050,16 +3150,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "тестовый режим"
-          }
-        }
-      }
-    },
-    "Test result (mock agent, no files changed): %@" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Тестовый результат (mock-агент, файлы не менялись): %@"
           }
         }
       }

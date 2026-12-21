@@ -21,7 +21,7 @@ actor MockAgentAdapter: AgentAdapter {
 
     private var turns: [String: Turn] = [:]
 
-    init(step: Duration = .milliseconds(1400)) {
+    init(step: Duration = .milliseconds(400)) {
         self.step = step
     }
 
@@ -70,7 +70,7 @@ actor MockAgentAdapter: AgentAdapter {
 
         do { try await Task.sleep(for: step) } catch { return }
         guard let turn = turns[turnId] else { return }
-        var summary = String(localized: "Test result (mock agent, no files changed): \(request.instruction)")
+        var summary = String(localized: "I'm a mock agent: I can't answer or do anything, I only repeat. For real work pick Claude or Codex in this project's settings. You said: \(request.instruction)")
         if !turn.refinements.isEmpty {
             summary += "\n" + String(localized: "Refinements: \(turn.refinements.joined(separator: "; "))")
         }

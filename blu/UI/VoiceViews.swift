@@ -5,6 +5,8 @@ struct VoiceSettingsView: View {
     @Environment(LiveVoiceSession.self) private var voice
     @Environment(VoiceControls.self) private var controls
     @AppStorage(VoiceLanguage.defaultsKey) private var voiceLanguage = ""
+    @AppStorage(DirectLineSettings.key) private var directLine = false
+    @AppStorage(DirectLineSettings.quickKey) private var directLineQuick = false
 
     var body: some View {
         @Bindable var voice = voice
@@ -21,6 +23,15 @@ struct VoiceSettingsView: View {
                     Text("Talk while holding a key").tag(MicMode.pushToTalk)
                 }
                 Text(hint).font(.caption).foregroundStyle(.secondary)
+            }
+            Section {
+                Toggle("Talk to a blob directly", isOn: $directLine)
+                Text("Call a blob by voice and keep talking: your words go to its agent as you said them, and it answers for itself. The conversation ends when you say goodbye, turn to another blob, or after two minutes of silence. Experimental: needs the OpenAI Decisions API for your key.")
+                    .font(.caption).foregroundStyle(.secondary)
+                Toggle("Quicker answers in a direct conversation", isOn: $directLineQuick)
+                    .disabled(!directLine)
+                Text("The agent thinks less about what you say to it directly, tasks included. In other work it thinks as usual.")
+                    .font(.caption).foregroundStyle(.secondary)
             }
             Section {
                 Picker("Voice and command language", selection: $voiceLanguage) {

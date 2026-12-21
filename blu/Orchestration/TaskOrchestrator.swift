@@ -49,6 +49,9 @@ final class TaskOrchestrator {
     @ObservationIgnored var onBlobEvent: (UUID, BlobEvent) -> Void = { _, _ in }
     @ObservationIgnored var projectLookup: (UUID) -> Project? = { _ in nil }
     /// Reported storage errors (shown in UI). Tasks keep running in memory.
+    @ObservationIgnored var onProgress: (AgentTask) -> Void = { _ in }
+    /// What an agent says while it works, raw, as it streams in; true: it stopped talking to do something else.
+    @ObservationIgnored var onAgentWords: (AgentTask, String, Bool) -> Void = { _, _, _ in }
     @ObservationIgnored var onError: (String) -> Void = { _ in }
 
     @ObservationIgnored private let store: TaskStore
@@ -57,7 +60,10 @@ final class TaskOrchestrator {
     /// Tasks whose worktree is being committed or removed right now.
     private var finalizing: Set<UUID> = []
     @ObservationIgnored private var runners: [UUID: Task<Void, Never>] = [:]
+    /// Refinements the agent couldn't take in yet, by task.
     @ObservationIgnored private var queuedRefinements: [UUID: [String]] = [:]
+    /// Tasks whose answer the user is waiting for in a conversation.
+    @ObservationIgnored private var quickTasks: Set<UUID> = []
     @ObservationIgnored private var seenUtterances: Set<String> = []
     @ObservationIgnored private let duplicateWindow: TimeInterval
     @ObservationIgnored private let now: () -> Date
@@ -143,9 +149,10 @@ final class TaskOrchestrator {
 
     /// `conversation`: `.latest` continues the conversation the user was last in, `.new` starts a fresh agent
     /// session (and worktree), `.existing` returns to an older one (D33, D34).
+    /// `quick`: the user is waiting for the answer in a conversation.
     @discardableResult
     func submit(projectId: UUID, instruction: String, utteranceId: String? = nil,
-                conversation target: ConversationTarget = .latest) -> SubmitOutcome {
+                conversation target: ConversationTarget = .latest, quick: Bool = false) -> SubmitOutcome {
         let text = instruction.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return .rejected(String(localized: "Empty command")) }
         if isDuplicate(utteranceId) { return .duplicate }
@@ -169,6 +176,7 @@ final class TaskOrchestrator {
                              createdAt: now())
         task.transcript.append(TranscriptEntry(at: now(), role: .user, text: text))
         tasks[task.id] = task
+        if quick { quickTasks.insert(task.id) }
         persist(task)
 
         startQueued(projectId)
@@ -209,8 +217,8 @@ final class TaskOrchestrator {
                 do {
                     try await adapter.steer(turnId: turnId, revision: revision, instruction: text)
                 } catch {
-                    self.queuedRefinements[taskId, default: []].append(text)
                     self.appendTranscript(taskId, .system, String(localized: "The refinement is queued: \(error.localizedDescription)"))
+                    self.keepForLater(text, taskId: taskId)
                 }
             }
         } else {
@@ -221,6 +229,22 @@ final class TaskOrchestrator {
                 : String(localized: "The agent can't take refinements mid-turn: the refinement is queued"))
         }
         return .refined(taskId, revision: revision)
+    }
+
+    /// The agent is at work in the conversation and can take in more of the user's words right away.
+    func canSteer(projectId: UUID, conversation target: ConversationTarget) -> Bool {
+        guard let task = pendingTask(projectId, target), task.status.isActive else { return false }
+        return adapter(for: task)?.capabilities.supportsSteering == true
+    }
+
+    /// Words the running turn didn't take: they wait for its end and then go on as the conversation's next task.
+    private func keepForLater(_ text: String, taskId: UUID) {
+        guard let task = tasks[taskId] else { return }
+        if !task.status.isTerminal {
+            queuedRefinements[taskId, default: []].append(text)
+        } else if task.status == .completed {
+            submit(projectId: task.projectId, instruction: text, conversation: .existing(task.conversationId))
+        }
     }
 
     /// How a refinement reads in the task's transcript.
@@ -308,7 +332,7 @@ final class TaskOrchestrator {
         // The conversation's agent session and worktree carry on; a new conversation starts both afresh.
         let earlier = tasks.values.filter { $0.conversationId == task.conversationId && $0.id != taskId }
         let current = workspaces == nil ? nil : currentWorkspace(in: task.conversationId)
-        let sessionId = earlier.filter { $0.agentSessionId != nil }.max { $0.createdAt < $1.createdAt }?.agentSessionId
+        let sessionId = agentSession(of: earlier)
         task.agentSessionId = workspaces != nil && current == nil ? nil : sessionId
         if earlier.isEmpty, tasks(for: task.projectId).contains(where: { $0.id != taskId && $0.agentSessionId != nil }) {
             let parallel = activeTasks(for: task.projectId).filter { $0.id != taskId }.count
@@ -348,12 +372,36 @@ final class TaskOrchestrator {
                                            workingDirectory: workingDirectory,
                                            additionalDirectories: project?.linkedFolders ?? [],
                                            mcpServers: project?.settings.mcpServers.filter(\.isEnabled) ?? [],
-                                           instruction: instruction)
+                                           instruction: instruction,
+                                           prefersQuickAnswer: self?.quickTasks.contains(taskId) == true)
             for await event in adapter.run(request) {
                 self?.handle(event, taskId: taskId)
             }
             self?.runners[taskId] = nil
         }
+    }
+
+    private func agentSession(of tasks: some Sequence<AgentTask>) -> String? {
+        tasks.filter { $0.agentSessionId != nil }.max { $0.createdAt < $1.createdAt }?.agentSessionId
+    }
+
+    /// The user has turned to the project and is about to ask for something: its agent gets ready in the background,
+    /// in the session the next task will use (D50). A worktree isn't made beforehand, only a kept one is reused.
+    func prepare(projectId: UUID, conversation target: ConversationTarget = .latest) {
+        guard let project = projectLookup(projectId), let adapter = registry.adapter(for: project.agentKind),
+              let root = project.rootURL else { return }
+        let conversationId = resolve(target, in: projectId)
+        let earlier = tasks.values.filter { $0.conversationId == conversationId }
+        guard !earlier.contains(where: \.status.isActive) else { return }
+        var directory = root
+        var sessionId = agentSession(of: earlier)
+        if usesWorktrees(project, adapter) {
+            if let current = conversationId.flatMap(currentWorkspace) { directory = current.workingURL } else { sessionId = nil }
+        }
+        let request = AgentTurnRequest(taskId: UUID(), projectId: projectId, sessionId: sessionId,
+                                       workingDirectory: directory, additionalDirectories: project.linkedFolders,
+                                       mcpServers: project.settings.mcpServers.filter(\.isEnabled), instruction: "")
+        Task { await adapter.prepare(request) }
     }
 
     private func attach(_ workspace: TaskWorkspace, note: String?, to taskId: UUID) {
@@ -380,9 +428,13 @@ final class TaskOrchestrator {
     /// Worktrees are for real agents only (the mock never touches files, D8) and only in git repositories: a plain
     /// folder is worked in directly, one task of the project at a time — in effect a lock on the folder.
     private func usesWorktrees(_ task: AgentTask) -> Bool {
-        guard workspaces != nil, let project = projectLookup(task.projectId), project.settings.worktreePerTask,
-              let root = project.rootURL, Self.isInsideGitRepository(root),
-              let adapter = adapter(for: task) else { return false }
+        guard let project = projectLookup(task.projectId), let adapter = adapter(for: task) else { return false }
+        return usesWorktrees(project, adapter)
+    }
+
+    private func usesWorktrees(_ project: Project, _ adapter: any AgentAdapter) -> Bool {
+        guard workspaces != nil, project.settings.worktreePerTask,
+              let root = project.rootURL, Self.isInsideGitRepository(root) else { return false }
         return !adapter.capabilities.isMock
     }
 
@@ -457,6 +509,9 @@ final class TaskOrchestrator {
             flushQueuedRefinements(task)
         case .progress(let text):
             appendTranscript(taskId, .agent, text)
+            if let task = tasks[taskId] { onProgress(task) }
+        case .words(let text, let ends):
+            onAgentWords(task, text, ends)
         case .steered:
             break
         case .approvalRequested(let request):
@@ -510,7 +565,8 @@ final class TaskOrchestrator {
         task.finishedAt = now()
         update(task)
         pendingApprovals[taskId] = nil
-        queuedRefinements[taskId] = nil
+        quickTasks.remove(taskId)
+        let missed = queuedRefinements.removeValue(forKey: taskId) ?? []
         finalizeWorkspace(taskId)
         if wasActive {
             switch status {
@@ -519,6 +575,7 @@ final class TaskOrchestrator {
             default: onBlobEvent(task.projectId, .taskCancelled)
             }
         }
+        if !missed.isEmpty, status == .completed { keepForLater(missed.joined(separator: "\n"), taskId: taskId) }
         startQueued(task.projectId)
     }
 
@@ -547,7 +604,11 @@ final class TaskOrchestrator {
         let revision = task.revision
         Task {
             for text in pending {
-                try? await adapter.steer(turnId: turnId, revision: revision, instruction: text)
+                do {
+                    try await adapter.steer(turnId: turnId, revision: revision, instruction: text)
+                } catch {
+                    self.keepForLater(text, taskId: task.id)
+                }
             }
         }
     }

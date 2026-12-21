@@ -33,8 +33,8 @@ one.
 
 ## Refinements mid-turn
 
-"No, change the sidebar instead" while the agent is still working waits in the queue and goes to the agent as soon
-as its current turn ends.
+"No, change the sidebar instead" while the agent is still working reaches it right away if the agent works over
+[ACP v2](/docs/guides/agents/#protocol-version). Otherwise it waits and goes to the agent as soon as its current turn ends.
 
 ## Experimental: the decision model
 

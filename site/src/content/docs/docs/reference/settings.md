@@ -14,6 +14,9 @@ Open with **⌘,**.
 - **Voice and command language** — "Same as system" or a specific language. It's a hint for the models; the UI
   language follows the system.
 - **Talk while holding a key** — push-to-talk on ⌥⇧Space.
+- **Talk to a blob directly** — keep talking to the blob you called, without the dispatcher in between (experimental,
+  off by default). See [Voice](/docs/guides/voice/#talking-to-one-blob-directly).
+- **Quicker answers in a direct conversation** — the agent thinks less about what you say to it directly (off by default).
 
 ## General
 

@@ -450,7 +450,7 @@ struct AppModelVoiceTests {
         await model.answerVoice("Blue, stop", delegationId: "item_3")
         #expect(voice.stopSpeakingCount == 2)
         #expect(voice.said.count == spokenBefore)
-        #expect(voice.notes.count == 2)
+        #expect(voice.notes.filter { $0.text.contains("user_silenced") }.count == 2)
         #expect(model.orchestrator.tasks.count == 1)
         #expect(await waitUntil { model.orchestrator.tasks[id]?.status == .needsApproval })
     }

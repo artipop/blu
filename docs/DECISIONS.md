@@ -51,6 +51,7 @@ Claude (`claude-agent-acp`). Authorization is the standard `codex login` / `clau
 allows that as a temporary mechanism). Third-party CLI tokens are never extracted.
 
 The downside: ACP has no counterpart of `turn/steer`, so refinements go to the queue (`supportsSteering = false`).
+ACP v2 has one (a prompt in any state), and blu uses it (D50).
 A `codex app-server` adapter with steering is added separately when refinements mid-turn are needed. The
 `AgentAdapter` interface supports both.
 
@@ -764,3 +765,76 @@ advised to keep it opt-in and not to drop v1, so blu speaks both.
   of the server or of the agent; one that isn't found is reported and skipped.
 - **Checked with the real adapters** (handshake and `session/new` only, no prompts): claude-agent-acp 0.118.1 and
   codex-acp 2.16.1 answer with version 2; claude-agent-acp 0.79.0 and codex-acp 2.2.2 answer with version 1.
+
+### D50. The direct line: talking to one blob without the dispatcher (experiment, off by default)
+
+How it works step by step: [DIRECT_LINE.md](DIRECT_LINE.md).
+
+- **Why.** Every spoken phrase went through the command parser: about 1.8 s (p50 of the evals), and the agent got a
+  rewritten task instead of the user's words. "Addressed last" counted 90 seconds from the user's words, not from the
+  agent's answer, so after a few minutes of work the reply had no addressee. Coming back, the answer was retold by a
+  dispatcher.
+- **What.** With the toggle on (Settings ▸ Voice, `directLine`), a project addressed by voice becomes the partner:
+  `AppModel.directLine`, a project and its agent conversation. What is said next goes to that conversation word for
+  word. The project's events carry `direct: true`, and the voice speaks for the project in the first person.
+- **Whom a phrase is for** is a model's decision, never keywords: one closed question to the decision model (D46's
+  role, rules in `direct.md`): `partner`, `app` (anything the app must act on: another project, "be quiet",
+  a cancellation, status of running work) or `end` (a goodbye). `app` goes through the parser as before, and if it
+  addresses another project the line moves there. The voice model can't decide this itself: GPT-Live's delegation
+  carries no label.
+- **If the decision fails** (no access to the Decisions API, a timeout, a refusal), the phrase goes to the parser.
+- **Silence.** Two minutes after the last words of either side the line closes. The voice's words and the end of the
+  agent's work restart the count (its words, not its sound: GPT-Live streams silence too); while the project has work, the line stays open.
+- **Voice only.** A typed command neither opens the line nor uses it.
+- **Not solved here.** Permission requests are answered with buttons.
+- **Checked on the real decision model** (gpt-6-luna, 2026-12-21, the phrases of `LiveDirectLineTests` sent straight to
+  the API, three times each): the first version of the rules kept calls to another project on the line ("red, and
+  what's new with you?"). Now the rules look at who is called first, and the data has the blobs' places: 66 of 66.
+  Calls by place are close (about 0.5 against 0.5), calls by name or color mostly are not. A decision takes about
+  1.2 s (p50), far from the 0.23 s that D46's evals suggested, so against the parser's 1.8 s the line saves only
+  about 0.6 s; what it really gives is the user's own words and one conversation.
+- **Checked end to end** (`LiveVoiceTests.talkToOneBlobDirectly`, two runs on 2026-12-21: gpt-live-1.2, claude-agent-acp,
+  synthesized Russian speech): the voice tells the pieces as one speech, close to the text and without repeats, in the
+  first person. It still says a short "one moment" before an answer. A question without tools took 3.2 and 4.3 s from
+  the user's last word to the voice's first one; the slower one: 1.3 s until GPT-Live delegates, 0.25 s for trailing words, 0.45 s
+  for the decision, 1.1 s for Claude, 1 s for the voice. With a file to read it was 8 to 9 s, 6 to 7 of them Claude's.
+  Short answers come from Claude nearly whole, so telling along the way helps only with longer work.
+- **Not checked live yet:** Gemini Live on a direct line.
+- **Speed.** Measured with claude-agent-acp 0.118.1 (single runs, short questions, an empty folder): launching the
+  agent and opening the first session took 9.2 s cold and 2.3 s once the files were cached, the next sessions in the
+  same process 0.2 s; the first words came 1.1 to 3.3 s after the prompt. So:
+  - *The agent gets ready when its blob is called* (`AgentAdapter.prepare`): the process starts and the conversation's
+    session is restored; for a new conversation a spare session is opened, and the first turn with the same folders
+    and MCP servers takes it. A new worktree isn't made beforehand: a mere hello would leave one behind.
+  - *The answer is told while it is being written.* The adapter passes the agent's raw words (`AgentEvent.words`),
+    `SpokenAnswer` cuts them into whole sentences without markup, and the voice gets them as `project_says`. When the
+    work ends, `task_completed` carries only what hasn't been said. At most 900 characters are told along the way;
+    a longer answer is finished by the ends of the rest. "Be quiet" stops the telling.
+  - *The log shows where the wait goes*: `speech starts: … after the user's words, … after the app's` (`voice`).
+- **More speed** (2026-12-21, after Artem's own try: "there is still a lag"). What was cut is waiting in line, not
+  guessing ahead: deciding whom a phrase is for before it is over was considered and turned down.
+  - *A mere call doesn't wait for the parser.* The parser and one closed question ("does the phrase only call a
+    project?", rules in `calls.md`) are asked at the same time, and a sure "yes" (0.6 or more) opens the line at once.
+    Rules of their own, because one text for both questions did badly: 40 of 52 phrases against 48, with false calls
+    among the misses. The remaining misses only take the slower way.
+  - *An unclear request to a clear project opens the line too.* "Red, come on, answer" left the user with the dispatcher's
+    question and no line; now the blob itself asks, and the next words go to it.
+  - *Words said while the agent works reach it right away* (ACP v2). There a prompt may be sent in any state; the agent
+    takes it into its work or holds it, and the turn ends with the work on both (`ACPClient.join`, `ACPv2Session`).
+    Checked with claude-agent-acp 0.118.1 and codex-acp 2.16.1: both take the words in after the current tool call. In v1
+    Codex answers the first prompt as if nothing had been said, so v1 is left with the queue.
+  - *Refinements an agent can't take are no longer lost.* They used to be dropped when the turn ended; now they become
+    the conversation's next task.
+  - *The voice knows what the projects are busy with.* `project_state` tells it each project's task, status and current
+    step (at most once in 10 s while the agent works), with or without a direct line. So instead of "one moment" it can say
+    "Red is adding the dark theme, it's in colors.css now, let me ask". The answer itself still comes from the app or the agent.
+  - *Less thinking, as a setting* (`directLineQuick`, off by default). The session's `thought_level` goes to `low` for a
+    turn on the direct line and back right after it. On questions about blu's own code (two runs each) it took 11.2 and
+    11.8 s instead of 11.3 and 14.8 s, a follow-up 12.8 and 13.1 s instead of 15.6 and 16.2 s; on trivial questions
+    there was no difference. The same words may be a coding task, hence a setting and not a default.
+  - *Live, two runs* (gpt-live-1.2, Claude over ACP v2, quick answers on): "Lantern, hi" is answered 1.2 and 1.3 s after
+    the last word (4 to 5 s before), a question without tools in 2.8 and 2.9 s, one with a file to read in 7.6 and 8.5 s.
+- **AHP (Agent Host Protocol) doesn't help here.** It is a layer above ACP for a host that shares sessions between
+  several clients; the host itself talks to the agents over ACP, so it adds a hop and takes none away.
+- **Names.** The live checks (`LiveDirectLineTests`) call projects by name, alias and color, Russian spellings and
+  mishearings included. Calls by place are still the weak spot ("the one on the right, can you hear me?").

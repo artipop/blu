@@ -78,9 +78,12 @@ struct BlobCanvas: View {
             .position(frame.center)
 
         VStack(spacing: 3) {
-            Text(project.name)
-                .font(.system(size: 14, weight: .semibold, design: .rounded))
-                .foregroundStyle(.white.opacity(0.92))
+            HStack(spacing: 4) {
+                if model.directLine?.projectId == project.id { DirectLineMark() }
+                Text(project.name)
+            }
+            .font(.system(size: 14, weight: .semibold, design: .rounded))
+            .foregroundStyle(.white.opacity(0.92))
             HStack(spacing: 4) {
                 Text(state.displayName)
                 if project.agentKind == .mock, hasTask || state != .idle {

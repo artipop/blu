@@ -162,6 +162,9 @@ nonisolated struct ACPTurnTranscript: Sendable {
     private var toolCalls: [String: ACP.ToolCall] = [:]
     private var toolOrder: [String] = []
     private var lastPlanLine: String?
+    /// The agent's words since the last `takeWords`, and whether a tool call has interrupted them.
+    private var newWords = ""
+    private var wordsEnded = false
 
     static let maxLineLength = 280
     /// Without a newline, a sentence end flushes the buffer once it is at least this long.
@@ -180,6 +183,7 @@ nonisolated struct ACPTurnTranscript: Sendable {
                 messages.append(Message(text: text, segment: segment))
             }
             pendingLine += text
+            newWords += text
             return takeCompleteLines()
         case .toolCall(let call):
             var lines = flush()
@@ -226,6 +230,13 @@ nonisolated struct ACPTurnTranscript: Sendable {
         case .userMessage, .state, .subagent, .replayComplete, .other:
             return []
         }
+    }
+
+    /// What the agent has said since the last call, raw; nil when there is no news.
+    mutating func takeWords() -> (text: String, ends: Bool)? {
+        guard !newWords.isEmpty || wordsEnded else { return nil }
+        defer { newWords = ""; wordsEnded = false }
+        return (newWords, wordsEnded)
     }
 
     /// A known tool call, with every patch so far.
@@ -304,7 +315,9 @@ nonisolated struct ACPTurnTranscript: Sendable {
     // MARK: Helpers
 
     private mutating func closeSegment() {
-        if messages.contains(where: { $0.segment == segment && !$0.text.isEmpty }) { segment += 1 }
+        guard messages.contains(where: { $0.segment == segment && !$0.text.isEmpty }) else { return }
+        segment += 1
+        wordsEnded = true
     }
 
     private static func text(of messages: [Message]) -> String {
@@ -328,8 +341,14 @@ nonisolated struct ACPTurnTranscript: Sendable {
     }
 
     private mutating func append(_ text: String, toMessage id: String) -> [String] {
-        messages[messageIndex(id)].text += text
+        let index = messageIndex(id)
+        if !text.isEmpty, messages[index].text.isEmpty,
+           messages.contains(where: { $0.segment == segment && !$0.text.isEmpty }) {
+            newWords += "\n\n" // another message, in the same breath
+        }
+        messages[index].text += text
         guard !text.isEmpty else { return [] }
+        newWords += text
         let lines = pendingMessage == id ? [] : flush()
         pendingMessage = id
         pendingLine += text

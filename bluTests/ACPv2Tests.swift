@@ -42,6 +42,99 @@ extension ACPAgentAdapterTests {
         return true
     }
 
+    // MARK: Refinements in mid-turn
+
+    /// Starts a long job, sends `words` into it and returns the job's events.
+    private func join(_ words: String, _ adapter: ACPAgentAdapter, _ dir: URL) async throws -> (EventCollector, Error?) {
+        #expect(adapter.capabilities.supportsSteering)
+        let events = run(adapter, "a long job", cwd: dir)
+        #expect(await events.waitFor { $0.progress.contains("Working.") })
+        let turnId = try #require(await events.turnId)
+        do {
+            try await adapter.steer(turnId: turnId, revision: 2, instruction: words)
+            return (events, nil)
+        } catch {
+            return (events, error)
+        }
+    }
+
+    @Test func messageJoinsTheRunningTurn() async throws {
+        let (adapter, dir) = try v2Adapter()
+        defer { Task { await adapter.shutdown() } }
+        let (events, error) = try await join("also this", adapter, dir)
+        #expect(error == nil)
+        #expect(await summary(events)?.contains("Took in: also this") == true)
+        // The session is free again.
+        #expect(await summary(run(adapter, "tell me", cwd: dir))?.contains("Result: all done") == true)
+    }
+
+    @Test func messageHeldUntilTheEndKeepsTheTurnGoing() async throws {
+        let (adapter, dir) = try v2Adapter()
+        defer { Task { await adapter.shutdown() } }
+        let (events, error) = try await join("afterwards that", adapter, dir)
+        #expect(error == nil)
+        #expect(await summary(events)?.contains("Second part: afterwards that") == true)
+    }
+
+    @Test func refusedMessageLeavesTheTurnItsEnd() async throws {
+        let (adapter, dir) = try v2Adapter()
+        defer { Task { await adapter.shutdown() } }
+        let (events, error) = try await join("never joins", adapter, dir)
+        #expect(error != nil)
+        #expect(await summary(events)?.contains("Took in: nothing") == true)
+    }
+
+    @Test func v1TurnTakesNoMessages() async throws {
+        let (definition, dir) = try FakeACPAgent.definition()
+        let adapter = ACPAgentAdapter(.codex, definition: definition, latestVersion: { .v1 })
+        defer { Task { await adapter.shutdown() } }
+        #expect(!adapter.capabilities.supportsSteering)
+        #expect(await run(adapter, "tell me", cwd: dir).waitFinished())
+        await #expect(throws: AgentError.self) { try await adapter.steer(turnId: "x", revision: 2, instruction: "more") }
+    }
+
+    @Test func quickAnswerLowersTheThoughtLevelForOneTurn() async throws {
+        let (adapter, dir) = try v2Adapter()
+        defer { Task { await adapter.shutdown() } }
+        var request = AgentTurnRequest(taskId: UUID(), projectId: UUID(), workingDirectory: dir, instruction: "setup")
+        request.prefersQuickAnswer = true
+        let quick = EventCollector.start(adapter.run(request))
+        #expect(await summary(quick)?.contains("\"effort\": \"low\"") == true)
+        let sessionId = try #require(await quick.sessionId)
+        #expect(await summary(run(adapter, "setup", cwd: dir, sessionId: sessionId))?.contains("\"effort\": \"high\"") == true)
+    }
+
+    @Test func joinedMessagesAndTheEndOfWork() {
+        let done = ACPv2.TurnEnd(stopReason: "end_turn")
+        func working() -> ACPv2Session {
+            var session = ACPv2Session()
+            _ = session.accepted(session.promptSent(), messageId: "u1")
+            _ = session.receive(.userMessage(id: "u1"))
+            _ = session.receive(.state(.busy("running")))
+            return session
+        }
+        // Inserted into the work, but the answer comes after its end.
+        var late = working()
+        let a = late.joinSent()!
+        _ = late.receive(.userMessage(id: "u2"))
+        #expect(late.receive(.state(.idle(done))) == nil)
+        #expect(late.joined(a, messageId: "u2") == done)
+        // Inserted after the end: the turn goes on to the next one.
+        var after = working()
+        let b = after.joinSent()!
+        #expect(after.receive(.state(.idle(done))) == nil)
+        #expect(after.joined(b, messageId: "u2") == nil)
+        _ = after.receive(.state(.busy("running")))
+        #expect(after.receive(.state(.idle(done))) == done)
+        // A cancel ends the turn whatever is still held.
+        var cancelled = working()
+        let c = cancelled.joinSent()!
+        #expect(cancelled.cancelSent() == nil)
+        #expect(cancelled.receive(.state(.idle(.init(stopReason: "cancelled")))) == .init(stopReason: "cancelled"))
+        #expect(cancelled.joinRejected(c) == nil)
+        #expect(cancelled.joinSent() == nil, "no work to join")
+    }
+
     // MARK: Version
 
     @Test func v2AgentAnswersInV2() async throws {

@@ -99,9 +99,9 @@ nonisolated enum LiveProtocol {
                     "format": ["type": "audio/pcm", "rate": Int(sampleRate)],
                     "output": ["voice": voice],
                 ],
-                // Our answer usually comes within a few hundred milliseconds; give it the chance to replace
-                // the model's own "one moment".
-                "delegation": ["type": "client", "acknowledgement_delay_ms": 700],
+                // Our quickest answer, to a mere call, takes about 0.7 s (0.25 s for trailing words, 0.45 s for the
+                // decision): give it the chance to replace the model's own "one moment". The API allows up to 800 ms.
+                "delegation": ["type": "client", "acknowledgement_delay_ms": 800],
             ] as [String: Any],
         ])
     }

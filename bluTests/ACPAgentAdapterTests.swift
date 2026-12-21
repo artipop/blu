@@ -11,7 +11,7 @@ struct ACPAgentAdapterTests {
 
     private func makeAdapter() throws -> (ACPAgentAdapter, URL) {
         let (definition, dir) = try FakeACPAgent.definition()
-        return (ACPAgentAdapter(.codex, definition: definition), dir)
+        return (ACPAgentAdapter(.codex, definition: definition, latestVersion: { .v1 }), dir)
     }
 
     @Test func completesWithSummaryProgressAndArtifact() async throws {
@@ -135,6 +135,28 @@ struct ACPAgentAdapterTests {
         await adapter.interrupt(turnId: try #require(await longA.turnId))
         #expect(await longA.waitFinished())
         guard case .cancelled = await longA.last else { Issue.record("expected cancelled"); return }
+    }
+
+    /// The session opened beforehand is the one the turn uses, and only one turn gets it.
+    @Test func preparedSessionIsUsedOnce() async throws {
+        let (adapter, dir) = try makeAdapter()
+        defer { Task { await adapter.shutdown() } }
+        func opened() throws -> Set<String> {
+            let data = try Data(contentsOf: dir.appendingPathComponent("sessions.json"))
+            return Set((try JSONSerialization.jsonObject(with: data) as? [String: Any] ?? [:]).keys)
+        }
+        await adapter.prepare(request("", cwd: dir))
+        await adapter.prepare(request("", cwd: dir))
+        let prepared = try opened()
+        #expect(prepared.count == 1)
+
+        let first = EventCollector.start(adapter.run(request("cwd", cwd: dir)))
+        #expect(await first.waitFinished())
+        #expect(await first.sessionId == prepared.first)
+        #expect(await first.words == "cwd=\(dir.path)")
+        let second = EventCollector.start(adapter.run(request("cwd", cwd: dir)))
+        #expect(await second.waitFinished())
+        #expect(await second.sessionId != prepared.first)
     }
 
     @Test func sessionIsLoadedAfterRestartWithoutReplayingHistory() async throws {

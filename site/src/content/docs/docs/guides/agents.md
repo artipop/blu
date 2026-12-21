@@ -46,4 +46,4 @@ the agent's login command; the tokens stay with the agent.
 
 blu talks to the agents in ACP v1. The next version, v2, is still a preview: to try it, turn on **ACP v2 (preview)**
 in Settings ▸ General. An agent that doesn't support v2 keeps working in v1, so update the agent's ACP adapter if you
-want the new version. The setting takes effect when the agent has no running tasks.
+want the new version. In v2 an agent also takes in what you say while it is working. The setting takes effect when the agent has no running tasks.

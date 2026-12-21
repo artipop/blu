@@ -1,7 +1,7 @@
 import Foundation
 
 nonisolated struct AgentCapabilities: Sendable, Equatable {
-    /// Can apply a clarification to a running turn (Codex `turn/steer`).
+    /// Can apply a clarification to a running turn (ACP v2: a prompt while the session is at work).
     var supportsSteering: Bool
     var supportsApprovals: Bool
     /// The adapter is a test double; UI must label its output as such.
@@ -19,6 +19,8 @@ nonisolated struct AgentTurnRequest: Sendable {
     /// The project's enabled MCP servers (D35); their Keychain values are read by the adapter.
     var mcpServers: [MCPServerDefinition] = []
     var instruction: String
+    /// The user is waiting for the answer in a conversation: less thinking is better than a long wait (D50).
+    var prefersQuickAnswer = false
 }
 
 nonisolated struct ApprovalRequest: Sendable, Hashable, Codable {
@@ -47,6 +49,8 @@ nonisolated enum AgentEvent: Sendable {
     case sessionReady(sessionId: String)
     case turnStarted(turnId: String)
     case progress(String)
+    /// The agent's own words as they stream in, raw. `ends`: it stopped talking to do something else.
+    case words(String, ends: Bool)
     case steered(revision: Int)
     case approvalRequested(ApprovalRequest)
     /// The agent stopped waiting for the answer by itself and goes on.
@@ -75,9 +79,15 @@ nonisolated protocol AgentAdapter: Sendable {
 
     /// Starts a turn. The stream always ends with `.completed`, `.failed` or `.cancelled`.
     func run(_ request: AgentTurnRequest) -> AsyncStream<AgentEvent>
+    /// The user is about to give the agent work like this (`instruction` is empty): do what takes time beforehand.
+    func prepare(_ request: AgentTurnRequest) async
     func steer(turnId: String, revision: Int, instruction: String) async throws
     func interrupt(turnId: String) async
     func respond(turnId: String, approvalId: String, decision: ApprovalDecision) async
+}
+
+extension AgentAdapter {
+    func prepare(_ request: AgentTurnRequest) async {}
 }
 
 /// Maps agent kinds to adapters. Kinds without an adapter are reported as unavailable.

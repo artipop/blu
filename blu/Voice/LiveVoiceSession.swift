@@ -294,6 +294,8 @@ final class LiveVoiceSession: VoiceSession {
 
         case .inputTranscript(let fragment):
             voiceLog.notice("heard: \(fragment.text, privacy: .public)")
+            lastHeard = .now
+            isSpeechLogged = false
             assembler.add(fragment)
             // The user talks over the model: stop local playback now, the model yields on its side.
             if !wire.signalsInterruption { interrupt() }
@@ -304,6 +306,8 @@ final class LiveVoiceSession: VoiceSession {
         case .outputTranscript(let fragment):
             voiceLog.debug("model: \(fragment.text, privacy: .public)")
             if let mutedUntil, mutedUntil > Date() { return }
+            logSpeechStart()
+            delegate?.voiceSessionIsSpeaking()
             caption = (caption + fragment.text).suffix(240).trimmingCharacters(in: .whitespaces)
             scheduleCaptionClear()
 
@@ -360,6 +364,21 @@ final class LiveVoiceSession: VoiceSession {
         return (sessionReady ? always : always + atStart).contains { code.contains($0) }
     }
 
+    @ObservationIgnored private var lastHeard: ContinuousClock.Instant?
+    @ObservationIgnored private var lastSay: ContinuousClock.Instant?
+
+    @ObservationIgnored private var isSpeechLogged = true
+
+    /// Where the wait went: the first words of the voice after the user's last ones and after the app's last text.
+    private func logSpeechStart() {
+        guard !isSpeechLogged else { return }
+        isSpeechLogged = true
+        func since(_ moment: ContinuousClock.Instant?) -> String {
+            moment.map { "\(Int((ContinuousClock.now - $0) / .milliseconds(1))) ms" } ?? "-"
+        }
+        voiceLog.notice("speech starts: \(since(self.lastHeard), privacy: .public) after the user's words, \(since(self.lastSay), privacy: .public) after the app's")
+    }
+
     private func interrupt() {
         guard audio.isPlaying else { return }
         audio.flush()
@@ -392,6 +411,8 @@ final class LiveVoiceSession: VoiceSession {
     func say(_ text: String, delegationId: String?) {
         mutedUntil = nil
         voiceLog.notice("say: \(text, privacy: .public)")
+        lastSay = .now
+        isSpeechLogged = false
         guard sessionReady else {
             if wantsRunning { pendingSays = Array((pendingSays + [text]).suffix(5)) }
             return

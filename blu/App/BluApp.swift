@@ -36,7 +36,9 @@ struct BluApp: App {
             parser: ModelCommandParser(model: commandModel, rules: { prompts.rules(.commands) }),
             model: decisionModel, rules: { prompts.rules(.conversation) },
             settings: { ConversationChoiceSettings.current() })
-        let model = AppModel.live(voice: voice, parser: parser, prompts: prompts)
+        let model = AppModel.live(voice: voice, parser: parser, prompts: prompts,
+                                  directLineGate: DecidingDirectLineGate(model: decisionModel, rules: { prompts.rules(.direct) },
+                                                                           callRules: { prompts.rules(.calls) }))
         let controls = VoiceControls(voice: voice)
         _model = State(initialValue: model)
         _catalog = State(initialValue: catalog)

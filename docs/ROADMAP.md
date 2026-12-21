@@ -45,15 +45,23 @@ The user's list as of 2026-10-29. The order is not final; the decisions on each 
    of the `commands` log; turn the disagreements into scenarios from real sessions; then decide the default. If it
    becomes the default, consider taking the conversation out of the parser's prompt and schema altogether.
 
+13. **The direct line (being tried).** D50: a blob called by voice stays the addressee, its agent gets the user's words
+   as they are. Behind a toggle in Settings ▸ Voice, off by default. Next: talk to it for real and look at the
+   `direct line` and `called` lines of the `commands` log; turn wrong choices into scenarios and an eval of `direct.md`
+   and `calls.md` (calls by place are the weak spot); then permissions by voice.
+   What is left of the lag is mostly the agent's own work and GPT-Live's end-of-phrase detection. The step after that:
+   **let the live model answer simple things itself** ("can you hear me", "say it shorter", "what are you working on")
+   from what it knows. It already gets each project's task, status and current step; it would also need the last answers,
+   and the agent would have to hear what was said for it.
+
 ## From the spec, not done yet
 
 Worth doing before the list above or along with it:
 
 - **Signing with a developer team.** Removes the Keychain prompt after every rebuild and opens iCloud sync (D6,
   D25). A small task that gets in the way every day.
-- **Refinements mid-turn** (spec §5, §7). "No, change the sidebar instead" now waits in the queue until the task
-  ends: ACP has no steering (D7). The spec wants `codex app-server` with `turn/steer` and `turn/interrupt`. It shows
-  with the voice.
+- **Refinements mid-turn** (spec §5, §7). Done over ACP v2 (D50). In v1, still the default, "No, change the sidebar
+  instead" waits until the task ends.
 - **Running the §14 acceptance tests by voice.** Automated tests cover them; only the "Blue, make a menu" scenario
   has been checked live.
 - **The shader listens to sound** (§11). The loudness of the model's and the user's voice doesn't affect the blobs
@@ -85,8 +93,8 @@ blu speaks v2 and v1; v2 is behind a setting, off by default (D49). It also need
   - `elicitation/create`: questions from the agent with a form or a link;
   - `session/list`, session titles and config options.
 - **Refinements mid-turn.** In v2 a prompt may be sent while the agent works: the agent inserts it right away (steering)
-  or holds it until the work ends (a queue), as it chooses. blu doesn't send any yet: a refinement cancels the turn
-  and sends a new request into the same session (for Codex there is also `codex app-server` with `turn/steer`).
+  or holds it until the work ends (a queue), as it chooses. blu sends them so (D50); in v1 a refinement waits for the
+  end of the turn.
 
 Sources: [migration](https://agentclientprotocol.com/protocol/v2/migration),
 [v2 overview](https://agentclientprotocol.com/rfds/v2/overview.md),
