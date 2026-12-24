@@ -170,7 +170,7 @@ Where 2.9 s of one question without tools went:
 
 ```sh
 /usr/bin/log show --last 10m --info --predicate \
-  'subsystem == "org.deffun.blu.dev" AND (category == "voice" OR category == "commands")'
+  'subsystem == "art.shaburov.blu.dev" AND (category == "voice" OR category == "commands")'
 ```
 
 | line | what it tells |

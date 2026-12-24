@@ -19,6 +19,12 @@ nonisolated struct KeychainSecretStore: SecretStore {
     static let gemini = KeychainSecretStore(service: AppIdentity.keychainService("gemini"),
                                             label: "\(AppIdentity.displayName) — Gemini API key")
 
+    /// The same item under the identifier the app had until December 2026; moved over when first read.
+    private var former: KeychainSecretStore? {
+        guard let service = AppIdentity.formerName(of: service) else { return nil }
+        return KeychainSecretStore(service: service, account: account, label: label)
+    }
+
     private var query: [String: Any] {
         [kSecClass as String: kSecClassGenericPassword,
          kSecAttrService as String: service,
@@ -26,6 +32,13 @@ nonisolated struct KeychainSecretStore: SecretStore {
     }
 
     func load() -> String? {
+        if let key = read() { return key }
+        guard let former, let key = former.read() else { return nil }
+        if (try? save(key)) != nil { SecItemDelete(former.query as CFDictionary) }
+        return key
+    }
+
+    private func read() -> String? {
         var request = query
         request[kSecReturnData as String] = true
         request[kSecMatchLimit as String] = kSecMatchLimitOne
@@ -36,7 +49,9 @@ nonisolated struct KeychainSecretStore: SecretStore {
         return key.isEmpty ? nil : key
     }
 
-    func exists() -> Bool {
+    func exists() -> Bool { isStored || former?.isStored == true }
+
+    private var isStored: Bool {
         var request = query
         request[kSecReturnAttributes as String] = true
         request[kSecMatchLimit as String] = kSecMatchLimitOne
@@ -58,7 +73,10 @@ nonisolated struct KeychainSecretStore: SecretStore {
         }
     }
 
-    func delete() { SecItemDelete(query as CFDictionary) }
+    func delete() {
+        SecItemDelete(query as CFDictionary)
+        if let former { SecItemDelete(former.query as CFDictionary) }
+    }
 }
 
 nonisolated struct KeychainError: LocalizedError {

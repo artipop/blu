@@ -83,7 +83,7 @@ struct LiveVoiceTests {
     }
 
     /// The direct line with a real agent (D50): the blob is called, then asked about its project. How long each step
-    /// took is in the log: `log stream --level debug --predicate 'subsystem == "org.deffun.blu.dev"'`.
+    /// took is in the log: `log stream --level debug --predicate 'subsystem == "art.shaburov.blu.dev"'`.
     @Test(.enabled(if: LiveVoice.enabled && LiveAgents.claudeEnabled), .timeLimit(.minutes(2)))
     func talkToOneBlobDirectly() async throws {
         let key = try #require(LiveVoice.apiKey(), "No key: OPENAI_API_KEY or .env")

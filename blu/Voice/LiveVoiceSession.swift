@@ -3,7 +3,7 @@ import Foundation
 import Observation
 import os
 
-/// `log stream --predicate 'subsystem BEGINSWITH "org.deffun.blu"'` to watch the voice session.
+/// `log stream --predicate 'subsystem BEGINSWITH "art.shaburov.blu"'` to watch the voice session.
 let voiceLog = Logger(subsystem: AppIdentity.logSubsystem, category: "voice")
 
 /// The voice session: a live model holds the spoken conversation, the app does the work. The provider (GPT-Live,

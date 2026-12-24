@@ -22,8 +22,8 @@ The package macros (StructuredQueries, Perception, Dependencies) need a one-time
 
 | Build | App | Bundle id | Data |
 |---|---|---|---|
-| Debug | **blu dev** | `org.deffun.blu.dev` | `Application Support/blu.dev` |
-| Release | **blu** | `org.deffun.blu` | `Application Support/blu` |
+| Debug | **blu dev** | `art.shaburov.blu.dev` | `Application Support/blu.dev` |
+| Release | **blu** | `art.shaburov.blu` | `Application Support/blu` |
 
 Each has its own Keychain items, defaults and log subsystem, so you can develop next to your everyday app without
 touching its data. `scripts/install.sh` refuses to replace the release app while it has running tasks.

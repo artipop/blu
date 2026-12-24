@@ -9,6 +9,7 @@ struct BluApp: App {
     @State private var catalog: ModelCatalog
 
     init() {
+        AppIdentity.adoptFormerSettings()
         // One cached key for the voice and for command parsing: the Keychain is asked once.
         let secrets = CachingSecretStore(KeychainSecretStore())
         let geminiSecrets = CachingSecretStore(KeychainSecretStore.gemini)

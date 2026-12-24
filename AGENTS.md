@@ -32,9 +32,9 @@ scripts/test.sh [profile]                # test profiles, see below; they run in
 scripts/install.sh                       # Release "blu" into /Applications (refuses while its tasks run)
 ```
 
-**Two apps, separate data (D44).** Debug is "blu dev" (`org.deffun.blu.dev`): its own data folder
-(`Application Support/blu.dev`), Keychain items (`org.deffun.blu.dev.openai`, `….gemini`, `….mcp`), defaults and log subsystem.
-Release is "blu" (`org.deffun.blu`, `Application Support/blu`) — the one Artem uses every day from /Applications.
+**Two apps, separate data (D44).** Debug is "blu dev" (`art.shaburov.blu.dev`): its own data folder
+(`Application Support/blu.dev`), Keychain items (`art.shaburov.blu.dev.openai`, `….gemini`, `….mcp`), defaults and log subsystem.
+Release is "blu" (`art.shaburov.blu`, `Application Support/blu`) — the one Artem uses every day from /Applications.
 Develop, run and test only the dev app; never touch the release app's data. Names come from `AppIdentity`, never
 hardcode a bundle identifier, folder or Keychain service. When another session holds the default DerivedData, build
 with `-derivedDataPath build` (`build/` is ignored).
@@ -76,7 +76,7 @@ parsing context: `scripts/test.sh record`, then `scripts/test.sh scenarios`.
 
 A step marked `known` is a known issue: the run stays green and reports it; when it gets fixed, the replay fails with
 "Known issue was not recorded" — drop the mark. Real phrases for new scenarios come from the app log
-(`log show --predicate 'subsystem == "org.deffun.blu"' --info` — the release app, where real sessions happen, lines `delegated words:` / `parsed «…» → …`; skip
+(`log show --predicate 'subsystem == "art.shaburov.blu"' --info` — the release app, where real sessions happen, lines `delegated words:` / `parsed «…» → …`; skip
 processes of test runs).
 
 ### Evals (`evals/`, `bluTests/Evals`)
@@ -167,7 +167,7 @@ Key facts:
 - **Storage:** `~/Library/Application Support/blu/` (dev: `blu.dev/`; `blobs.sqlite`, `Worktrees/`, `models.json`); projects and prompts sync through CloudKit
   when the app is signed with a container; folders, tasks and paths are local. The OpenAI key is in the Keychain
   (`<bundle id>.openai`), the optional Gemini one too (`<bundle id>.gemini`).
-- **Logs:** subsystem = the bundle identifier (`org.deffun.blu`, `org.deffun.blu.dev`; `BEGINSWITH "org.deffun.blu"` for both), categories `voice`, `commands`, `prompts`, `models`, `agents`.
+- **Logs:** subsystem = the bundle identifier (`art.shaburov.blu`, `art.shaburov.blu.dev`; `BEGINSWITH "art.shaburov.blu"` for both), categories `voice`, `commands`, `prompts`, `models`, `agents`.
 
 ## Related repositories
 

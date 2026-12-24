@@ -16,7 +16,7 @@ fi
 xcodebuild build -project blu.xcodeproj -scheme blu -configuration Release -destination 'platform=macOS' \
   -derivedDataPath build/release -quiet
 
-osascript -e 'quit app id "org.deffun.blu"' 2>/dev/null || true
+osascript -e 'quit app id "art.shaburov.blu"' 2>/dev/null || true
 while pgrep -f '/Applications/blu.app/Contents/MacOS/blu' >/dev/null; do sleep 0.5; done
 rm -rf /Applications/blu.app
 ditto build/release/Build/Products/Release/blu.app /Applications/blu.app

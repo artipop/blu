@@ -22,8 +22,8 @@ scripts/install.sh    # Release «blu» в /Applications
 
 | Сборка | Приложение | Bundle id | Данные |
 |---|---|---|---|
-| Debug | **blu dev** | `org.deffun.blu.dev` | `Application Support/blu.dev` |
-| Release | **blu** | `org.deffun.blu` | `Application Support/blu` |
+| Debug | **blu dev** | `art.shaburov.blu.dev` | `Application Support/blu.dev` |
+| Release | **blu** | `art.shaburov.blu` | `Application Support/blu` |
 
 У каждого свои записи в Связке ключей, defaults и подсистема логов, так что разрабатывать можно рядом с
 повседневным приложением, не трогая его данные. `scripts/install.sh` отказывается заменять релизное приложение,

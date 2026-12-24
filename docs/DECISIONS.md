@@ -193,7 +193,7 @@ while ⌥⇧Space isn't held, the model gets silence (the stream must be continu
 turns the voice on.
 
 ### D25. The OpenAI key is in the Keychain
-The key is stored as the generic password `org.deffun.blu.openai` and entered in the voice settings (⌘,). At launch
+The key is stored as the generic password `art.shaburov.blu.openai` and entered in the voice settings (⌘,). At launch
 only the key's presence is checked (attributes are read without a password prompt); the key itself is read when
 the voice turns on and kept in memory until it turns off, so reconnects don't ask the Keychain again. The debug
 build is signed ad hoc, so after every rebuild macOS asks for access once ("Always Allow"). With a developer team
@@ -213,7 +213,7 @@ carries the processed voice; the others are raw microphones and reference signal
 recognition. The tap and player callbacks are built in `nonisolated` functions: the project is `MainActor` by
 default, and an audio thread on such a closure crashes on the isolation check. A failed start takes the graph apart
 completely, otherwise a leftover tap crashes the next start. Voice logs: `log stream --level debug --predicate
-'subsystem == "org.deffun.blu"'` (microphone level, what was heard, delegations, answers). A live audio test:
+'subsystem == "art.shaburov.blu"'` (microphone level, what was heard, delegations, answers). A live audio test:
 `TEST_RUNNER_BLU_LIVE_AUDIO=1`.
 
 ### D28. Project folders: the main one and linked ones
@@ -326,7 +326,7 @@ app says why.
 - If the agent finished with a question, the voice model gets the whole question, and the parsing model turns the
   answer ("the first one") into a task the agent understands, for the same project.
 - Voice and parsing logs are at the `notice` level and are kept: `log show --last 1h --predicate 'subsystem ==
-  "org.deffun.blu"'`.
+  "art.shaburov.blu"'`.
 
 ### D29, refinement: a project's tasks continue one worktree
 Before, every task got its own worktree and a new agent session. Because of that, an answer to the agent's question
@@ -378,7 +378,7 @@ agent in `mcpServers` on `session/new` and `session/load`. No MCP client or prox
 (Claude, Codex) runs the servers with its login shell's environment, so `npx`/`uvx` are found.
 
 - **Secrets** are in the Keychain, not in the settings: the settings sync through iCloud, the keys don't. The
-  generic password `org.deffun.blu.mcp`, the account `<project id>/<server id>/<NAME>`. The settings hold only the
+  generic password `art.shaburov.blu.mcp`, the account `<project id>/<server id>/<NAME>`. The settings hold only the
   names (`secrets`). A value is read once per launch (D25). If a key is missing, the server is still passed, and the
   task's progress gets a line saying which value is missing.
 - **Changing the list** of servers reopens the session (`session/load` with the new list); the conversation's
@@ -455,7 +455,7 @@ of 11 against 3/4/3 for the previous Russian prompt.
 - **Settings ▸ Prompts**: the editor, "Edited", a comparison with the default, "Reset to default", "Keep mine" / "Use
   the default". The prompt is read on every use: an edit (a synced one too) applies at once, the voice prompt on the
   next connect.
-- **Development and evals**: `BLU_PROMPTS_DIR` (or `defaults write org.deffun.blu promptsDirectory …`) replaces the
+- **Development and evals**: `BLU_PROMPTS_DIR` (or `defaults write art.shaburov.blu promptsDirectory …`) replaces the
   standard texts with a folder on disk, without a rebuild.
 - A broken text breaks nothing: the JSON schema sets the answer's format, an unknown intent is "unclear".
 
@@ -623,11 +623,11 @@ docs, the demo projects and the UI hint use the made-up `Pebble` and `Lantern` (
 
 ### D44. Development and release builds keep separate data
 The blu in /Applications is the one in daily use; the build from Xcode and the tests must never touch its data or
-interrupt its tasks. The Debug configuration is "blu dev" with the bundle identifier `org.deffun.blu.dev`, so macOS
+interrupt its tasks. The Debug configuration is "blu dev" with the bundle identifier `art.shaburov.blu.dev`, so macOS
 treats it as another app (its own defaults, microphone permission and, once signed with a container, CloudKit's
 Development environment). Everything else is derived from the bundle identifier in `AppIdentity`: the data folder
-(`Application Support/blu.dev`), the Keychain services (`org.deffun.blu.dev.openai`, `….mcp`) and the log subsystem.
-Release keeps `org.deffun.blu` and `Application Support/blu`. `scripts/install.sh` builds Release into
+(`Application Support/blu.dev`), the Keychain services (`art.shaburov.blu.dev.openai`, `….mcp`) and the log subsystem.
+Release keeps `art.shaburov.blu` and `Application Support/blu`. `scripts/install.sh` builds Release into
 /Applications. Tests run inside the Debug app, so they read the dev app's settings and model list.
 
 ### D45. Test profiles are Xcode test plans
@@ -680,7 +680,7 @@ Release keeps `org.deffun.blu` and `Application Support/blu`. `scripts/install.s
   the conversation with a decision model" = `concurrent`, the ask margin 0.1 by default) the decision model's choice
   replaces the parser's; the parser's word is kept only for the log and evals. `afterParse` stays for evals. Every
   decision is logged (`commands`: `conversation[ differs]: parser …, decision c1=0.80 new=0.20[ → ask]`), so real
-  sessions show where the two would have parted: `log show --predicate 'subsystem BEGINSWITH "org.deffun.blu" AND
+  sessions show where the two would have parted: `log show --predicate 'subsystem BEGINSWITH "art.shaburov.blu" AND
   category == "commands"' --info | grep "conversation differs"`.
 - **Not decided yet.** Whether to switch the default — Artem decides after trying it on real tasks. The scenarios have few conversation choices
   (about ten steps per run) and none that the current parser gets wrong; the gain shows only with weaker parsers.

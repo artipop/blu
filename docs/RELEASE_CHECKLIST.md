@@ -11,7 +11,7 @@ up instead of writing legacy code now.
 - [ ] Drop the "no compatibility with old data" rule from `AGENTS.md` and the memory: from now on renames and format
       changes need migrations.
 - [ ] Review stored formats that will be hard to change later: `ProjectSettings` JSON, `TaskWorkspace`, transcripts,
-      `models.json`, Keychain service and account names (`org.deffun.blu.openai`, `org.deffun.blu.mcp`).
+      `models.json`, Keychain service and account names (`art.shaburov.blu.openai`, `art.shaburov.blu.mcp`).
 - [ ] Decide what the mock agent and its "test mode" become for a new user (hidden, a demo, or removed).
 - [ ] Development switches (`BLU_PROMPTS_DIR`) are harmless or ignored in release builds.
 
